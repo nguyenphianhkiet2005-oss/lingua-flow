@@ -6,14 +6,17 @@ import { parseYouTubeUrl, type LocalVideoSource, type YouTubeSource, validateLoc
 
 type MediaImportPanelProps = {
   onCueSelect?: (cue: SubtitleCue) => void;
+  initialLocalVideo?: LocalVideoSource;
+  initialYouTubeUrl?: string;
+  initialCues?: SubtitleCue[];
 };
 
-export default function MediaImportPanel({ onCueSelect }: MediaImportPanelProps) {
-  const [localVideo, setLocalVideo] = useState<LocalVideoSource | null>(null);
-  const [youtube, setYoutube] = useState<YouTubeSource | null>(null);
+export default function MediaImportPanel({ onCueSelect, initialLocalVideo, initialYouTubeUrl, initialCues }: MediaImportPanelProps) {
+  const [localVideo, setLocalVideo] = useState<LocalVideoSource | null>(() => initialLocalVideo ?? null);
+  const [youtube, setYoutube] = useState<YouTubeSource | null>(() => initialYouTubeUrl ? parseYouTubeUrl(initialYouTubeUrl) : null);
   const [youtubeInput, setYoutubeInput] = useState("");
-  const [cues, setCues] = useState<SubtitleCue[]>([]);
-  const [activeCue, setActiveCue] = useState<number | null>(null);
+  const [cues, setCues] = useState<SubtitleCue[]>(() => initialCues ?? []);
+  const [activeCue, setActiveCue] = useState<number | null>(() => initialCues?.length ? 0 : null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [videoStatus, setVideoStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");

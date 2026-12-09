@@ -14,7 +14,7 @@ export default function Home() {
           <a href="#features">Features</a>
           <a href="#how">How It Works</a>
           <a href="#languages">Languages</a>
-          <a href="/learn#vocabulary">AI Tutor</a>
+          <Link href="/learn#vocabulary">AI Tutor</Link>
         </div>
         <div className="landing-search"><Search size={15}/><input aria-label="Search lessons" placeholder="Search lessons" /></div>
         <div className="landing-actions">

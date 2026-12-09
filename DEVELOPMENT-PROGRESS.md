@@ -25,6 +25,8 @@ Updated: 2026-12-09
 - Learn now has a compact workspace header and Focus mode control; Focus mode hides nonessential import/title panels while preserving video, transcript, subtitle controls, and the six learning tools.
 - Learn layout now uses a video-first `minmax(0, 1.7fr) / minmax(320px, .9fr)` desktop grid, a dedicated readable transcript below the player, and a stack breakpoint at 1180px. The player uses a real 16:9 aspect ratio and was measured without horizontal overflow at 1440, 1024, 850, and 390px viewports.
 - The test script targets the explicit Node test file to avoid the previous directory-discovery hang.
+- Learn is now split into a focused Learning Library at `/learn` and a dedicated lesson workspace at `/learn/[lessonId]`. The library owns YouTube/local video/SRT-VTT lesson creation, language selection, search, and continue/open actions; the workspace owns playback, transcript selection, sentence learning, and the existing tools.
+- Lesson metadata is persisted locally under a versioned lesson key. YouTube lesson metadata survives reload; local Blob video URLs and imported subtitle cues remain session-scoped because browser object URLs cannot safely be reconstructed after a full restart. The workspace keeps its existing import controls so users can reselect those files after reload.
 
 ## Verification completed in this checkout
 
@@ -34,10 +36,12 @@ Updated: 2026-12-09
 - `npm.cmd test` — passed: 17 tests, 17 passed, 0 failed, including scheduler and dashboard-metric tests.
 - `git diff --check` — no whitespace errors; Git emitted only LF/CRLF conversion warnings.
 - Browser smoke verification confirmed guest access, all main pages, SRT/VTT chooser import, cue selection, all seven visible learning actions, local deterministic AI messaging, invalid subtitle/video errors, Chinese language selection, refresh persistence, export/import confirmation, and a 390px responsive viewport without horizontal overflow. A public MDN MP4 was loaded through the file input in browser memory and verified for metadata, muted play/pause, seek, replay, progress control, active-cue synchronization, and click-to-seek.
+- The split Learn routes were browser-checked at 1440, 1024, 850, and 390px: both `/learn` and `/learn/consistency` rendered without horizontal overflow; the workspace stage measured 1.78:1 at every viewport; transcript seeking, Grammar tool selection, and light-theme persistence after reload were confirmed.
 
 ## Partially implemented or not verified
 
 - The default lesson catalog remains sample content; this task did not redesign or add lesson features.
+- Local uploaded media and subtitle cues are intentionally session-scoped in the new lesson library/runtime registry; durable IndexedDB storage for arbitrary local Blob media is not implemented.
 - Audio autoplay with sound is subject to browser policy and was blocked until the test muted the video; normal user-initiated/native playback remains the supported path. Private user media and browser-restart persistence were not tested.
 - Browser-restart persistence and the dedicated IndexedDB review_items repository remain unverified. The unified queue, local review state, dashboard metrics, and local daily target are verified by implementation/tests; browser-level dashboard interaction was smoke-tested after this change.
 - Cloud sync, authentication end-to-end behavior, and Supabase production/RLS verification remain unverified and were not changed.

@@ -6,6 +6,7 @@ import { initialHistory, initialSavedSentences, initialSettings, initialVocabula
 import usePersistentState from "./lib/usePersistentState";
 import AiTutorPanel from "./components/AiTutorPanel";
 import MediaImportPanel from "./components/MediaImportPanel";
+import { getLessonRuntime, readLessons, type LessonRecord } from "./lib/lessons";
 
 type Subtitle = {
   start: number;
@@ -61,7 +62,7 @@ function formatTime(seconds: number) {
   return `0:${String(Math.floor(seconds)).padStart(2, "0")}`;
 }
 
-export default function LinguaFlow() {
+export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [savedWords, setSavedWords] = usePersistentState(STORAGE_KEYS.vocabulary, initialVocabulary);
@@ -75,6 +76,8 @@ export default function LinguaFlow() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiOpen, setAiOpen] = useState(true);
   const [focusMode, setFocusMode] = useState(false);
+  const [lesson] = useState<LessonRecord | null>(() => lessonId ? readLessons().find((item) => item.id === lessonId) ?? null : null);
+  const [lessonRuntime] = useState<ReturnType<typeof getLessonRuntime>>(() => lessonId ? getLessonRuntime(lessonId) : undefined);
   const sourceLanguage = settings.sourceLanguage;
   const targetLanguage = settings.explanationLanguage;
   const playbackSpeed = settings.playbackSpeed;
@@ -210,13 +213,13 @@ export default function LinguaFlow() {
 
       <div className="workspace">
         <section className="learning-column">
-          <div className="learn-workspace-tools"><span><strong>Daily Practice</strong><small>Learn in context, one sentence at a time.</small></span><button type="button" className="focus-mode-button" onClick={() => setFocusMode((value) => !value)} aria-pressed={focusMode}>{focusMode ? "Exit focus mode" : "Focus mode"}</button></div>
+          <div className="learn-workspace-tools"><span><strong>{lesson?.title ?? "Daily Practice"}</strong><small>{lesson?.source ?? "Learn in context, one sentence at a time."}</small></span><div className="learn-workspace-actions"><Link className="learn-library-link" href="/learn">Learning library</Link><button type="button" className="focus-mode-button" onClick={() => setFocusMode((value) => !value)} aria-pressed={focusMode}>{focusMode ? "Exit focus mode" : "Focus mode"}</button></div></div>
           <div className="breadcrumb">
             <Link href="/dashboard">← Library</Link>
             <span>Motivation / Daily Practice</span>
           </div>
 
-          <MediaImportPanel onCueSelect={(cue) => setImportedSentence(cue.text)} />
+          <MediaImportPanel onCueSelect={(cue) => setImportedSentence(cue.text)} initialLocalVideo={lessonRuntime?.localVideo} initialYouTubeUrl={lesson?.sourceUrl} initialCues={lessonRuntime?.cues} />
 
           <div className="video-card">
             <div className="video-stage" ref={videoStage}>

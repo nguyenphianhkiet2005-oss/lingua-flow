@@ -64,7 +64,7 @@ export default function DashboardPage() {
 
       <div className="dashboard-grid">
         <section className="content-card continue-card">
-          <div className="card-heading"><div><span className="page-eyebrow">PICK UP WHERE YOU LEFT OFF</span><h2>Continue Learning</h2></div><a href="/learn">View all</a></div>
+          <div className="card-heading"><div><span className="page-eyebrow">PICK UP WHERE YOU LEFT OFF</span><h2>Continue Learning</h2></div><Link href="/learn">View all</Link></div>
           <div className="continue-list">
             {videos.map((video) => (
               <Link className="continue-row" href="/learn" key={video.title}>

@@ -1,0 +1,117 @@
+"use client";
+
+import { useMemo, useState, type FormEvent } from "react";
+import { BookOpen, FileText, Languages, Play, Plus, Search, Upload } from "lucide-react";
+import { useRouter } from "next/navigation";
+import AppShell from "./AppShell";
+import CatMascot from "./CatMascot";
+import { initialSettings, languages, STORAGE_KEYS } from "../lib/demoData";
+import usePersistentState from "../lib/usePersistentState";
+import { parseYouTubeUrl, validateLocalVideoFile } from "../../lib/media/source";
+import { parseSubtitleFileName, parseSubtitleText } from "../../lib/media/subtitles";
+import { initialLessons, readLessons, registerLessonRuntime, writeLessons, type LessonRecord } from "../lib/lessons";
+
+export default function LearningLibrary() {
+  const router = useRouter();
+  const [settings, setSettings] = usePersistentState(STORAGE_KEYS.settings, initialSettings);
+  const [lessons, setLessons] = useState<LessonRecord[]>(() => {
+    const stored = readLessons();
+    return stored.length ? stored : initialLessons;
+  });
+  const [youtubeUrl, setYoutubeUrl] = useState("");
+  const [query, setQuery] = useState("");
+  const [error, setError] = useState("");
+
+  const visibleLessons = useMemo(() => lessons.filter((lesson) => `${lesson.title} ${lesson.source}`.toLowerCase().includes(query.toLowerCase())), [lessons, query]);
+
+  function openLesson(lesson: LessonRecord) {
+    const next = lessons.map((item) => item.id === lesson.id ? { ...item, lastOpenedAt: new Date().toISOString() } : item);
+    setLessons(next);
+    writeLessons(next);
+    router.push(`/learn/${lesson.id}`);
+  }
+
+  function createLesson(sourceType: LessonRecord["sourceType"], title: string, source: string, sourceUrl?: string): LessonRecord {
+    const lesson = { id: `lesson-${Date.now()}`, title, source, sourceType, sourceUrl, language: settings.sourceLanguage, createdAt: new Date().toISOString() };
+    const next = [lesson, ...lessons];
+    setLessons(next);
+    writeLessons(next);
+    return lesson;
+  }
+
+  function importYouTube(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const parsed = parseYouTubeUrl(youtubeUrl);
+    if (!parsed) {
+      setError("Enter a valid YouTube watch, short, embed, or youtu.be URL.");
+      return;
+    }
+    setError("");
+    openLesson(createLesson("youtube", "YouTube lesson", "YouTube", youtubeUrl));
+  }
+
+  function importLocalVideo(file: File) {
+    const validationError = validateLocalVideoFile(file);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+    const lesson = createLesson("local", file.name.replace(/\.[^.]+$/, "") || "Local video", "Local video");
+    registerLessonRuntime(lesson.id, { localVideo: { fileName: file.name, objectUrl: URL.createObjectURL(file) } });
+    setError("");
+    router.push(`/learn/${lesson.id}`);
+  }
+
+  async function importSubtitles(file: File) {
+    const format = parseSubtitleFileName(file.name);
+    if (!format) {
+      setError("Choose an SRT or VTT subtitle file.");
+      return;
+    }
+    const parsed = parseSubtitleText(await file.text(), format);
+    const lesson = createLesson("local", file.name.replace(/\.[^.]+$/, "") || "Subtitle lesson", "Imported subtitles");
+    registerLessonRuntime(lesson.id, { cues: parsed.cues });
+    setError("");
+    router.push(`/learn/${lesson.id}`);
+  }
+
+  return (
+    <AppShell>
+      <main className="learn-library-page">
+        <header className="learn-library-hero">
+          <div>
+            <span className="page-eyebrow">LEARNING LIBRARY</span>
+            <h1>What would you like to learn today?</h1>
+            <p>Bring a video you love, choose your language, and open a focused lesson workspace.</p>
+            <div className="learn-library-language"><Languages size={16} /><label htmlFor="library-language">Learning language</label><select id="library-language" value={settings.sourceLanguage} onChange={(event) => setSettings((current) => ({ ...current, sourceLanguage: event.target.value, learningLanguage: event.target.value }))}>{languages.map((language) => <option key={language}>{language}</option>)}</select></div>
+          </div>
+          <CatMascot size="medium" mood="learn" />
+        </header>
+        <section className="learn-import-grid" aria-label="Create a lesson">
+          <form className="learn-import-card learn-import-youtube" onSubmit={importYouTube}>
+            <div className="learn-import-icon"><Play size={20} /></div><div><span className="page-eyebrow">FROM YOUTUBE</span><h2>Paste a video link</h2><p>Use a supported YouTube embed and add subtitles inside the lesson.</p></div>
+            <label className="learn-url-field"><Search size={16} /><input value={youtubeUrl} onChange={(event) => setYoutubeUrl(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." aria-label="YouTube video URL" /></label>
+            <button className="primary-button" type="submit"><Play size={15} /> Import video</button>
+          </form>
+          <div className="learn-import-card">
+            <div className="learn-import-icon cyan"><Upload size={20} /></div><div><span className="page-eyebrow">FROM YOUR DEVICE</span><h2>Import local media</h2><p>Keep video and subtitle files in this browser session.</p></div>
+            <div className="learn-file-actions"><label className="secondary-button"><Upload size={15} /> Local video<input type="file" hidden accept="video/*,.mp4,.webm,.ogg,.mov,.m4v" onChange={(event) => { const file = event.target.files?.[0]; if (file) importLocalVideo(file); event.currentTarget.value = ""; }} /></label><label className="secondary-button"><FileText size={15} /> SRT / VTT<input type="file" hidden accept=".srt,.vtt,text/vtt,application/x-subrip" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importSubtitles(file); event.currentTarget.value = ""; }} /></label></div>
+          </div>
+        </section>
+        {error && <p className="form-message" role="alert">{error}</p>}
+        <section className="learn-library-section" aria-labelledby="continue-learning-title">
+          <div className="learn-library-section-heading"><div><span className="page-eyebrow">KEEP GOING</span><h2 id="continue-learning-title">Continue Learning</h2></div><BookOpen size={20} /></div>
+          <div className="learn-lesson-grid">{visibleLessons.length ? visibleLessons.slice(0, 1).map((lesson) => <LessonCard key={lesson.id} lesson={lesson} onOpen={() => openLesson(lesson)} featured />) : <div className="learn-empty"><strong>No matching lessons</strong><span>Import a video to create your first lesson.</span></div>}</div>
+        </section>
+        <section className="learn-library-section" aria-labelledby="your-lessons-title">
+          <div className="learn-library-section-heading"><div><span className="page-eyebrow">YOUR LIBRARY</span><h2 id="your-lessons-title">Your Lessons</h2></div><label className="learn-library-search"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search lessons" aria-label="Search lessons" /></label></div>
+          <div className="learn-lesson-grid">{visibleLessons.length ? visibleLessons.map((lesson) => <LessonCard key={lesson.id} lesson={lesson} onOpen={() => openLesson(lesson)} />) : <div className="learn-empty"><Plus size={20} /><strong>Your library is ready</strong><span>Import a video or subtitle file above.</span></div>}</div>
+        </section>
+      </main>
+    </AppShell>
+  );
+}
+
+function LessonCard({ lesson, onOpen, featured = false }: { lesson: LessonRecord; onOpen: () => void; featured?: boolean }) {
+  return <article className={`learn-lesson-card ${featured ? "featured" : ""}`}><div className={`learn-lesson-thumb ${lesson.sourceType}`}><Play size={22} fill="currentColor" /><span>{lesson.sourceType === "sample" ? "LF" : lesson.sourceType === "youtube" ? "YT" : "LOCAL"}</span></div><div className="learn-lesson-copy"><span className="page-eyebrow">{lesson.language} · {lesson.source}</span><h3>{lesson.title}</h3><p>{lesson.lastOpenedAt ? "Ready to continue" : "New lesson"}</p></div><button className="secondary-button" onClick={onOpen}>Open lesson</button></article>;
+}
