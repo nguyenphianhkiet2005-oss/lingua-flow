@@ -5,12 +5,13 @@ import { Bookmark, Check, LoaderCircle, Sparkles } from "lucide-react";
 import { initialVocabulary, STORAGE_KEYS, type PracticeResult, type VocabularyItem } from "@/app/lib/demoData";
 import usePersistentState from "@/app/lib/usePersistentState";
 import {
-  AI_TUTOR_ACTIONS,
   type AiTutorAction,
+  type AiTutorRequest,
   type AiTutorResponse,
 } from "@/types/ai-tutor";
 import { createLocalTutorResponse } from "@/lib/ai/local-tutor";
 
+const workspaceActions: AiTutorAction[] = ["translate", "vocabulary", "grammar", "structure", "expression", "practice"];
 const actionLabels: Record<AiTutorAction, string> = {
   translate: "Translate",
   explain: "Explain",
@@ -23,11 +24,17 @@ const actionLabels: Record<AiTutorAction, string> = {
 
 type AiTutorPanelProps = {
   sentence: string;
+  sentenceId?: string;
+  lessonId?: string;
+  surroundingTranscript?: string[];
   targetLanguage: string;
   sourceLanguage: string;
+  explanationLanguage?: string;
+  sourceName?: string;
+  sourceCueId?: string;
 };
 
-export default function AiTutorPanel({ sentence, targetLanguage, sourceLanguage }: AiTutorPanelProps) {
+export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundingTranscript = [], targetLanguage, sourceLanguage, explanationLanguage = targetLanguage, sourceName = "LinguaFlow lesson", sourceCueId }: AiTutorPanelProps) {
   const [action, setAction] = useState<AiTutorAction>("translate");
   const [result, setResult] = useState<AiTutorResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -47,7 +54,8 @@ export default function AiTutorPanel({ sentence, targetLanguage, sourceLanguage 
 
     window.setTimeout(() => {
       try {
-        setResult(createLocalTutorResponse(sentence, targetLanguage));
+        const request: AiTutorRequest = { lessonId, sentenceId, sentence, surroundingTranscript, sourceLanguage, targetLanguage, explanationLanguage };
+        setResult(createLocalTutorResponse(request));
       } catch (requestError) {
         setError(requestError instanceof Error ? requestError.message : "The local tutor could not prepare this lesson.");
       } finally {
@@ -84,10 +92,12 @@ export default function AiTutorPanel({ sentence, targetLanguage, sourceLanguage 
       meaning: item.meaning,
       example: item.example,
       exampleTranslation: item.exampleTranslation,
-      source: "The Power of Consistency",
+      source: sourceName,
       language: sourceLanguage,
       difficulty: "Intermediate",
       dateSaved: "Today",
+      lessonId,
+      sourceCueId,
     };
     setSavedWords((current) => [word, ...current]);
   }
@@ -105,7 +115,7 @@ export default function AiTutorPanel({ sentence, targetLanguage, sourceLanguage 
       </div>
       <blockquote className="ai-tutor-sentence">&ldquo;{sentence}&rdquo;</blockquote>
       <div className="ai-action-grid" aria-label="AI learning actions">
-        {AI_TUTOR_ACTIONS.map((item) => (
+        {workspaceActions.map((item) => (
           <button
             key={item}
             className={action === item ? "active" : ""}

@@ -28,7 +28,7 @@ export default function LearningLibrary() {
   }
 
   function createLesson(sourceType: LessonRecord["sourceType"], title: string, source: string, sourceUrl?: string): LessonRecord {
-    const lesson = { id: `lesson-${Date.now()}`, title, source, sourceType, sourceUrl, language: settings.sourceLanguage, createdAt: new Date().toISOString() };
+    const lesson = { id: `lesson-${Date.now()}`, title, source, sourceType, sourceUrl, language: settings.sourceLanguage, sourceLanguage: settings.sourceLanguage, targetLanguage: settings.targetLanguage, createdAt: new Date().toISOString() };
     const next = [lesson, ...lessons];
     setLessons(next);
     return lesson;

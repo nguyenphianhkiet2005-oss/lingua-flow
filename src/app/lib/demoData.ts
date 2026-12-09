@@ -10,6 +10,8 @@ export type VocabularyItem = {
   example: string;
   exampleTranslation: string;
   source: string;
+  lessonId?: string;
+  sourceCueId?: string;
   language: string;
   difficulty: "Beginner" | "Intermediate" | "Advanced";
   dateSaved: string;
@@ -50,6 +52,7 @@ export type SavedSentence = {
   targetLanguage: string;
   savedAt: string;
   sourceCueId?: string;
+  lessonId?: string;
   reviewedAt?: string;
   reviewCount?: number;
   reviewState?: ReviewState;

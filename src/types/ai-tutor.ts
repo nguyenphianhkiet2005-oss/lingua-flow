@@ -10,8 +10,21 @@ export const AI_TUTOR_ACTIONS = [
 
 export type AiTutorAction = (typeof AI_TUTOR_ACTIONS)[number];
 
+export type AiTutorRequest = {
+  lessonId?: string;
+  sentenceId?: string;
+  sentence: string;
+  surroundingTranscript: string[];
+  sourceLanguage: string;
+  targetLanguage: string;
+  explanationLanguage: string;
+};
+
 export type AiTutorResponse = {
   mode: "local-deterministic" | "mock-demo" | "remote";
+  provider?: string;
+  capabilities?: Partial<Record<AiTutorAction, "supported" | "unavailable">>;
+  warnings?: string[];
   notice: string;
   translation: string;
   explanation: {

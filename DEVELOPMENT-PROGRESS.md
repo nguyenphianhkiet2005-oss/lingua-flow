@@ -30,18 +30,28 @@ Updated: 2026-12-09
 - YouTube source validation now accepts watch, youtu.be, shorts, embed, live, mobile, and no-cookie URL shapes, rejects unsupported protocols/hosts, and normalizes accepted IDs to a safe embed URL.
 - Imported YouTube iframes and local videos now have explicit responsive 16:9 styling; the previous browser-default iframe size could make the video appear missing or tiny.
 - Learning Library persistence now uses the existing hydration-safe persistent-state hook, preventing server/client lesson-list mismatches after a YouTube lesson is created.
+- Real lesson workspaces now isolate demo content completely. Demo scene/transcript remains only for the explicit sample lesson; YouTube/local lessons use their actual media and imported cues, or an honest no-subtitles state.
+- Workspace controls now show My Lessons, lesson title, source/language summary, Focus Mode, and a compact YouTube source menu instead of exposing the raw URL above the player.
+- Imported transcript cues now synchronize selection with local-video playback, support optional auto-scroll with a manual browsing pause, and local lesson playback records a deduplicated learning session.
+- The six workspace tools consume the selected cue and surrounding lesson transcript; deterministic local mode supports vocabulary extraction and sentence practice, while translation, grammar, structure, and expression explicitly report unavailable capabilities instead of showing unrelated demo explanations.
+- The local analysis request now carries lesson ID, cue/sentence ID, selected sentence, surrounding transcript, source language, target language, and explanation language. Vocabulary extraction and deterministic practice consume that request; unsupported translation, grammar, structure, and expression capabilities are labeled unavailable rather than fabricated.
+- Saved sentences and vocabulary created from a real cue retain lesson/source cue context. The workspace exposes exactly six learning tools: Translate, Vocabulary, Grammar, Sentence Structure, Expression, and Practice.
 
 ## Verification completed in this checkout
 
 - `npm.cmd run lint` — passed.
 - `npx.cmd tsc --noEmit --incremental false` — passed.
 - `npm.cmd run build` — passed with Next.js 16.5.0.
-- `npm.cmd test` — passed: 17 tests, 17 passed, 0 failed, including scheduler and dashboard-metric tests.
+- `npm.cmd test` — passed: 21 tests, 21 passed, 0 failed, including subtitle/media, scheduler/metrics, URL validation, and sentence-driven local analysis tests.
 - `git diff --check` — no whitespace errors; Git emitted only LF/CRLF conversion warnings.
 - Browser smoke verification confirmed guest access, all main pages, SRT/VTT chooser import, cue selection, all seven visible learning actions, local deterministic AI messaging, invalid subtitle/video errors, Chinese language selection, refresh persistence, export/import confirmation, and a 390px responsive viewport without horizontal overflow. A public MDN MP4 was loaded through the file input in browser memory and verified for metadata, muted play/pause, seek, replay, progress control, active-cue synchronization, and click-to-seek.
 - The split Learn routes were browser-checked at 1440, 1024, 850, and 390px: both `/learn` and `/learn/consistency` rendered without horizontal overflow; the workspace stage measured 1.78:1 at every viewport; transcript seeking, Grammar tool selection, and light-theme persistence after reload were confirmed.
 - YouTube regression coverage now includes 19 passing tests, including `/live`, `/shorts`, `/embed`, `youtu.be`, invalid host/protocol, and malformed URL cases. The supplied `youtu.be/VcjEJScs-Rg` was imported in the browser and rendered an iframe at 1.78:1.
 - Browser subtitle smoke verification imported an SRT fixture, displayed both cues, selected a cue, and propagated its sentence into the tutor/tools panel.
+
+Additional verification for the learning workspace cleanup: the supplied YouTube lesson has no demo scene, demo transcript, raw URL, or unrelated sample sentence; the no-subtitles empty state appears until SRT/VTT import. After SRT import, both cues render and the selected cue becomes the tutor sentence. The explicit demo lesson remains functional and isolated. Responsive checks at 1440, 1280, 1024, 850, 768, and 390px reported no horizontal overflow. Screenshots were captured for the cleaned real workspace and isolated demo workspace.
+
+The local deterministic analyzer supports vocabulary candidate extraction and sentence-derived practice. Translation, grammar, sentence structure, and expression remain explicitly unavailable without a verified free/local linguistic provider; no paid API was enabled.
 
 ## Partially implemented or not verified
 

@@ -6,12 +6,15 @@ import { parseYouTubeUrl, type LocalVideoSource, type YouTubeSource, validateLoc
 
 type MediaImportPanelProps = {
   onCueSelect?: (cue: SubtitleCue) => void;
+  onActiveCueChange?: (cue: SubtitleCue) => void;
+  onPlaybackStart?: () => void;
+  realLesson?: boolean;
   initialLocalVideo?: LocalVideoSource;
   initialYouTubeUrl?: string;
   initialCues?: SubtitleCue[];
 };
 
-export default function MediaImportPanel({ onCueSelect, initialLocalVideo, initialYouTubeUrl, initialCues }: MediaImportPanelProps) {
+export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPlaybackStart, realLesson = false, initialLocalVideo, initialYouTubeUrl, initialCues }: MediaImportPanelProps) {
   const [localVideo, setLocalVideo] = useState<LocalVideoSource | null>(() => initialLocalVideo ?? null);
   const [youtube, setYoutube] = useState<YouTubeSource | null>(() => initialYouTubeUrl ? parseYouTubeUrl(initialYouTubeUrl) : null);
   const [youtubeInput, setYoutubeInput] = useState("");
@@ -23,6 +26,14 @@ export default function MediaImportPanel({ onCueSelect, initialLocalVideo, initi
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const transcriptRef = useRef<HTMLDivElement>(null);
+  const playbackRecorded = useRef(false);
+  const [followPlayback, setFollowPlayback] = useState(true);
+
+  useEffect(() => {
+    if (!followPlayback || activeCue === null) return;
+    transcriptRef.current?.querySelector<HTMLElement>(`[data-cue-index="${activeCue}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [activeCue, followPlayback]);
 
   useEffect(() => () => {
     if (localVideo) URL.revokeObjectURL(localVideo.objectUrl);
@@ -82,7 +93,10 @@ export default function MediaImportPanel({ onCueSelect, initialLocalVideo, initi
   function updateActiveCue(seconds = videoRef.current?.currentTime ?? 0) {
     setCurrentTime(seconds);
     const index = cues.findIndex((cue) => seconds * 1000 >= cue.startMs && seconds * 1000 < cue.endMs);
-    if (index >= 0) setActiveCue(index);
+    if (index >= 0) {
+      setActiveCue(index);
+      onActiveCueChange?.(cues[index]);
+    }
   }
 
   function seekToTime(seconds: number) {
@@ -112,19 +126,19 @@ export default function MediaImportPanel({ onCueSelect, initialLocalVideo, initi
       <div className="card-heading">
         <div>
           <span className="page-eyebrow">YOUR CONTENT</span>
-          <h2 id="media-import-title">Import a video and subtitles</h2>
+          <h2 id="media-import-title">{realLesson ? "Your lesson media" : "Import a video and subtitles"}</h2>
         </div>
         <span className="page-eyebrow">GUEST MODE</span>
       </div>
       <div className="form-grid">
-        <label>Local video
+        <label>{realLesson ? "Replace video" : "Local video"}
           <input type="file" accept="video/*,.mp4,.webm,.ogg,.mov,.m4v" onChange={(event) => {
             const file = event.target.files?.[0];
             if (file) loadVideo(file);
             event.currentTarget.value = "";
           }} />
         </label>
-        <label>Subtitles
+        <label>{realLesson ? "Import subtitles" : "Subtitles"}
           <input type="file" accept=".srt,.vtt,text/vtt,application/x-subrip" onChange={(event) => {
             const file = event.target.files?.[0];
             if (file) void loadSubtitles(file);
@@ -132,12 +146,12 @@ export default function MediaImportPanel({ onCueSelect, initialLocalVideo, initi
           }} />
         </label>
       </div>
-      <form className="form-grid" onSubmit={(event) => { event.preventDefault(); loadYouTube(); }}>
+      {!realLesson && <form className="form-grid" onSubmit={(event) => { event.preventDefault(); loadYouTube(); }}>
         <label>YouTube URL
           <input value={youtubeInput} onChange={(event) => setYoutubeInput(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." inputMode="url" />
         </label>
         <button className="secondary-button" type="submit">Load supported embed</button>
-      </form>
+      </form>}
       {error && <p className="form-message" role="alert">{error}</p>}
       {localVideo && (
         <>
@@ -147,6 +161,12 @@ export default function MediaImportPanel({ onCueSelect, initialLocalVideo, initi
             controls
             preload="metadata"
             src={localVideo.objectUrl}
+            onPlay={() => {
+              if (!playbackRecorded.current) {
+                playbackRecorded.current = true;
+                onPlaybackStart?.();
+              }
+            }}
             onLoadStart={() => setVideoStatus("loading")}
             onLoadedMetadata={(event) => {
               setDuration(event.currentTarget.duration);
@@ -173,19 +193,25 @@ export default function MediaImportPanel({ onCueSelect, initialLocalVideo, initi
         </>
       )}
       {youtube && <div className="imported-video-frame"><iframe title="Imported YouTube video" src={youtube.embedUrl} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /></div>}
-      {youtube && !cues.length && <p className="settings-help">The embed may be unavailable for private, restricted, or non-embeddable videos. Subtitle data must be imported separately.</p>}
+      {realLesson && (localVideo || youtube) && !cues.length && <div className="learn-subtitle-empty"><strong>No subtitles available for this video.</strong><span>Import an SRT or VTT file to start learning.</span></div>}
+      {youtube && !cues.length && !realLesson && <p className="settings-help">The embed may be unavailable for private, restricted, or non-embeddable videos. Subtitle data must be imported separately.</p>}
       {warnings.length > 0 && <ul className="form-message" role="status">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
       {cues.length > 0 && (
-        <div className="transcript-panel" aria-label="Imported transcript">
+        <div className="transcript-panel" aria-label="Imported transcript" ref={transcriptRef}>
+          <div className="transcript-panel-heading">
+            <span>{cues.length} subtitle cues</span>
+            <button type="button" className="text-button" onClick={() => setFollowPlayback((value) => !value)}>{followPlayback ? "Pause auto-scroll" : "Follow playback"}</button>
+          </div>
           {cues.map((cue, index) => (
-            <button type="button" className={activeCue === index ? "transcript-item active" : "transcript-item"} key={cue.id} onClick={() => seekToCue(cue, index)}>
+            <button type="button" data-cue-index={index} className={activeCue === index ? "transcript-item active" : "transcript-item"} key={cue.id} onClick={() => seekToCue(cue, index)}>
               <span>{(cue.startMs / 1000).toFixed(1)}s</span>
               <div><strong>{cue.text}</strong><p>Original cue boundary preserved</p></div>
             </button>
           ))}
         </div>
       )}
-      {!localVideo && !youtube && <p className="settings-help">Local files stay in this browser session. The temporary video URL is revoked when replaced or when this panel unmounts.</p>}
+      {!localVideo && !youtube && realLesson && <div className="learn-subtitle-empty"><strong>No subtitles available for this video.</strong><span>Import an SRT or VTT file to start learning.</span></div>}
+      {!localVideo && !youtube && !realLesson && <p className="settings-help">Local files stay in this browser session. The temporary video URL is revoked when replaced or when this panel unmounts.</p>}
     </section>
   );
 }

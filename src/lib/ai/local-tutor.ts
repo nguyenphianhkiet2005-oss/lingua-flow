@@ -1,4 +1,4 @@
-import type { AiTutorResponse } from "@/types/ai-tutor";
+import type { AiTutorRequest, AiTutorResponse } from "@/types/ai-tutor";
 
 function candidateWords(sentence: string): string[] {
   return [...new Set(sentence.toLocaleLowerCase().replace(/[^\p{L}\p{N}' -]/gu, "").split(/\s+/))]
@@ -6,7 +6,8 @@ function candidateWords(sentence: string): string[] {
     .slice(0, 5);
 }
 
-export function createLocalTutorResponse(sentence: string, targetLanguage: string): AiTutorResponse {
+export function createLocalTutorResponse(request: AiTutorRequest): AiTutorResponse {
+  const { sentence, targetLanguage } = request;
   const words = candidateWords(sentence);
   const vocabulary = words.map((term) => ({
     term,
@@ -17,7 +18,10 @@ export function createLocalTutorResponse(sentence: string, targetLanguage: strin
   }));
   return {
     mode: "local-deterministic",
-    notice: "Local structured preview. No external AI request was made; translation and interpretation require a configured provider.",
+    provider: "LinguaFlow local deterministic analyzer",
+    capabilities: { translate: "unavailable", explain: "unavailable", vocabulary: "supported", grammar: "unavailable", structure: "unavailable", expression: "unavailable", practice: "supported" },
+    warnings: ["Translation, grammar, sentence structure, and expression analysis require a configured provider. No invented linguistic result is shown."],
+    notice: "Local analysis used only the selected sentence and lesson context. No external AI request was made.",
     translation: "Translation into " + targetLanguage + " is unavailable in local-only mode.",
     explanation: {
       meaning: "Sentence meaning is unavailable without a configured analysis provider.",

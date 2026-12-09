@@ -8,6 +8,8 @@ export type LessonRecord = {
   sourceType: "sample" | "youtube" | "local";
   sourceUrl?: string;
   language: string;
+  sourceLanguage?: string;
+  targetLanguage?: string;
   createdAt: string;
   lastOpenedAt?: string;
 };
