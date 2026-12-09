@@ -1,3 +1,5 @@
+import type { ReviewRating, ReviewState } from "../../lib/learning/scheduling";
+
 export type VocabularyItem = {
   id: string;
   word: string;
@@ -14,6 +16,7 @@ export type VocabularyItem = {
   learned?: boolean;
   difficult?: boolean;
   isSample?: boolean;
+  reviewState?: ReviewState;
 };
 
 export type LearningSession = {
@@ -31,8 +34,10 @@ export type LearningSession = {
 
 export type ReviewEvent = {
   id: string;
-  vocabularyId: string;
-  rating: "known" | "difficult" | "good";
+  vocabularyId?: string;
+  itemId?: string;
+  itemType?: "vocabulary" | "sentence";
+  rating: ReviewRating;
   reviewedAt: string;
 };
 
@@ -47,6 +52,7 @@ export type SavedSentence = {
   sourceCueId?: string;
   reviewedAt?: string;
   reviewCount?: number;
+  reviewState?: ReviewState;
 };
 
 export type PracticeResult = {

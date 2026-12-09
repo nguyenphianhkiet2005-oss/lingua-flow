@@ -1,0 +1,45 @@
+# LinguaFlow learning data architecture
+
+Updated: 2026-12-09
+
+## Current local-first records
+
+| Record | Browser key | IndexedDB store | Review state |
+|---|---|---|---|
+| Vocabulary | linguaflow:vocabulary | vocabulary | reviewState on each non-sample item |
+| Saved sentence | linguaflow:saved-sentences | saved_sentences | reviewState on each sentence |
+| Practice result | linguaflow:practice-results | analysis_results compatibility store | One immutable result per submitted question |
+| Review event | linguaflow:review-events | localStorage compatibility key | Append-only rating event |
+| Settings | linguaflow:settings | user_preferences | No review state |
+| Learning session | linguaflow:history | learning_sessions | Activity, not review scheduling |
+
+Sample vocabulary and history entries are excluded from user review/activity queues.
+
+## Review state
+
+ReviewState is shared by vocabulary and saved sentences. It contains:
+
+- status: new, learning, reviewing, or mastered
+- dueAt and lastReviewedAt
+- interval and ease factor
+- repetitions and review counters
+- correct/incorrect counts
+- append-only rating history
+
+The pure scheduler is implemented in [src/lib/learning/scheduling.ts](../src/lib/learning/scheduling.ts). It uses a deterministic SM-2-inspired policy:
+
+- Again: 10-minute learning retry and lower ease.
+- Hard: one-day minimum interval and lower ease.
+- Good: one day for new items, then ease-scaled interval.
+- Easy: four days for new items, then ease-scaled interval with an ease bonus.
+- Good/Easy items become mastered after a sufficiently long interval.
+
+Due, overdue, new, and upcoming queues are derived from dueAt using an explicitly supplied reference date. No random values or external services are used.
+
+## Export/import
+
+Versioned exports preserve vocabulary, sentences, practice results, settings, history, and review events. Missing newer arrays are treated as empty for backward compatibility; invalid application/version/data shapes are rejected before replacement.
+
+## Known migration boundary
+
+Legacy localStorage remains the compatibility mirror. The existing persistence hook migrates records to IndexedDB stores and continues to write the mirror for same-browser compatibility. A future migration can move review state into the dedicated review_items store without changing the domain scheduler.

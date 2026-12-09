@@ -1,80 +1,142 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import AppShell from "../components/AppShell";
 import { ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
-import { initialSavedSentences, initialVocabulary, STORAGE_KEYS, type ReviewEvent, type SavedSentence } from "../lib/demoData";
+import { initialSavedSentences, initialVocabulary, STORAGE_KEYS, type ReviewEvent, type SavedSentence, type VocabularyItem } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
+import { getDueItems, getReviewStatus, getUpcomingItems, recordReview, type ReviewRating, type ReviewableItem } from "@/lib/learning/scheduling";
+
+type QueueItem = ReviewableItem & {
+  itemType: "vocabulary" | "sentence";
+  vocabulary?: VocabularyItem;
+  sentence?: SavedSentence;
+};
+
+const ratings: { value: ReviewRating; label: string }[] = [
+  { value: "again", label: "Again" },
+  { value: "hard", label: "Hard" },
+  { value: "good", label: "Good" },
+  { value: "easy", label: "Easy" },
+];
 
 export default function ReviewPage() {
-  const [words, setWords, ready] = usePersistentState(STORAGE_KEYS.vocabulary, initialVocabulary);
+  const [words, setWords, wordsReady] = usePersistentState(STORAGE_KEYS.vocabulary, initialVocabulary);
+  const [sentences, setSentences, sentencesReady] = usePersistentState<SavedSentence[]>(STORAGE_KEYS.savedSentences, initialSavedSentences);
   const [, setReviewEvents] = usePersistentState<ReviewEvent[]>(STORAGE_KEYS.reviewEvents, []);
-  const [sentences, setSentences] = usePersistentState<SavedSentence[]>(STORAGE_KEYS.savedSentences, initialSavedSentences);
+  const [now, setNow] = useState<Date | null>(null);
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [completed, setCompleted] = useState(0);
-  const reviewWords = words.filter((word) => !word.learned);
-  const card = reviewWords[index];
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setNow(new Date()), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const allItems = useMemo<QueueItem[]>(() => [
+    ...words.filter((word) => !word.isSample).map((vocabulary) => ({
+      id: vocabulary.id,
+      itemType: "vocabulary" as const,
+      vocabulary,
+      reviewState: vocabulary.reviewState,
+    })),
+    ...sentences.map((sentence) => ({
+      id: sentence.id,
+      itemType: "sentence" as const,
+      sentence,
+      reviewState: sentence.reviewState,
+    })),
+  ], [sentences, words]);
+
+  const dueItems = useMemo(() => now ? getDueItems(allItems, now) : [], [allItems, now]);
+  const upcomingItems = useMemo(() => now ? getUpcomingItems(allItems, now) : [], [allItems, now]);
+  const overdueCount = useMemo(() => now ? allItems.filter((item) => getReviewStatus(item.reviewState, now) === "overdue").length : 0, [allItems, now]);
+  const newCount = useMemo(() => now ? allItems.filter((item) => getReviewStatus(item.reviewState, now) === "new").length : 0, [allItems, now]);
+  const current = dueItems[index];
+  const ready = wordsReady && sentencesReady && now !== null;
 
   function move(direction: number) {
-    if (!reviewWords.length) return;
-    setIndex((value) => (value + direction + reviewWords.length) % reviewWords.length);
+    if (!dueItems.length) return;
+    setIndex((value) => (value + direction + dueItems.length) % dueItems.length);
     setFlipped(false);
   }
 
-  function rateWord(rating: "known" | "difficult" | "good") {
-    if (!card) return;
-    if (rating === "known") {
-      setWords((current) => current.map((word) => word.id === card.id ? { ...word, learned: true, difficult: false } : word));
+  function rateCurrent(rating: ReviewRating) {
+    if (!current || !now) return;
+    const reviewedAt = new Date();
+    const nextState = recordReview(current.reviewState, rating, reviewedAt);
+    if (current.itemType === "vocabulary" && current.vocabulary) {
+      setWords((items) => items.map((item) => item.id === current.id ? {
+        ...item,
+        learned: rating === "good" || rating === "easy",
+        difficult: rating === "again" || rating === "hard",
+        reviewState: nextState,
+      } : item));
     } else {
-      setWords((current) => current.map((word) => word.id === card.id ? { ...word, difficult: rating === "difficult" } : word));
+      setSentences((items) => items.map((item) => item.id === current.id ? { ...item, reviewState: nextState } : item));
     }
-    setCompleted((value) => value + 1);
     setReviewEvents((events) => [...events, {
-      id: "review-" + card.id + "-" + Date.now(),
-      vocabularyId: card.id,
+      id: "review-" + current.itemType + "-" + current.id + "-" + Date.now(),
+      itemId: current.id,
+      itemType: current.itemType,
+      vocabularyId: current.itemType === "vocabulary" ? current.id : undefined,
       rating,
-      reviewedAt: new Date().toISOString(),
+      reviewedAt: reviewedAt.toISOString(),
     }]);
+    setCompleted((value) => value + 1);
     setFlipped(false);
-    if (rating === "known") setIndex(0);
-    else setIndex((value) => (value + 1) % reviewWords.length);
+    setIndex(0);
   }
 
   return (
     <AppShell>
-      <header className="page-header"><div><span className="page-eyebrow">DAILY REVIEW</span><h1>Flashcards</h1></div><span className="session-count">{ready ? `${Math.min(index + 1, reviewWords.length)} of ${reviewWords.length} · ${completed} reviewed` : "Loading cards…"}</span></header>
-      {!ready ? <div className="review-empty">Loading your saved vocabulary…</div> : card ? (
+      <header className="page-header">
+        <div><span className="page-eyebrow">DAILY REVIEW</span><h1>Review queue</h1></div>
+        <span className="session-count">{ready ? dueItems.length + " due · " + completed + " reviewed this session" : "Loading review queue…"}</span>
+      </header>
+      <section className="stats-grid" aria-label="Review summary">
+        <article className="stat-card"><div><span>Due today</span><strong>{ready ? dueItems.length : "—"}</strong><small>New, due, and overdue</small></div></article>
+        <article className="stat-card"><div><span>Overdue</span><strong>{ready ? overdueCount : "—"}</strong><small>Need attention first</small></div></article>
+        <article className="stat-card"><div><span>New</span><strong>{ready ? newCount : "—"}</strong><small>Never reviewed</small></div></article>
+        <article className="stat-card"><div><span>Upcoming</span><strong>{ready ? upcomingItems.length : "—"}</strong><small>Scheduled later</small></div></article>
+      </section>
+      {!ready ? <div className="review-empty">Loading your review data…</div> : current ? (
         <section className="review-shell">
-          <div className="review-progress"><i style={{width: `${((index + 1) / reviewWords.length) * 100}%`}} /></div>
-          <button className={`flashcard ${flipped ? "flipped" : ""}`} onClick={() => setFlipped((value) => !value)} aria-label={flipped ? "Show vocabulary word" : "Reveal vocabulary meaning"}>
+          <div className="review-progress"><i style={{ width: ((index + 1) / dueItems.length * 100) + "%" }} /></div>
+          <button className={"flashcard " + (flipped ? "flipped" : "")} onClick={() => setFlipped((value) => !value)} aria-label={flipped ? "Show question" : "Reveal answer"}>
             <div className="flashcard-inner">
-              <div className="flashcard-front"><small>{card.language.toUpperCase()} VOCABULARY</small><h2>{card.word}</h2><span>{card.pronunciation}</span><span>Tap to reveal meaning</span></div>
-              <div className="flashcard-back"><small>MEANING</small><h2>{card.translation}</h2><p>{card.meaning}</p>{card.example && <em>{card.example}<br/>{card.exampleTranslation}</em>}</div>
+              {!flipped ? (
+                <div className="flashcard-front">
+                  <small>{current.itemType === "vocabulary" ? "VOCABULARY" : "SAVED SENTENCE"}</small>
+                  <h2>{current.itemType === "vocabulary" ? current.vocabulary?.word : current.sentence?.sourceText}</h2>
+                  <span>{current.itemType === "vocabulary" ? current.vocabulary?.pronunciation : current.sentence?.source}</span>
+                  <span>Tap to reveal answer</span>
+                </div>
+              ) : (
+                <div className="flashcard-back">
+                  <small>ANSWER</small>
+                  <h2>{current.itemType === "vocabulary" ? current.vocabulary?.translation : current.sentence?.translation}</h2>
+                  <p>{current.itemType === "vocabulary" ? current.vocabulary?.meaning : "Review the original sentence and its saved translation."}</p>
+                  {current.itemType === "vocabulary" && current.vocabulary?.example && <em>{current.vocabulary.example}<br />{current.vocabulary.exampleTranslation}</em>}
+                </div>
+              )}
             </div>
           </button>
           <div className="review-controls">
-            <button onClick={() => move(-1)} aria-label="Previous card"><ChevronLeft size={18}/></button>
-            {flipped ? <div className="rating-buttons">
-              <button className="hard" onClick={() => rateWord("difficult")}>Hard</button>
-              <button className="good" onClick={() => rateWord("good")}>Good</button>
-              <button className="easy" onClick={() => rateWord("known")}>I know this</button>
-            </div> : <button className="flip-button" onClick={() => setFlipped(true)}><RotateCcw size={16}/> Flip card</button>}
-            <button onClick={() => move(1)} aria-label="Next card"><ChevronRight size={18}/></button>
+            <button onClick={() => move(-1)} aria-label="Previous review item"><ChevronLeft size={18} /></button>
+            {flipped ? (
+              <div className="rating-buttons">
+                {ratings.map((rating) => <button key={rating.value} className={rating.value} onClick={() => rateCurrent(rating.value)}>{rating.label}</button>)}
+              </div>
+            ) : <button className="flip-button" onClick={() => setFlipped(true)}><RotateCcw size={16} /> Reveal answer</button>}
+            <button onClick={() => move(1)} aria-label="Next review item"><ChevronRight size={18} /></button>
           </div>
+          <p className="settings-help">After rating, this item is scheduled again using a deterministic interval. “Again” returns in about 10 minutes; Good and Easy move it further out.</p>
         </section>
       ) : (
-        <div className="review-empty"><strong>You’re all caught up!</strong><span>Save more vocabulary or reset learned words to practice again.</span><a className="primary-button" href="/vocabulary">Go to vocabulary</a></div>
+        <div className="review-empty"><strong>You’re all caught up!</strong><span>No vocabulary or saved sentences are due right now.</span><a className="primary-button" href="/learn">Learn a sentence</a></div>
       )}
-      <section className="content-card sentence-review" aria-label="Saved sentence review">
-        <div className="card-heading"><div><span className="page-eyebrow">SENTENCE REVIEW</span><h2>Saved sentences</h2></div><span>{sentences.length} saved</span></div>
-        {sentences.length ? sentences.map((sentence) => (
-          <article className="saved-sentence-row" key={sentence.id}>
-            <div><strong>{sentence.sourceText}</strong><small>{sentence.translation}</small><small>{sentence.reviewCount ? "Reviewed " + sentence.reviewCount + " time(s)" : "Not reviewed yet"}</small></div>
-            <button className="secondary-button" type="button" onClick={() => setSentences((current) => current.map((item) => item.id === sentence.id ? { ...item, reviewedAt: new Date().toISOString(), reviewCount: (item.reviewCount ?? 0) + 1 } : item))}>Mark reviewed</button>
-          </article>
-        )) : <div className="empty-state"><span>Save a sentence from Learn to review it here.</span></div>}
-      </section>
     </AppShell>
   );
 }
