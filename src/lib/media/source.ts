@@ -9,6 +9,7 @@ export type LocalVideoSource = {
 };
 
 const localVideoExtensions = new Set(["mp4", "webm", "ogg", "mov", "m4v"]);
+export const MAX_LOCAL_VIDEO_BYTES = 512 * 1024 * 1024;
 
 export function parseYouTubeUrl(value: string): YouTubeSource | null {
   try {
@@ -31,4 +32,13 @@ export function isLikelyBrowserVideo(file: File): boolean {
   if (file.type.startsWith("video/")) return true;
   const extension = file.name.toLocaleLowerCase().split(".").pop();
   return extension ? localVideoExtensions.has(extension) : false;
+}
+
+export function validateLocalVideoFile(file: File, maxBytes = MAX_LOCAL_VIDEO_BYTES): string | null {
+  if (!isLikelyBrowserVideo(file)) {
+    return "This file does not look like a browser-compatible video. Try MP4, WebM, OGG, MOV, or M4V.";
+  }
+  if (file.size <= 0) return "This video file is empty.";
+  if (file.size > maxBytes) return "This video is too large for local browser playback. Choose a file smaller than 512 MB.";
+  return null;
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { parseSubtitleFileName, parseSubtitleText, type SubtitleCue } from "@/lib/media/subtitles";
-import { isLikelyBrowserVideo, parseYouTubeUrl, type LocalVideoSource, type YouTubeSource } from "@/lib/media/source";
+import { parseYouTubeUrl, type LocalVideoSource, type YouTubeSource, validateLocalVideoFile } from "@/lib/media/source";
 
 type MediaImportPanelProps = {
   onCueSelect?: (cue: SubtitleCue) => void;
@@ -16,6 +16,9 @@ export default function MediaImportPanel({ onCueSelect }: MediaImportPanelProps)
   const [activeCue, setActiveCue] = useState<number | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [error, setError] = useState("");
+  const [videoStatus, setVideoStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => () => {
@@ -24,12 +27,16 @@ export default function MediaImportPanel({ onCueSelect }: MediaImportPanelProps)
 
   function loadVideo(file: File) {
     setError("");
-    if (!isLikelyBrowserVideo(file)) {
-      setError("This file does not look like a browser-compatible video. Try MP4, WebM, OGG, MOV, or M4V.");
+    const validationError = validateLocalVideoFile(file);
+    if (validationError) {
+      setError(validationError);
       return;
     }
     if (localVideo) URL.revokeObjectURL(localVideo.objectUrl);
     setYoutube(null);
+    setVideoStatus("loading");
+    setCurrentTime(0);
+    setDuration(0);
     setLocalVideo({ fileName: file.name, objectUrl: URL.createObjectURL(file) });
   }
 
@@ -69,10 +76,32 @@ export default function MediaImportPanel({ onCueSelect }: MediaImportPanelProps)
     }
   }
 
-  function updateActiveCue() {
-    const seconds = videoRef.current?.currentTime ?? 0;
+  function updateActiveCue(seconds = videoRef.current?.currentTime ?? 0) {
+    setCurrentTime(seconds);
     const index = cues.findIndex((cue) => seconds * 1000 >= cue.startMs && seconds * 1000 < cue.endMs);
     if (index >= 0) setActiveCue(index);
+  }
+
+  function seekToTime(seconds: number) {
+    if (!videoRef.current || !Number.isFinite(seconds)) return;
+    videoRef.current.currentTime = Math.max(0, Math.min(seconds, duration || seconds));
+    updateActiveCue(videoRef.current.currentTime);
+  }
+
+  function selectCueAtOffset(offset: number) {
+    if (!cues.length) return;
+    const currentIndex = activeCue ?? 0;
+    const nextIndex = Math.max(0, Math.min(currentIndex + offset, cues.length - 1));
+    seekToCue(cues[nextIndex], nextIndex);
+  }
+
+  function replaySelectedCue() {
+    if (activeCue !== null && cues[activeCue]) {
+      seekToCue(cues[activeCue], activeCue);
+      return;
+    }
+    seekToTime(0);
+    void videoRef.current?.play().catch(() => undefined);
   }
 
   return (
@@ -107,7 +136,39 @@ export default function MediaImportPanel({ onCueSelect }: MediaImportPanelProps)
         <button className="secondary-button" type="submit">Load supported embed</button>
       </form>
       {error && <p className="form-message" role="alert">{error}</p>}
-      {localVideo && <video ref={videoRef} className="imported-video" controls preload="metadata" src={localVideo.objectUrl} onTimeUpdate={updateActiveCue} onError={() => setError("This video could not be decoded by the browser. Try a playable MP4, WebM, OGG, MOV, or M4V file.")} aria-label={localVideo.fileName} />}
+      {localVideo && (
+        <>
+          <video
+            ref={videoRef}
+            className="imported-video"
+            controls
+            preload="metadata"
+            src={localVideo.objectUrl}
+            onLoadStart={() => setVideoStatus("loading")}
+            onLoadedMetadata={(event) => {
+              setDuration(event.currentTarget.duration);
+              setVideoStatus("ready");
+            }}
+            onTimeUpdate={(event) => updateActiveCue(event.currentTarget.currentTime)}
+            onError={() => {
+              setVideoStatus("error");
+              setError("This video could not be decoded by the browser. Try a playable MP4, WebM, OGG, MOV, or M4V file.");
+            }}
+            aria-label={localVideo.fileName}
+          />
+          <div className="media-player-status" role="status">
+            {videoStatus === "loading" && "Loading video metadata…"}
+            {videoStatus === "ready" && currentTime.toFixed(0) + "s / " + duration.toFixed(0) + "s"}
+            {videoStatus === "error" && "Video playback unavailable"}
+          </div>
+          <div className="media-player-controls" aria-label="Imported video navigation">
+            <button type="button" className="secondary-button" onClick={() => selectCueAtOffset(-1)} disabled={!cues.length || activeCue === 0}>Previous sentence</button>
+            <button type="button" className="secondary-button" onClick={replaySelectedCue} disabled={videoStatus === "error"}>Replay sentence</button>
+            <button type="button" className="secondary-button" onClick={() => selectCueAtOffset(1)} disabled={!cues.length || activeCue === cues.length - 1}>Next sentence</button>
+          </div>
+          {duration > 0 && <input aria-label="Imported video progress" type="range" min="0" max={duration} step="0.1" value={Math.min(currentTime, duration)} onChange={(event) => seekToTime(Number(event.target.value))} />}
+        </>
+      )}
       {youtube && <div className="imported-video-frame"><iframe title="Imported YouTube video" src={youtube.embedUrl} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /></div>}
       {youtube && !cues.length && <p className="settings-help">The embed may be unavailable for private, restricted, or non-embeddable videos. Subtitle data must be imported separately.</p>}
       {warnings.length > 0 && <ul className="form-message" role="status">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}

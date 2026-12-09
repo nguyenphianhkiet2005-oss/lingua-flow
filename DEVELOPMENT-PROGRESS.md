@@ -10,6 +10,7 @@ Updated: 2026-12-09
 - Local subtitle parsing supports SRT and VTT, including multiline text, Unicode, overlaps, malformed timestamps, and VTT timestamps without an hour component.
 - Local video and subtitle import controls, cue display, cue seeking, and browser video playback wiring are implemented; actual playback depends on a usable local media file and browser permissions.
 - Imported subtitle cue selection now feeds the selected sentence into the learning tools, and browser decode failures are shown as explicit errors.
+- Local video validation now rejects unsupported, empty, and oversized files; the player exposes loading/error status, progress seeking, sentence navigation, and replay controls around the native media controls.
 - Persistence retains localStorage compatibility while adding IndexedDB schema/helpers and migration journaling for the core records.
 - Sample vocabulary/history records are marked and excluded from user dashboard totals. Dashboard and history metrics derive from recorded sessions, saved vocabulary, and dated activity.
 - Review events, session timestamps, streak calculation, settings language roles, and versioned JSON export/import are implemented.
@@ -20,7 +21,7 @@ Updated: 2026-12-09
 - `npm.cmd run lint` — passed.
 - `npx.cmd tsc --noEmit --incremental false` — passed.
 - `npm.cmd run build` — passed with Next.js 16.5.0.
-- `npm.cmd test` — passed: 6 tests, 6 passed, 0 failed.
+- `npm.cmd test` — passed: 8 tests, 8 passed, 0 failed.
 - `git diff --check` — no whitespace errors; Git emitted only LF/CRLF conversion warnings.
 - Browser smoke verification confirmed guest access, all main pages, SRT/VTT chooser import, cue selection, all seven visible learning actions, local deterministic AI messaging, invalid subtitle/video errors, Chinese language selection, refresh persistence, export/import confirmation, and a 390px responsive viewport without horizontal overflow. A valid local video fixture was not available for actual play/pause/seek/replay.
 
