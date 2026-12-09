@@ -38,7 +38,7 @@ Updated: 2026-12-09
 - Imported subtitle cues and local video Blobs now persist through the existing IndexedDB `media_assets` store; object URLs are recreated after reload and are never stored directly.
 - The local analysis request now carries lesson ID, cue/sentence ID, selected sentence, surrounding transcript, source language, target language, and explanation language. Vocabulary extraction and deterministic practice consume that request; unsupported translation, grammar, structure, and expression capabilities are labeled unavailable rather than fabricated.
 - Saved sentences and vocabulary created from a real cue retain lesson/source cue context. The workspace exposes exactly six learning tools: Translate, Vocabulary, Grammar, Sentence Structure, Expression, and Practice.
-- A verified language-pack registry now records the first English→Vietnamese ONNX pack candidate (`OptimaMT/en-vi`), revision, CC-BY-4.0 license, runtime options, required quantized inference files (109.530159 MiB recorded subset), memory estimate, and lifecycle metadata without downloading weights.
+- The verified language-pack registry records the first English→Vietnamese ONNX pack (`OptimaMT/en-vi`), revision, CC-BY-4.0 license, runtime options, required quantized inference files (109.530159 MiB recorded subset), memory estimate, and lifecycle metadata. The pack is now downloaded only after explicit user consent.
 
 ## Verification completed in this checkout
 
