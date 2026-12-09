@@ -25,12 +25,12 @@ Updated: 2026-12-09
 - `npm.cmd run build` — passed with Next.js 16.5.0.
 - `npm.cmd test` — passed: 10 tests, 10 passed, 0 failed.
 - `git diff --check` — no whitespace errors; Git emitted only LF/CRLF conversion warnings.
-- Browser smoke verification confirmed guest access, all main pages, SRT/VTT chooser import, cue selection, all seven visible learning actions, local deterministic AI messaging, invalid subtitle/video errors, Chinese language selection, refresh persistence, export/import confirmation, and a 390px responsive viewport without horizontal overflow. A valid local video fixture was not available for actual play/pause/seek/replay.
+- Browser smoke verification confirmed guest access, all main pages, SRT/VTT chooser import, cue selection, all seven visible learning actions, local deterministic AI messaging, invalid subtitle/video errors, Chinese language selection, refresh persistence, export/import confirmation, and a 390px responsive viewport without horizontal overflow. A public MDN MP4 was loaded through the file input in browser memory and verified for metadata, muted play/pause, seek, replay, progress control, active-cue synchronization, and click-to-seek.
 
 ## Partially implemented or not verified
 
 - The default lesson catalog remains sample content; this task did not redesign or add lesson features.
-- Actual local video play/pause/seek/replay requires a valid user-provided media file and was not fully exercised in the browser session. Invalid media decode handling is verified.
+- Audio autoplay with sound is subject to browser policy and was blocked until the test muted the video; normal user-initiated/native playback remains the supported path. Private user media and browser-restart persistence were not tested.
 - Spaced-review scheduling remains partial; saved sentence persistence and practice result persistence are verified, while sentence review cards are not yet implemented.
 - Cloud sync, authentication end-to-end behavior, and Supabase production/RLS verification remain unverified and were not changed.
 - Automated browser coverage and two-user Supabase RLS tests are not present.
