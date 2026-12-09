@@ -3,7 +3,7 @@
 import { useState } from "react";
 import AppShell from "../components/AppShell";
 import { Bell, Check, Moon, Sun } from "lucide-react";
-import { initialHistory, initialSavedSentences, initialSettings, initialVocabulary, languages, STORAGE_KEYS, type LinguaSettings, type ReviewEvent } from "../lib/demoData";
+import { initialHistory, initialSavedSentences, initialSettings, initialVocabulary, languages, STORAGE_KEYS, type LinguaSettings, type PracticeResult, type ReviewEvent } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
 import { createDataExport, parseDataImport } from "../lib/dataTransfer";
 
@@ -21,6 +21,7 @@ export default function SettingsPage() {
   const [history, setHistory] = usePersistentState(STORAGE_KEYS.history, initialHistory);
   const [reviewEvents, setReviewEvents] = usePersistentState<ReviewEvent[]>(STORAGE_KEYS.reviewEvents, []);
   const [savedSentences, setSavedSentences] = usePersistentState(STORAGE_KEYS.savedSentences, initialSavedSentences);
+  const [practiceResults, setPracticeResults] = usePersistentState<PracticeResult[]>(STORAGE_KEYS.practiceResults, []);
   const [saved, setSaved] = useState(false);
   const [formError, setFormError] = useState("");
   const [dataMessage, setDataMessage] = useState("");
@@ -45,7 +46,7 @@ export default function SettingsPage() {
   }
 
   function exportData() {
-    const payload = createDataExport(vocabulary, history, reviewEvents, savedSentences, settings);
+    const payload = createDataExport(vocabulary, history, reviewEvents, savedSentences, practiceResults, settings);
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -67,6 +68,7 @@ export default function SettingsPage() {
       setHistory(payload.data.history);
       setReviewEvents(payload.data.reviewEvents);
       setSavedSentences(payload.data.savedSentences);
+      setPracticeResults(payload.data.practiceResults);
       setSettings(payload.data.settings);
       setDataMessage("Import complete. Your browser data was replaced with the selected export.");
     } catch (error) {

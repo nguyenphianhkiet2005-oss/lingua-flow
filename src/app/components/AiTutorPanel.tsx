@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Bookmark, Check, LoaderCircle, Sparkles } from "lucide-react";
-import { initialVocabulary, STORAGE_KEYS, type VocabularyItem } from "@/app/lib/demoData";
+import { initialVocabulary, STORAGE_KEYS, type PracticeResult, type VocabularyItem } from "@/app/lib/demoData";
 import usePersistentState from "@/app/lib/usePersistentState";
 import {
   AI_TUTOR_ACTIONS,
@@ -35,6 +35,7 @@ export default function AiTutorPanel({ sentence, targetLanguage, sourceLanguage 
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [submittedAnswers, setSubmittedAnswers] = useState<number[]>([]);
   const [savedWords, setSavedWords] = usePersistentState(STORAGE_KEYS.vocabulary, initialVocabulary);
+  const [, setPracticeResults] = usePersistentState<PracticeResult[]>(STORAGE_KEYS.practiceResults, []);
 
   function generate(selectedAction: AiTutorAction) {
     setAction(selectedAction);
@@ -59,6 +60,17 @@ export default function AiTutorPanel({ sentence, targetLanguage, sourceLanguage 
     event.preventDefault();
     if (answers[questionIndex] === undefined) return;
     setSubmittedAnswers((current) => [...current, questionIndex]);
+    const selectedAnswer = answers[questionIndex];
+    const question = result?.questions[questionIndex];
+    setPracticeResults((current) => [...current, {
+      id: "practice-" + Date.now() + "-" + questionIndex,
+      sentence,
+      questionIndex,
+      selectedAnswer,
+      correctAnswer: question?.correctAnswer ?? -1,
+      isCorrect: selectedAnswer === question?.correctAnswer,
+      answeredAt: new Date().toISOString(),
+    }]);
   }
 
   function saveVocabulary(item: AiTutorResponse["vocabulary"][number], id: string) {

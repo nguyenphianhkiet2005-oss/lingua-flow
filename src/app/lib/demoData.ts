@@ -47,6 +47,16 @@ export type SavedSentence = {
   sourceCueId?: string;
 };
 
+export type PracticeResult = {
+  id: string;
+  sentence: string;
+  questionIndex: number;
+  selectedAnswer: number;
+  correctAnswer: number;
+  isCorrect: boolean;
+  answeredAt: string;
+};
+
 export type LinguaSettings = {
   name: string;
   email: string;
@@ -89,6 +99,7 @@ export const STORAGE_KEYS = {
   history: "linguaflow:history",
   reviewEvents: "linguaflow:review-events",
   savedSentences: "linguaflow:saved-sentences",
+  practiceResults: "linguaflow:practice-results",
 } as const;
 
 export const initialSavedSentences: SavedSentence[] = [];

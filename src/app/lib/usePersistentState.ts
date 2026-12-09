@@ -17,6 +17,7 @@ const persistenceBindings: Record<string, ObjectStoreName> = {
   "linguaflow:settings": "user_preferences",
   "linguaflow:history": "learning_sessions",
   "linguaflow:saved-sentences": "saved_sentences",
+  "linguaflow:practice-results": "analysis_results",
 };
 
 function storageRecord(value: unknown, index: number): StorageRecord {

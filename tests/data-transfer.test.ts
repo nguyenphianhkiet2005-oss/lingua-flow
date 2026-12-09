@@ -12,7 +12,7 @@ test("round-trips saved sentences in a versioned export", () => {
     targetLanguage: "Vietnamese",
     savedAt: "2026-12-09T00:00:00.000Z",
   };
-  const payload = createDataExport([], [], [], [sentence], {
+  const payload = createDataExport([], [], [], [sentence], [], {
     name: "Guest",
     email: "",
     nativeLanguage: "Vietnamese",

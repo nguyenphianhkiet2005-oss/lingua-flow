@@ -15,6 +15,7 @@ Updated: 2026-12-09
 - Sample vocabulary/history records are marked and excluded from user dashboard totals. Dashboard and history metrics derive from recorded sessions, saved vocabulary, and dated activity.
 - Review events, session timestamps, streak calculation, settings language roles, and versioned JSON export/import are implemented.
 - Saved sentences now have their own local-first persistence key/IndexedDB binding, export/import coverage, save/delete controls, and a vocabulary notebook view.
+- Practice answers now save a local result record with selected answer, correctness, question index, sentence, and timestamp.
 - The test script targets the explicit Node test file to avoid the previous directory-discovery hang.
 
 ## Verification completed in this checkout
@@ -30,7 +31,7 @@ Updated: 2026-12-09
 
 - The default lesson catalog remains sample content; this task did not redesign or add lesson features.
 - Actual local video play/pause/seek/replay requires a valid user-provided media file and was not fully exercised in the browser session. Invalid media decode handling is verified.
-- Practice answer persistence and spaced-review scheduling remain partial; saved sentence persistence is verified, while sentence review cards are not yet implemented.
+- Spaced-review scheduling remains partial; saved sentence persistence and practice result persistence are verified, while sentence review cards are not yet implemented.
 - Cloud sync, authentication end-to-end behavior, and Supabase production/RLS verification remain unverified and were not changed.
 - Automated browser coverage and two-user Supabase RLS tests are not present.
 
