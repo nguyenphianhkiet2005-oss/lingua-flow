@@ -3,12 +3,13 @@
 import { useState } from "react";
 import AppShell from "../components/AppShell";
 import { ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
-import { initialVocabulary, STORAGE_KEYS, type ReviewEvent } from "../lib/demoData";
+import { initialSavedSentences, initialVocabulary, STORAGE_KEYS, type ReviewEvent, type SavedSentence } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
 
 export default function ReviewPage() {
   const [words, setWords, ready] = usePersistentState(STORAGE_KEYS.vocabulary, initialVocabulary);
   const [, setReviewEvents] = usePersistentState<ReviewEvent[]>(STORAGE_KEYS.reviewEvents, []);
+  const [sentences, setSentences] = usePersistentState<SavedSentence[]>(STORAGE_KEYS.savedSentences, initialSavedSentences);
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [completed, setCompleted] = useState(0);
@@ -65,6 +66,15 @@ export default function ReviewPage() {
       ) : (
         <div className="review-empty"><strong>You’re all caught up!</strong><span>Save more vocabulary or reset learned words to practice again.</span><a className="primary-button" href="/vocabulary">Go to vocabulary</a></div>
       )}
+      <section className="content-card sentence-review" aria-label="Saved sentence review">
+        <div className="card-heading"><div><span className="page-eyebrow">SENTENCE REVIEW</span><h2>Saved sentences</h2></div><span>{sentences.length} saved</span></div>
+        {sentences.length ? sentences.map((sentence) => (
+          <article className="saved-sentence-row" key={sentence.id}>
+            <div><strong>{sentence.sourceText}</strong><small>{sentence.translation}</small><small>{sentence.reviewCount ? "Reviewed " + sentence.reviewCount + " time(s)" : "Not reviewed yet"}</small></div>
+            <button className="secondary-button" type="button" onClick={() => setSentences((current) => current.map((item) => item.id === sentence.id ? { ...item, reviewedAt: new Date().toISOString(), reviewCount: (item.reviewCount ?? 0) + 1 } : item))}>Mark reviewed</button>
+          </article>
+        )) : <div className="empty-state"><span>Save a sentence from Learn to review it here.</span></div>}
+      </section>
     </AppShell>
   );
 }

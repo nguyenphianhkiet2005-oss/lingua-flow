@@ -45,6 +45,8 @@ export type SavedSentence = {
   targetLanguage: string;
   savedAt: string;
   sourceCueId?: string;
+  reviewedAt?: string;
+  reviewCount?: number;
 };
 
 export type PracticeResult = {

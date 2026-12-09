@@ -16,6 +16,7 @@ Updated: 2026-12-09
 - Review events, session timestamps, streak calculation, settings language roles, and versioned JSON export/import are implemented.
 - Saved sentences now have their own local-first persistence key/IndexedDB binding, export/import coverage, save/delete controls, and a vocabulary notebook view.
 - Practice answers now save a local result record with selected answer, correctness, question index, sentence, and timestamp.
+- Saved sentence review now records a local review timestamp and count in the Review route.
 - The test script targets the explicit Node test file to avoid the previous directory-discovery hang.
 
 ## Verification completed in this checkout
@@ -31,7 +32,7 @@ Updated: 2026-12-09
 
 - The default lesson catalog remains sample content; this task did not redesign or add lesson features.
 - Audio autoplay with sound is subject to browser policy and was blocked until the test muted the video; normal user-initiated/native playback remains the supported path. Private user media and browser-restart persistence were not tested.
-- Spaced-review scheduling remains partial; saved sentence persistence and practice result persistence are verified, while sentence review cards are not yet implemented.
+- Spaced-review scheduling remains partial; saved sentence persistence, sentence review actions, and practice result persistence are verified. Vocabulary flashcards remain the primary card-based review flow.
 - Cloud sync, authentication end-to-end behavior, and Supabase production/RLS verification remain unverified and were not changed.
 - Automated browser coverage and two-user Supabase RLS tests are not present.
 
