@@ -8,6 +8,7 @@ import { getLanguagePack } from "@/lib/ai/language-packs";
 import { translateLocalSentence } from "@/lib/ai/local-translation";
 import { decodeAudioBlob, transcribeLocalAudio } from "@/lib/ai/local-transcription";
 import { LOCAL_SPEECH_PACK } from "@/lib/ai/speech-packs";
+import { createStableId } from "@/lib/domain/ids";
 
 type MediaImportPanelProps = {
   onCueSelect?: (cue: SubtitleCue) => void;
@@ -51,6 +52,26 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
     if (!followPlayback || activeCue === null) return;
     transcriptRef.current?.querySelector<HTMLElement>(`[data-cue-index="${activeCue}"]`)?.scrollIntoView({ block: "nearest" });
   }, [activeCue, followPlayback]);
+
+  useEffect(() => {
+    function receiveExtensionCue(event: MessageEvent) {
+      const payload = event.data?.payload;
+      if (!realLesson || !youtube || event.source !== window || event.origin !== window.location.origin || event.data?.source !== "linguaflow-youtube-extension" || event.data?.type !== "YOUTUBE_VISIBLE_CAPTION" || payload?.videoId !== youtube.videoId || typeof payload.text !== "string") return;
+      const startMs = Math.max(0, Math.round(Number(payload.currentTime ?? 0) * 1000));
+      const cue: SubtitleCue = { id: createStableId("extension-cue"), cueIndex: 0, startMs, endMs: startMs + 3000, text: payload.text.trim(), normalizedText: payload.text.replace(/\s+/g, " ").trim() };
+      if (!cue.text) return;
+      setCues((current) => {
+        if (current.some((item) => item.text === cue.text && Math.abs(item.startMs - cue.startMs) < 800)) return current;
+        const next = [...current, { ...cue, cueIndex: current.length }].sort((left, right) => left.startMs - right.startMs).map((item, index) => ({ ...item, cueIndex: index }));
+        if (lessonId) registerLessonRuntime(lessonId, { localVideo: localVideo ?? undefined, cues: next, translatedCues });
+        onCueSelect?.(cue);
+        onActiveCueChange?.(cue);
+        return next;
+      });
+    }
+    window.addEventListener("message", receiveExtensionCue);
+    return () => window.removeEventListener("message", receiveExtensionCue);
+  }, [lessonId, localVideo, onActiveCueChange, onCueSelect, realLesson, translatedCues, youtube]);
 
   useEffect(() => () => {
     if (localVideo) URL.revokeObjectURL(localVideo.objectUrl);

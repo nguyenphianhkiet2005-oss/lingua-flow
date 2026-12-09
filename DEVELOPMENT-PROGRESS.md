@@ -47,6 +47,7 @@ Updated: 2026-12-09
 - Founder-approved `OptimaMT/en-vi` now runs real q8 inference through Transformers.js/ONNX Runtime after explicit consent. The recorded download subset is 109.530159 MiB; model weights remain outside Git.
 - `npm.cmd run benchmark:translation` completed 20 new English sentences: cold start 5,642 ms and average warm inference 226 ms. The benchmark emitted the upstream MarianTokenizer warning; several outputs show known quality limitations and are not treated as authoritative.
 - Real subtitle cues can be translated on demand into persisted translated cues without changing original SRT/VTT data. Original, translated, bilingual, and off modes are wired to the workspace. Translation cache and pack state use IndexedDB; Settings can remove local Transformers.js/app caches.
+- A separate Manifest V3 caption-bridge PoC exists under `browser-extension/`. It reads only captions visibly rendered as `.ytp-caption-segment`, relays them through a service worker to an open local Learn route, and feeds the existing sentence engine. No hidden caption endpoint, network interception, cookie, audio/video download, or broad host permission is used.
 - Local automatic transcription now uses the approved q8 `Xenova/whisper-tiny` multilingual pack. Browser audio is decoded with Web Audio, resampled/downmixed to 16 kHz mono, converted to timestamped cues, persisted with the lesson, and exportable as SRT or VTT. Generation requires explicit consent and never runs for YouTube media.
 - `npm.cmd run benchmark:transcription` ran real inference on the public JFK WAV fixture: exact reference sentence recovered in one timestamped cue `[0, 11]` seconds; model initialization 1,021 ms and inference 1,029 ms in the cached Node run.
 
@@ -59,6 +60,7 @@ Updated: 2026-12-09
 - The split Learn routes were browser-checked at 1440, 1024, 850, and 390px: both `/learn` and `/learn/consistency` rendered without horizontal overflow; the workspace stage measured 1.78:1 at every viewport; transcript seeking, Grammar tool selection, and light-theme persistence after reload were confirmed.
 - YouTube regression coverage now includes 19 passing tests, including `/live`, `/shorts`, `/embed`, `youtu.be`, invalid host/protocol, and malformed URL cases. The supplied `youtu.be/VcjEJScs-Rg` was imported in the browser and rendered an iframe at 1.78:1.
 - Browser subtitle smoke verification imported an SRT fixture, displayed both cues, selected a cue, and propagated its sentence into the tutor/tools panel.
+- Direct browser verification of `https://www.youtube.com/watch?v=VcjEJScs-Rg` reported `Subtitles/closed captions unavailable`, zero visible caption segments, and an AV1 codec playback error in this environment. The extension therefore correctly receives no cue for this video; user-provided SRT/VTT and local media remain the honest fallbacks.
 
 Additional verification for the learning workspace cleanup: the supplied YouTube lesson has no demo scene, demo transcript, raw URL, or unrelated sample sentence; the no-subtitles empty state appears until SRT/VTT import. After SRT import, both cues render and the selected cue becomes the tutor sentence. The explicit demo lesson remains functional and isolated. Responsive checks at 1440, 1280, 1024, 850, 768, and 390px reported no horizontal overflow. Screenshots were captured for the cleaned real workspace and isolated demo workspace.
 
@@ -74,4 +76,4 @@ Additional verification for the learning workspace cleanup: the supplied YouTube
 
 ## Next step
 
-The next highest-value phase is browser restart/quota testing for generated media and model caches, then safe worker-based transcription for longer media. YouTube captions remain unavailable unless users provide an authorized transcript or SRT/VTT file.
+The next highest-value phase is browser restart/quota testing for generated media and model caches, then safe worker-based transcription for longer media. Extension production hardening requires explicit connection UX, nonce validation, privacy disclosure, and a legal/policy review before any store publication.
