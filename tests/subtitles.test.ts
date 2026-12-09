@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseSubtitleFileName, parseSubtitleText } from "../src/lib/media/subtitles.ts";
+import { parseSubtitleFileName, parseSubtitleText, serializeSubtitleCues } from "../src/lib/media/subtitles.ts";
 import { validateLanguageRoles } from "../src/lib/domain/validation.ts";
 
 test("parses multiline SRT cues with Unicode text", () => {
@@ -51,4 +51,10 @@ test("recognizes only supported subtitle extensions", () => {
   assert.equal(parseSubtitleFileName("lesson.SRT"), "srt");
   assert.equal(parseSubtitleFileName("lesson.vtt"), "vtt");
   assert.equal(parseSubtitleFileName("lesson.txt"), null);
+});
+
+test("serializes generated cues as valid SRT and VTT", () => {
+  const cues = parseSubtitleText("1\n00:00:01,250 --> 00:00:02,500\nHello world.", "srt").cues;
+  assert.equal(serializeSubtitleCues(cues, "srt"), "1\n00:00:01,250 --> 00:00:02,500\nHello world.\n");
+  assert.equal(serializeSubtitleCues(cues, "vtt"), "WEBVTT\n\n00:00:01.250 --> 00:00:02.500\nHello world.\n");
 });

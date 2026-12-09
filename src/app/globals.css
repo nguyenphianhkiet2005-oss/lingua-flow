@@ -1807,6 +1807,8 @@ button, a {
   font: inherit;
   padding: 2px 0;
 }
+.media-subtitle-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.media-subtitle-actions .secondary-button { min-height: 34px; }
 .transcript-item {
   width: 100%;
   display: grid;

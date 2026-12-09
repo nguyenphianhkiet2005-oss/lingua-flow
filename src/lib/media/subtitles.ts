@@ -89,3 +89,17 @@ export function parseSubtitleFileName(fileName: string): "srt" | "vtt" | null {
   const extension = fileName.toLocaleLowerCase().split(".").pop();
   return extension === "srt" || extension === "vtt" ? extension : null;
 }
+
+export function serializeSubtitleCues(cues: readonly SubtitleCue[], format: "srt" | "vtt"): string {
+  const timestamp = (milliseconds: number, separator: "." | ",") => {
+    const total = Math.max(0, Math.round(milliseconds));
+    const hours = Math.floor(total / 3600000);
+    const minutes = Math.floor((total % 3600000) / 60000);
+    const seconds = Math.floor((total % 60000) / 1000);
+    const millis = total % 1000;
+    return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}${separator}${String(millis).padStart(3, "0")}`;
+  };
+  const separator = format === "srt" ? "," : ".";
+  const blocks = cues.map((cue, index) => `${format === "srt" ? index + 1 : ""}${format === "srt" ? "\n" : ""}${timestamp(cue.startMs, separator)} --> ${timestamp(cue.endMs, separator)}\n${cue.text}`);
+  return `${format === "vtt" ? "WEBVTT\n\n" : ""}${blocks.join("\n\n")}\n`;
+}

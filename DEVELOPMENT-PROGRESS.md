@@ -47,6 +47,8 @@ Updated: 2026-12-09
 - Founder-approved `OptimaMT/en-vi` now runs real q8 inference through Transformers.js/ONNX Runtime after explicit consent. The recorded download subset is 109.530159 MiB; model weights remain outside Git.
 - `npm.cmd run benchmark:translation` completed 20 new English sentences: cold start 5,642 ms and average warm inference 226 ms. The benchmark emitted the upstream MarianTokenizer warning; several outputs show known quality limitations and are not treated as authoritative.
 - Real subtitle cues can be translated on demand into persisted translated cues without changing original SRT/VTT data. Original, translated, bilingual, and off modes are wired to the workspace. Translation cache and pack state use IndexedDB; Settings can remove local Transformers.js/app caches.
+- Local automatic transcription now uses the approved q8 `Xenova/whisper-tiny` multilingual pack. Browser audio is decoded with Web Audio, resampled/downmixed to 16 kHz mono, converted to timestamped cues, persisted with the lesson, and exportable as SRT or VTT. Generation requires explicit consent and never runs for YouTube media.
+- `npm.cmd run benchmark:transcription` ran real inference on the public JFK WAV fixture: exact reference sentence recovered in one timestamped cue `[0, 11]` seconds; model initialization 1,021 ms and inference 1,029 ms in the cached Node run.
 
 - `npm.cmd run lint` — passed.
 - `npx.cmd tsc --noEmit --incremental false` — passed.
@@ -72,4 +74,4 @@ Additional verification for the learning workspace cleanup: the supplied YouTube
 
 ## Next step
 
-The next highest-value phase is browser automation coverage for the full guest journey and persistence across a real browser restart. Authenticated sync and production-like Supabase verification remain intentionally out of scope until an explicit test account/project is available.
+The next highest-value phase is browser restart/quota testing for generated media and model caches, then safe worker-based transcription for longer media. YouTube captions remain unavailable unless users provide an authorized transcript or SRT/VTT file.

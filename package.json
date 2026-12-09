@@ -8,7 +8,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "benchmark:translation": "node scripts/benchmark-translation.mjs"
+    "benchmark:translation": "node scripts/benchmark-translation.mjs",
+    "benchmark:transcription": "node scripts/benchmark-transcription.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
@@ -18,7 +19,8 @@
     "next": "16.5.0",
     "openai": "^7.71.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "wavefile": "^11.0.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

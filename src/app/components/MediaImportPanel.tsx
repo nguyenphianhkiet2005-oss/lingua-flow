@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { parseSubtitleFileName, parseSubtitleText, type SubtitleCue } from "@/lib/media/subtitles";
+import { parseSubtitleFileName, parseSubtitleText, serializeSubtitleCues, type SubtitleCue } from "@/lib/media/subtitles";
 import { parseYouTubeUrl, type LocalVideoSource, type YouTubeSource, validateLocalVideoFile } from "@/lib/media/source";
 import { registerLessonRuntime } from "../lib/lessons";
 import { getLanguagePack } from "@/lib/ai/language-packs";
 import { translateLocalSentence } from "@/lib/ai/local-translation";
+import { decodeAudioBlob, transcribeLocalAudio } from "@/lib/ai/local-transcription";
+import { LOCAL_SPEECH_PACK } from "@/lib/ai/speech-packs";
 
 type MediaImportPanelProps = {
   onCueSelect?: (cue: SubtitleCue) => void;
@@ -41,6 +43,9 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
   const [translatingCue, setTranslatingCue] = useState<string | null>(null);
   const [translationError, setTranslationError] = useState("");
   const [translationConsent, setTranslationConsent] = useState(false);
+  const [transcriptionState, setTranscriptionState] = useState<"idle" | "decoding" | "downloading" | "transcribing" | "error">("idle");
+  const [transcriptionProgress, setTranscriptionProgress] = useState(0);
+  const [transcriptionError, setTranscriptionError] = useState("");
 
   useEffect(() => {
     if (!followPlayback || activeCue === null) return;
@@ -105,6 +110,53 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
     } finally {
       setTranslatingCue(null);
     }
+  }
+
+  async function generateSubtitles() {
+    if (!localVideo?.blob) {
+      setTranscriptionError("Automatic subtitles are available for local video or audio files only. Import an SRT/VTT file for YouTube lessons.");
+      return;
+    }
+    if (cues.length && !window.confirm("Replace the currently imported subtitles with locally generated subtitles? The original file is not modified.")) return;
+    if (!window.confirm(`Install the local ${LOCAL_SPEECH_PACK.modelId} speech pack? It requires about ${LOCAL_SPEECH_PACK.requiredDownloadMiB.toFixed(1)} MiB and runs on this device.`)) return;
+    setTranscriptionError("");
+    setTranscriptionProgress(0);
+    setTranscriptionState("decoding");
+    try {
+      const audio = await decodeAudioBlob(localVideo.blob);
+      setTranscriptionState("downloading");
+      const result = await transcribeLocalAudio({
+        audio,
+        sourceLanguage,
+        onProgress: (progress) => {
+          if (progress.status === "inference") setTranscriptionState("transcribing");
+          if (typeof progress.progress === "number") setTranscriptionProgress(Math.round(progress.progress));
+        },
+      });
+      if (!result.cues.length) throw new Error("The speech model did not detect timestamped speech in this media.");
+      setCues(result.cues);
+      setActiveCue(0);
+      onCueSelect?.(result.cues[0]);
+      onActiveCueChange?.(result.cues[0]);
+      setWarnings([`Generated locally with ${LOCAL_SPEECH_PACK.modelId}. Review the transcript before saving or exporting it.`]);
+      if (lessonId) registerLessonRuntime(lessonId, { localVideo, cues: result.cues, translatedCues });
+    } catch (transcriptionFailure) {
+      setTranscriptionError(transcriptionFailure instanceof Error ? transcriptionFailure.message : "Unable to generate local subtitles.");
+      setTranscriptionState("error");
+      return;
+    }
+    setTranscriptionState("idle");
+    setTranscriptionProgress(100);
+  }
+
+  function downloadSubtitles(format: "srt" | "vtt") {
+    const blob = new Blob([serializeSubtitleCues(cues, format)], { type: format === "srt" ? "application/x-subrip" : "text/vtt" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${localVideo?.fileName.replace(/\.[^.]+$/, "") ?? "linguaflow-subtitles"}.${format}`;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   function loadYouTube() {
@@ -172,7 +224,7 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
       </div>
       <div className="form-grid">
         <label>{realLesson ? "Replace video" : "Local video"}
-          <input type="file" accept="video/*,.mp4,.webm,.ogg,.mov,.m4v" onChange={(event) => {
+          <input type="file" accept="video/*,audio/*,.mp4,.webm,.ogg,.mov,.m4v,.mp3,.wav,.m4a,.aac" onChange={(event) => {
             const file = event.target.files?.[0];
             if (file) loadVideo(file);
             event.currentTarget.value = "";
@@ -186,6 +238,7 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
           }} />
         </label>
       </div>
+      {localVideo && <div className="media-subtitle-actions"><button type="button" className="secondary-button" onClick={() => void generateSubtitles()} disabled={transcriptionState !== "idle" && transcriptionState !== "error"}>{transcriptionState === "idle" || transcriptionState === "error" ? "Generate subtitles locally" : `${transcriptionState === "decoding" ? "Decoding audio" : transcriptionState === "downloading" ? "Loading speech model" : "Transcribing"} · ${transcriptionProgress}%`}</button>{cues.length > 0 && <><button type="button" className="text-button" onClick={() => downloadSubtitles("srt")}>Export SRT</button><button type="button" className="text-button" onClick={() => downloadSubtitles("vtt")}>Export VTT</button></>}</div>}
       {!realLesson && <form className="form-grid" onSubmit={(event) => { event.preventDefault(); loadYouTube(); }}>
         <label>YouTube URL
           <input value={youtubeInput} onChange={(event) => setYoutubeInput(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." inputMode="url" />
@@ -215,7 +268,7 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
             onTimeUpdate={(event) => updateActiveCue(event.currentTarget.currentTime)}
             onError={() => {
               setVideoStatus("error");
-              setError("This video could not be decoded by the browser. Try a playable MP4, WebM, OGG, MOV, or M4V file.");
+              setError("This media could not be decoded by the browser. Try a playable MP4, WebM, OGG, MOV, M4V, MP3, WAV, or M4A file.");
             }}
             aria-label={localVideo.fileName}
           />
@@ -237,6 +290,7 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
       {youtube && !cues.length && !realLesson && <p className="settings-help">The embed may be unavailable for private, restricted, or non-embeddable videos. Subtitle data must be imported separately.</p>}
       {warnings.length > 0 && <ul className="form-message" role="status">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
       {translationError && <p className="form-message" role="alert">{translationError}</p>}
+      {transcriptionError && <p className="form-message" role="alert">{transcriptionError}</p>}
       {cues.length > 0 && subtitleMode !== "Off" && (
         <div className="transcript-panel" aria-label="Imported transcript" ref={transcriptRef}>
           <div className="transcript-panel-heading">
