@@ -27,6 +27,9 @@ Updated: 2026-12-09
 - The test script targets the explicit Node test file to avoid the previous directory-discovery hang.
 - Learn is now split into a focused Learning Library at `/learn` and a dedicated lesson workspace at `/learn/[lessonId]`. The library owns YouTube/local video/SRT-VTT lesson creation, language selection, search, and continue/open actions; the workspace owns playback, transcript selection, sentence learning, and the existing tools.
 - Lesson metadata is persisted locally under a versioned lesson key. YouTube lesson metadata survives reload; local Blob video URLs and imported subtitle cues remain session-scoped because browser object URLs cannot safely be reconstructed after a full restart. The workspace keeps its existing import controls so users can reselect those files after reload.
+- YouTube source validation now accepts watch, youtu.be, shorts, embed, live, mobile, and no-cookie URL shapes, rejects unsupported protocols/hosts, and normalizes accepted IDs to a safe embed URL.
+- Imported YouTube iframes and local videos now have explicit responsive 16:9 styling; the previous browser-default iframe size could make the video appear missing or tiny.
+- Learning Library persistence now uses the existing hydration-safe persistent-state hook, preventing server/client lesson-list mismatches after a YouTube lesson is created.
 
 ## Verification completed in this checkout
 
@@ -37,11 +40,14 @@ Updated: 2026-12-09
 - `git diff --check` — no whitespace errors; Git emitted only LF/CRLF conversion warnings.
 - Browser smoke verification confirmed guest access, all main pages, SRT/VTT chooser import, cue selection, all seven visible learning actions, local deterministic AI messaging, invalid subtitle/video errors, Chinese language selection, refresh persistence, export/import confirmation, and a 390px responsive viewport without horizontal overflow. A public MDN MP4 was loaded through the file input in browser memory and verified for metadata, muted play/pause, seek, replay, progress control, active-cue synchronization, and click-to-seek.
 - The split Learn routes were browser-checked at 1440, 1024, 850, and 390px: both `/learn` and `/learn/consistency` rendered without horizontal overflow; the workspace stage measured 1.78:1 at every viewport; transcript seeking, Grammar tool selection, and light-theme persistence after reload were confirmed.
+- YouTube regression coverage now includes 19 passing tests, including `/live`, `/shorts`, `/embed`, `youtu.be`, invalid host/protocol, and malformed URL cases. The supplied `youtu.be/VcjEJScs-Rg` was imported in the browser and rendered an iframe at 1.78:1.
+- Browser subtitle smoke verification imported an SRT fixture, displayed both cues, selected a cue, and propagated its sentence into the tutor/tools panel.
 
 ## Partially implemented or not verified
 
 - The default lesson catalog remains sample content; this task did not redesign or add lesson features.
 - Local uploaded media and subtitle cues are intentionally session-scoped in the new lesson library/runtime registry; durable IndexedDB storage for arbitrary local Blob media is not implemented.
+- The supplied YouTube video could not be confirmed as playable in this browser because YouTube reported `html5.missingapi::nocodecs`; the embed request itself succeeded and the iframe was correctly sized. This is kept separate from the application’s URL/parser/layout behavior.
 - Audio autoplay with sound is subject to browser policy and was blocked until the test muted the video; normal user-initiated/native playback remains the supported path. Private user media and browser-restart persistence were not tested.
 - Browser-restart persistence and the dedicated IndexedDB review_items repository remain unverified. The unified queue, local review state, dashboard metrics, and local daily target are verified by implementation/tests; browser-level dashboard interaction was smoke-tested after this change.
 - Cloud sync, authentication end-to-end behavior, and Supabase production/RLS verification remain unverified and were not changed.

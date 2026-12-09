@@ -15,3 +15,15 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## LinguaFlow working agreement
+
+- Giao tiếp với Founder bằng tiếng Việt; báo cáo rõ bằng chứng kiểm thử và các giới hạn chưa xác minh.
+- Chủ động phân tích, lập kế hoạch, triển khai, kiểm thử, sửa lỗi và cập nhật tài liệu; không chỉ đưa hướng dẫn.
+- Giữ nguyên thiết kế đã được phê duyệt và phạm vi yêu cầu; không redesign hoặc sửa các khu vực không liên quan khi chưa cần thiết.
+- Không gọi API trả phí, bật dịch vụ AI tính phí, hoặc làm phát sinh chi phí nếu chưa có chấp thuận rõ ràng.
+- Bảo vệ dữ liệu người dùng, secrets và thông tin môi trường; không đọc, in hoặc commit credentials.
+- Không xóa dữ liệu, dùng thao tác Git phá hủy, force-push, reset/clean/restore destructive, hoặc thay đổi production Supabase khi chưa được phép.
+- Luôn giữ thay đổi hiện có của người dùng, chạy các kiểm thử phù hợp, và chỉ báo cáo tính năng hoàn thành khi đã có bằng chứng.
+- Cập nhật `DEVELOPMENT-PROGRESS.md` sau milestone có ý nghĩa.
+- Commit và push lên `origin/main` sau khi thay đổi liên quan đã được kiểm chứng; chỉ hỏi Founder khi cần quyết định quan trọng về sản phẩm, chi phí, quyền truy cập hoặc dữ liệu.

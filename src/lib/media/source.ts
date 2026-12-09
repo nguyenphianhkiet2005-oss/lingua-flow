@@ -14,12 +14,16 @@ export const MAX_LOCAL_VIDEO_BYTES = 512 * 1024 * 1024;
 export function parseYouTubeUrl(value: string): YouTubeSource | null {
   try {
     const url = new URL(value.trim());
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    const hostname = url.hostname.toLowerCase();
+    const youtubeHosts = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com"]);
     let videoId = "";
-    if (url.hostname === "youtu.be") videoId = url.pathname.slice(1);
-    if (url.hostname === "www.youtube.com" || url.hostname === "youtube.com") {
+    const pathParts = url.pathname.split("/").filter(Boolean);
+    if (hostname === "youtu.be") {
+      if (pathParts.length === 1) videoId = pathParts[0];
+    } else if (youtubeHosts.has(hostname)) {
       if (url.pathname === "/watch") videoId = url.searchParams.get("v") ?? "";
-      if (url.pathname.startsWith("/shorts/")) videoId = url.pathname.split("/")[2] ?? "";
-      if (url.pathname.startsWith("/embed/")) videoId = url.pathname.split("/")[2] ?? "";
+      if (pathParts.length === 2 && ["shorts", "embed", "live"].includes(pathParts[0])) videoId = pathParts[1];
     }
     if (!/^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) return null;
     return { videoId, embedUrl: "https://www.youtube.com/embed/" + videoId };

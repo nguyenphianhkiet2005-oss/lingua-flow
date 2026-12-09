@@ -9,15 +9,12 @@ import { initialSettings, languages, STORAGE_KEYS } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
 import { parseYouTubeUrl, validateLocalVideoFile } from "../../lib/media/source";
 import { parseSubtitleFileName, parseSubtitleText } from "../../lib/media/subtitles";
-import { initialLessons, readLessons, registerLessonRuntime, writeLessons, type LessonRecord } from "../lib/lessons";
+import { initialLessons, LESSONS_STORAGE_KEY, registerLessonRuntime, type LessonRecord } from "../lib/lessons";
 
 export default function LearningLibrary() {
   const router = useRouter();
   const [settings, setSettings] = usePersistentState(STORAGE_KEYS.settings, initialSettings);
-  const [lessons, setLessons] = useState<LessonRecord[]>(() => {
-    const stored = readLessons();
-    return stored.length ? stored : initialLessons;
-  });
+  const [lessons, setLessons] = usePersistentState<LessonRecord[]>(LESSONS_STORAGE_KEY, initialLessons);
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
@@ -27,7 +24,6 @@ export default function LearningLibrary() {
   function openLesson(lesson: LessonRecord) {
     const next = lessons.map((item) => item.id === lesson.id ? { ...item, lastOpenedAt: new Date().toISOString() } : item);
     setLessons(next);
-    writeLessons(next);
     router.push(`/learn/${lesson.id}`);
   }
 
@@ -35,7 +31,6 @@ export default function LearningLibrary() {
     const lesson = { id: `lesson-${Date.now()}`, title, source, sourceType, sourceUrl, language: settings.sourceLanguage, createdAt: new Date().toISOString() };
     const next = [lesson, ...lessons];
     setLessons(next);
-    writeLessons(next);
     return lesson;
   }
 
@@ -47,7 +42,8 @@ export default function LearningLibrary() {
       return;
     }
     setError("");
-    openLesson(createLesson("youtube", "YouTube lesson", "YouTube", youtubeUrl));
+    const lesson = createLesson("youtube", "YouTube lesson", "YouTube", youtubeUrl.trim());
+    router.push(`/learn/${lesson.id}`);
   }
 
   function importLocalVideo(file: File) {

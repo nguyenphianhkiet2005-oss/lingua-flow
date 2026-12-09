@@ -1,6 +1,25 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MAX_LOCAL_VIDEO_BYTES, validateLocalVideoFile } from "../src/lib/media/source.ts";
+import { MAX_LOCAL_VIDEO_BYTES, parseYouTubeUrl, validateLocalVideoFile } from "../src/lib/media/source.ts";
+
+test("accepts supported YouTube URL shapes and produces an embed URL", () => {
+  for (const value of [
+    "https://www.youtube.com/watch?v=abc123_XYZ0",
+    "https://youtu.be/abc123_XYZ0/",
+    "https://youtube.com/shorts/abc123_XYZ0?feature=share",
+    "https://www.youtube.com/embed/abc123_XYZ0",
+    "https://www.youtube.com/live/abc123_XYZ0?si=test",
+  ]) {
+    assert.deepEqual(parseYouTubeUrl(value), { videoId: "abc123_XYZ0", embedUrl: "https://www.youtube.com/embed/abc123_XYZ0" });
+  }
+});
+
+test("rejects unsupported or ambiguous YouTube URLs", () => {
+  assert.equal(parseYouTubeUrl("https://example.com/watch?v=abc123_XYZ0"), null);
+  assert.equal(parseYouTubeUrl("https://www.youtube.com/watch"), null);
+  assert.equal(parseYouTubeUrl("https://www.youtube.com/watch?v=abc123_XYZ0/extra"), null);
+  assert.equal(parseYouTubeUrl("javascript:alert(1)"), null);
+});
 
 test("accepts supported video MIME types and extensions", () => {
   assert.equal(validateLocalVideoFile(new File(["video"], "lesson.webm", { type: "video/webm" })), null);
