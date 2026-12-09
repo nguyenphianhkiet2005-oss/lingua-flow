@@ -9,6 +9,7 @@ Updated: 2026-12-09
 - AI Tutor defaults to a deterministic local provider. It makes no external AI request and labels unavailable language-specific output honestly. The remote API route is opt-in and budget-gated.
 - Local subtitle parsing supports SRT and VTT, including multiline text, Unicode, overlaps, malformed timestamps, and VTT timestamps without an hour component.
 - Local video and subtitle import controls, cue display, cue seeking, and browser video playback wiring are implemented; actual playback depends on a usable local media file and browser permissions.
+- Imported subtitle cue selection now feeds the selected sentence into the learning tools, and browser decode failures are shown as explicit errors.
 - Persistence retains localStorage compatibility while adding IndexedDB schema/helpers and migration journaling for the core records.
 - Sample vocabulary/history records are marked and excluded from user dashboard totals. Dashboard and history metrics derive from recorded sessions, saved vocabulary, and dated activity.
 - Review events, session timestamps, streak calculation, settings language roles, and versioned JSON export/import are implemented.
@@ -21,12 +22,12 @@ Updated: 2026-12-09
 - `npm.cmd run build` — passed with Next.js 16.5.0.
 - `npm.cmd test` — passed: 6 tests, 6 passed, 0 failed.
 - `git diff --check` — no whitespace errors; Git emitted only LF/CRLF conversion warnings.
-- Browser smoke verification confirmed guest `/learn` access, the six tools, local deterministic AI messaging, and the media import UI. File chooser playback, cloud authentication, and live external YouTube playback were not fully verifiable in this environment.
+- Browser smoke verification confirmed guest access, all main pages, SRT/VTT chooser import, cue selection, all seven visible learning actions, local deterministic AI messaging, invalid subtitle/video errors, Chinese language selection, refresh persistence, export/import confirmation, and a 390px responsive viewport without horizontal overflow. A valid local video fixture was not available for actual play/pause/seek/replay.
 
 ## Partially implemented or not verified
 
 - The default lesson catalog remains sample content; this task did not redesign or add lesson features.
-- Actual SRT/VTT file chooser import and actual local video playback require user-provided media files and were not fully exercised in the browser session. Parser behavior is covered by the passing unit tests.
+- Actual local video play/pause/seek/replay requires a valid user-provided media file and was not fully exercised in the browser session. Invalid media decode handling is verified.
 - Cloud sync, authentication end-to-end behavior, and Supabase production/RLS verification remain unverified and were not changed.
 - Automated browser coverage and two-user Supabase RLS tests are not present.
 

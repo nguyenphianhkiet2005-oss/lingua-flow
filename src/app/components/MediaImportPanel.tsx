@@ -4,7 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { parseSubtitleFileName, parseSubtitleText, type SubtitleCue } from "@/lib/media/subtitles";
 import { isLikelyBrowserVideo, parseYouTubeUrl, type LocalVideoSource, type YouTubeSource } from "@/lib/media/source";
 
-export default function MediaImportPanel() {
+type MediaImportPanelProps = {
+  onCueSelect?: (cue: SubtitleCue) => void;
+};
+
+export default function MediaImportPanel({ onCueSelect }: MediaImportPanelProps) {
   const [localVideo, setLocalVideo] = useState<LocalVideoSource | null>(null);
   const [youtube, setYoutube] = useState<YouTubeSource | null>(null);
   const [youtubeInput, setYoutubeInput] = useState("");
@@ -58,6 +62,7 @@ export default function MediaImportPanel() {
 
   function seekToCue(cue: SubtitleCue, index: number) {
     setActiveCue(index);
+    onCueSelect?.(cue);
     if (videoRef.current) {
       videoRef.current.currentTime = cue.startMs / 1000;
       void videoRef.current.play().catch(() => undefined);
@@ -102,7 +107,7 @@ export default function MediaImportPanel() {
         <button className="secondary-button" type="submit">Load supported embed</button>
       </form>
       {error && <p className="form-message" role="alert">{error}</p>}
-      {localVideo && <video ref={videoRef} className="imported-video" controls preload="metadata" src={localVideo.objectUrl} onTimeUpdate={updateActiveCue} aria-label={localVideo.fileName} />}
+      {localVideo && <video ref={videoRef} className="imported-video" controls preload="metadata" src={localVideo.objectUrl} onTimeUpdate={updateActiveCue} onError={() => setError("This video could not be decoded by the browser. Try a playable MP4, WebM, OGG, MOV, or M4V file.")} aria-label={localVideo.fileName} />}
       {youtube && <div className="imported-video-frame"><iframe title="Imported YouTube video" src={youtube.embedUrl} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /></div>}
       {youtube && !cues.length && <p className="settings-help">The embed may be unavailable for private, restricted, or non-embeddable videos. Subtitle data must be imported separately.</p>}
       {warnings.length > 0 && <ul className="form-message" role="status">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}

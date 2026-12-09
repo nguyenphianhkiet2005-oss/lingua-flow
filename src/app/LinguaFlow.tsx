@@ -70,6 +70,7 @@ export default function LinguaFlow() {
   const [selectedWord, setSelectedWord] = useState("curious");
   const [panelTab, setPanelTab] = useState<"tutor" | "dictionary" | "transcript">("tutor");
   const [subtitleMenu, setSubtitleMenu] = useState(false);
+  const [importedSentence, setImportedSentence] = useState<string | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiOpen, setAiOpen] = useState(true);
   const sourceLanguage = settings.sourceLanguage;
@@ -193,7 +194,7 @@ export default function LinguaFlow() {
             <span>Motivation / Daily Practice</span>
           </div>
 
-          <MediaImportPanel />
+          <MediaImportPanel onCueSelect={(cue) => setImportedSentence(cue.text)} />
 
           <div className="video-card">
             <div className="video-stage" ref={videoStage}>
@@ -277,10 +278,10 @@ export default function LinguaFlow() {
               {languages.map((language) => <option key={language}>{language}</option>)}
             </select>
           </div>
-          <p className="demo-language-note">Sample captions are English → Vietnamese. AI tutor responses use the selected target language.</p>
+          <p className="demo-language-note">{importedSentence ? "The selected imported subtitle is now used by the learning tools." : "Sample captions are English → Vietnamese. AI tutor responses use the selected target language."}</p>
 
           {panelTab === "tutor" ? (
-            <AiTutorPanel key={targetLanguage + "-" + activeSubtitle} sentence={transcript[activeSubtitle].text} targetLanguage={targetLanguage} sourceLanguage={sourceLanguage} />
+            <AiTutorPanel key={targetLanguage + "-" + activeSubtitle + "-" + (importedSentence ?? "sample")} sentence={importedSentence ?? transcript[activeSubtitle].text} targetLanguage={targetLanguage} sourceLanguage={sourceLanguage} />
           ) : panelTab === "transcript" ? (
             <div className="transcript-panel">
               {transcript.map((item, index) => (
