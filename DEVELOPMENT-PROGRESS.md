@@ -18,6 +18,8 @@ Updated: 2026-12-09
 - Practice answers now save a local result record with selected answer, correctness, question index, sentence, and timestamp.
 - Saved sentence review now records a local review timestamp and count in the Review route.
 - A deterministic SM-2-inspired scheduler now shares review state and history between vocabulary and saved sentences; the unified Review queue exposes new, due, overdue, upcoming, and mastered-aware status calculations with Again/Hard/Good/Easy ratings.
+- Dashboard metrics now derive reviews today, recall rate, review streak, due counts, and daily-goal progress from stored review events and item state. The daily review target is configurable locally and included in export/import.
+- Vocabulary supports review-status filtering plus recent, oldest, next-review, and review-count sorting. Saved sentences support search, status filtering, date/next-review sorting, and confirmation before deletion.
 - The test script targets the explicit Node test file to avoid the previous directory-discovery hang.
 
 ## Verification completed in this checkout
@@ -25,7 +27,7 @@ Updated: 2026-12-09
 - `npm.cmd run lint` — passed.
 - `npx.cmd tsc --noEmit --incremental false` — passed.
 - `npm.cmd run build` — passed with Next.js 16.5.0.
-- `npm.cmd test` — passed: 15 tests, 15 passed, 0 failed, including five scheduler tests.
+- `npm.cmd test` — passed: 17 tests, 17 passed, 0 failed, including scheduler and dashboard-metric tests.
 - `git diff --check` — no whitespace errors; Git emitted only LF/CRLF conversion warnings.
 - Browser smoke verification confirmed guest access, all main pages, SRT/VTT chooser import, cue selection, all seven visible learning actions, local deterministic AI messaging, invalid subtitle/video errors, Chinese language selection, refresh persistence, export/import confirmation, and a 390px responsive viewport without horizontal overflow. A public MDN MP4 was loaded through the file input in browser memory and verified for metadata, muted play/pause, seek, replay, progress control, active-cue synchronization, and click-to-seek.
 
@@ -33,10 +35,10 @@ Updated: 2026-12-09
 
 - The default lesson catalog remains sample content; this task did not redesign or add lesson features.
 - Audio autoplay with sound is subject to browser policy and was blocked until the test muted the video; normal user-initiated/native playback remains the supported path. Private user media and browser-restart persistence were not tested.
-- Daily goals and dashboard review metrics are not yet wired to scheduler history. Browser-restart persistence and the dedicated IndexedDB review_items repository remain unverified. The unified queue and local review state are verified.
+- Browser-restart persistence and the dedicated IndexedDB review_items repository remain unverified. The unified queue, local review state, dashboard metrics, and local daily target are verified by implementation/tests; browser-level dashboard interaction was smoke-tested after this change.
 - Cloud sync, authentication end-to-end behavior, and Supabase production/RLS verification remain unverified and were not changed.
 - Automated browser coverage and two-user Supabase RLS tests are not present.
 
 ## Next step
 
-Provide a safe local media fixture or test account if end-to-end file playback, authenticated sync, or production-like Supabase verification is required. No further feature work is included in this stabilization task.
+The next highest-value phase is browser automation coverage for the full guest journey and persistence across a real browser restart. Authenticated sync and production-like Supabase verification remain intentionally out of scope until an explicit test account/project is available.

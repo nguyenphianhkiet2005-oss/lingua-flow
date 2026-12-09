@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "test": "node --experimental-strip-types --test tests/subtitles.test.ts tests/media-source.test.ts tests/data-transfer.test.ts tests/scheduling.test.ts",
+    "test": "node --experimental-strip-types --test tests/subtitles.test.ts tests/media-source.test.ts tests/data-transfer.test.ts tests/scheduling.test.ts tests/metrics.test.ts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"

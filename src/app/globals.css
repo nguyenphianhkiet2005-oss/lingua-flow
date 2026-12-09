@@ -1053,6 +1053,7 @@ button, a {
 }
 
 .goal-ring div { position: relative; z-index: 2; text-align: center; }
+.goals-card > .goal-ring:not(.goal-ring-live) { display: none; }
 .goal-ring strong,
 .goal-ring span { display: block; }
 .goal-ring strong { color: #1e293b; font-size: 20px; }
@@ -1067,6 +1068,9 @@ button, a {
 }
 .goal-lines strong { color: #334155; }
 .violet-track i { background: #8b5cf6; }
+.goal-summary { margin: -6px 20px 12px; color: #64748b; text-align: center; font-size: 11px; }
+.goal-target { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; color: #64748b; font-size: 9px; }
+.goal-target input { width: 58px; border: 1px solid #e3e8ef; border-radius: 6px; padding: 5px 6px; color: #334155; font-size: 11px; }
 
 .recommended-section {
   margin: 22px 0 18px;
@@ -1313,6 +1317,9 @@ button, a {
   background: #fff;
   padding: 0 10px;
 }
+
+.sentence-toolbar { display: grid; grid-template-columns: minmax(220px, 1fr) 150px 140px; gap: 10px; margin: 14px 0; }
+.sentence-toolbar select { height: 42px; border: 1px solid #e3e8ef; border-radius: 8px; background: #fff; padding: 0 10px; color: #334155; font-size: 11px; }
 
 .filter-button {
   display: flex;

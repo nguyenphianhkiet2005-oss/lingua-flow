@@ -4,9 +4,10 @@ import AppShell from "../components/AppShell";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Clock3, Flame, Play, TrendingUp, Trophy, Volume2 } from "lucide-react";
-import { initialHistory, initialVocabulary, STORAGE_KEYS } from "../lib/demoData";
+import { initialDailyGoal, initialHistory, initialSavedSentences, initialVocabulary, STORAGE_KEYS, type DailyGoalSettings, type ReviewEvent } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
-import { calculateCurrentStreak, getRecentActivityMinutes } from "../lib/progress";
+import { getRecentActivityMinutes } from "../lib/progress";
+import { calculateRecallRate, calculateReviewStreak, countReviewStatuses, getReviewsOnDay } from "../../lib/learning/metrics";
 
 const videos = [
   { title: "The Power of Consistency", source: "TED-Ed", language: "English → Vietnamese", progress: 68, minutes: "12 min", color: "green" },
@@ -22,11 +23,22 @@ export default function DashboardPage() {
   }, []);
   const [vocabulary] = usePersistentState(STORAGE_KEYS.vocabulary, initialVocabulary);
   const [history] = usePersistentState(STORAGE_KEYS.history, initialHistory);
+  const [sentences] = usePersistentState(STORAGE_KEYS.savedSentences, initialSavedSentences);
+  const [reviewEvents] = usePersistentState<ReviewEvent[]>(STORAGE_KEYS.reviewEvents, []);
+  const [dailyGoal, setDailyGoal] = usePersistentState<DailyGoalSettings>(STORAGE_KEYS.dailyGoal, initialDailyGoal);
   const userVocabulary = vocabulary.filter((item) => !item.isSample);
   const userHistory = history.filter((session) => !session.isSample);
   const totalMinutes = userHistory.reduce((total, session) => total + session.durationMinutes, 0);
   const recentWords = userVocabulary.slice(0, 4);
-  const currentStreak = now ? calculateCurrentStreak(userHistory, now) : 0;
+  const reviewItems = [
+    ...userVocabulary.map((item) => ({ id: item.id, reviewState: item.reviewState })),
+    ...sentences.map((item) => ({ id: item.id, reviewState: item.reviewState })),
+  ];
+  const statusCounts = now ? countReviewStatuses(reviewItems, now) : {};
+  const reviewsToday = now ? getReviewsOnDay(reviewEvents, now) : 0;
+  const currentStreak = now ? calculateReviewStreak(reviewEvents, now) : 0;
+  const recallRate = calculateRecallRate(reviewEvents);
+  const goalProgress = Math.min(100, Math.round(reviewsToday / Math.max(1, dailyGoal.dailyReviewTarget) * 100));
   const weeklyMinutes = now ? getRecentActivityMinutes(userHistory, now) : Array(7).fill(0);
 
   function pronounce(text: string) {
@@ -45,8 +57,9 @@ export default function DashboardPage() {
       <section className="stats-grid">
         <article className="stat-card"><span className="stat-icon indigo"><Clock3 size={18}/></span><div><span>Total learning time</span><strong>{Math.floor(totalMinutes / 60)}h {totalMinutes % 60}m</strong><small>Based on recorded sessions</small></div></article>
         <article className="stat-card"><span className="stat-icon violet"><TrendingUp size={18}/></span><div><span>Words saved</span><strong>{userVocabulary.length}</strong><small>Sample terms excluded</small></div></article>
-        <article className="stat-card"><span className="stat-icon green"><Play size={18}/></span><div><span>Videos watched</span><strong>{userHistory.length}</strong><small>Based on recorded sessions</small></div></article>
-        <article className="stat-card"><span className="stat-icon orange"><Flame size={18}/></span><div><span>Learning streak</span><strong>{currentStreak} days</strong><small>Calculated from dated activity</small></div></article>
+        <article className="stat-card"><span className="stat-icon green"><Play size={18}/></span><div><span>Reviews today</span><strong>{reviewsToday}</strong><small>Target: {dailyGoal.dailyReviewTarget}</small></div></article>
+        <article className="stat-card"><span className="stat-icon orange"><Flame size={18}/></span><div><span>Review streak</span><strong>{currentStreak} days</strong><small>Calculated from review events</small></div></article>
+        <article className="stat-card"><span className="stat-icon indigo"><TrendingUp size={18}/></span><div><span>Recall rate</span><strong>{recallRate}%</strong><small>Good, hard, and easy ratings</small></div></article>
       </section>
 
       <div className="dashboard-grid">
@@ -66,9 +79,12 @@ export default function DashboardPage() {
         <section className="content-card goals-card">
           <div className="card-heading"><div><span className="page-eyebrow">TODAY</span><h2>Daily goals</h2></div><Trophy size={20}/></div>
           <div className="goal-ring"><div><strong>—</strong><span>no goal data</span></div></div>
+          <p className="goal-summary">{reviewsToday} of {dailyGoal.dailyReviewTarget} reviews completed today</p>
+          <div className="goal-ring goal-ring-live" style={{background: `conic-gradient(#6366f1 0 ${goalProgress}%, #edf1f5 ${goalProgress}% 100%)`}}><div><strong>{goalProgress}%</strong><span>review goal</span></div></div>
           <div className="goal-lines">
-            <div><span>Learning minutes</span><strong>{totalMinutes} recorded</strong></div><div className="progress-track"><i style={{width: "0%"}} /></div>
-            <div><span>Vocabulary target</span><strong>{userVocabulary.length} saved</strong></div><div className="progress-track violet-track"><i style={{width: "0%"}} /></div>
+            <div><span>Reviews completed</span><strong>{reviewsToday} / {dailyGoal.dailyReviewTarget}</strong></div><div className="progress-track"><i style={{width: `${goalProgress}%`}} /></div>
+            <div><span>Due items</span><strong>{(statusCounts.due ?? 0) + (statusCounts.overdue ?? 0)} due</strong></div><div className="progress-track violet-track"><i style={{width: `${Math.min(100, ((statusCounts.due ?? 0) + (statusCounts.overdue ?? 0)) / Math.max(1, reviewItems.length) * 100)}%`}} /></div>
+            <label className="goal-target"><span>Daily target</span><input aria-label="Daily review target" type="number" min="1" max="100" value={dailyGoal.dailyReviewTarget} onChange={(event) => setDailyGoal({dailyReviewTarget: Math.max(1, Math.min(100, Number(event.target.value) || 1))})} /></label>
           </div>
         </section>
       </div>

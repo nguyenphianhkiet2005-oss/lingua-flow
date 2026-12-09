@@ -65,6 +65,10 @@ export type PracticeResult = {
   answeredAt: string;
 };
 
+export type DailyGoalSettings = {
+  dailyReviewTarget: number;
+};
+
 export type LinguaSettings = {
   name: string;
   email: string;
@@ -108,9 +112,11 @@ export const STORAGE_KEYS = {
   reviewEvents: "linguaflow:review-events",
   savedSentences: "linguaflow:saved-sentences",
   practiceResults: "linguaflow:practice-results",
+  dailyGoal: "linguaflow:daily-goal",
 } as const;
 
 export const initialSavedSentences: SavedSentence[] = [];
+export const initialDailyGoal: DailyGoalSettings = { dailyReviewTarget: 10 };
 
 export const languages = [
   "English",

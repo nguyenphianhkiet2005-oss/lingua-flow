@@ -11,6 +11,7 @@ Updated: 2026-12-09
 | Practice result | linguaflow:practice-results | analysis_results compatibility store | One immutable result per submitted question |
 | Review event | linguaflow:review-events | localStorage compatibility key | Append-only rating event |
 | Settings | linguaflow:settings | user_preferences | No review state |
+| Daily goal | linguaflow:daily-goal | settings compatibility store | Daily review target |
 | Learning session | linguaflow:history | learning_sessions | Activity, not review scheduling |
 
 Sample vocabulary and history entries are excluded from user review/activity queues.
@@ -38,7 +39,7 @@ Due, overdue, new, and upcoming queues are derived from dueAt using an explicitl
 
 ## Export/import
 
-Versioned exports preserve vocabulary, sentences, practice results, settings, history, and review events. Missing newer arrays are treated as empty for backward compatibility; invalid application/version/data shapes are rejected before replacement.
+Versioned exports preserve vocabulary, sentences, practice results, settings, history, review events, and the daily review target. Missing newer arrays or goal settings use safe defaults for backward compatibility; invalid application/version/data shapes are rejected before replacement.
 
 ## Known migration boundary
 
