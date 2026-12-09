@@ -103,3 +103,11 @@ The next highest-value phase is browser restart/quota testing for generated medi
 - Extension JavaScript `node --check` and manifest JSON parsing: passed.
 - Browser reload of the real YouTube lesson: page renders without the previous `savedWords` runtime error; the honest no-subtitles state and bridge-disconnected state are visible.
 - Live checks of the supplied video and an additional public YouTube video in the integrated browser remain blocked by the browser's AV1 `html5.missingapi::nocodecs` error (`readyState: 0` and no visible captions). The extension was not installed in this integrated browser, so live extension-to-site handoff is prepared and unit-tested but not claimed as browser-verified here.
+
+## Critical incident corrective fix (2026-12-09)
+
+- Confirmed website root cause: the real-lesson `MediaImportPanel` React key included `lessonRuntime.cues.length`. Each incoming extension caption changed that key, forcing the entire panel to unmount and remount. This reset the bridge connection, player/transcript state, and produced the reported flicker and unusable caption workflow.
+- Corrected the key so it changes only when the lesson identity or persisted local-video object URL changes; incoming cues now update the existing workspace without remounting it.
+- Confirmed extension root cause: YouTube video listeners were removed with newly-created callback functions, so the original listeners remained attached when YouTube replaced its video element. Cleanup now retains and removes the exact listener references.
+- Post-fix automated verification: 27 tests passed, lint passed, TypeScript passed, production build passed, extension JavaScript syntax check passed, and `git diff --check` reported no whitespace errors.
+- Post-fix production runtime verification recorded 120 seconds of stable workspace state, a clean reload with no page errors, and successful navigation through Home, Dashboard, Learning Library, Settings, and Learning Workspace. Integrated-browser live YouTube playback remains blocked by the environment's AV1 codec error, and the unpacked extension was not installed there; live extension handoff is therefore not claimed as verified.

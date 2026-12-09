@@ -5,6 +5,7 @@
   let currentVideoId = new URL(window.location.href).searchParams.get("v");
   let observer;
   let boundVideo = null;
+  let unbindVideo = () => undefined;
 
   function send(type, payload) {
     void chrome.runtime.sendMessage({ type, ...payload }).catch(() => undefined);
@@ -42,9 +43,14 @@
   function bindVideo() {
     const video = document.querySelector("video");
     if (!video || video === boundVideo) return;
-    if (boundVideo) ["play", "pause", "seeking", "loadedmetadata", "ended"].forEach((eventName) => boundVideo.removeEventListener(eventName, () => undefined));
+    unbindVideo();
     boundVideo = video;
-    ["play", "pause", "seeking", "loadedmetadata", "ended"].forEach((eventName) => video.addEventListener(eventName, () => sendPlaybackState(eventName)));
+    const listeners = ["play", "pause", "seeking", "loadedmetadata", "ended"].map((eventName) => {
+      const listener = () => sendPlaybackState(eventName);
+      video.addEventListener(eventName, listener);
+      return [eventName, listener];
+    });
+    unbindVideo = () => listeners.forEach(([eventName, listener]) => video.removeEventListener(eventName, listener));
     sendPlaybackState("video-bound");
   }
 
