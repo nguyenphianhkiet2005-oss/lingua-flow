@@ -1961,6 +1961,9 @@ button, a {
   .add-word-form .primary-button { grid-column: 1 / -1; }
 }
 
+.extension-caption-status { margin: 10px 0 0; color: var(--lf-muted); font-size: 10px; }
+.adaptive-unknown { border-radius: 3px; background: rgba(69, 198, 217, .22); color: var(--lf-primary-strong); padding: 0 2px; text-decoration: underline dotted; text-decoration-color: var(--lf-cyan); }
+
 /* Learn library only. Existing dashboard and notebook surfaces are unchanged. */
 .learn-library-page { max-width: 1120px; margin: 0 auto; }
 .learn-library-hero { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 220px; border: 1px solid var(--lf-border); border-radius: 24px; background: linear-gradient(135deg, var(--lf-surface), var(--lf-surface-soft)); padding: 30px 38px; box-shadow: var(--lf-shadow); overflow: hidden; }

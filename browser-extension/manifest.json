@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "LinguaFlow YouTube Caption Bridge (PoC)",
-  "version": "0.1.0",
-  "description": "Reads only captions visibly rendered by the YouTube player and forwards them to an open local LinguaFlow lesson.",
+  "name": "LinguaFlow YouTube Caption Bridge",
+  "version": "0.2.0",
+  "description": "Reads only captions visibly rendered by YouTube and forwards them to an open local LinguaFlow lesson.",
   "permissions": ["storage"],
   "host_permissions": ["https://www.youtube.com/watch*", "http://localhost:3000/learn*"],
   "background": { "service_worker": "background.js" },

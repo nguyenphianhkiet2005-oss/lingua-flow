@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { initialHistory, initialSavedSentences, initialSettings, languages, STORAGE_KEYS, type LearningSession, type SavedSentence } from "./lib/demoData";
+import { initialHistory, initialSavedSentences, initialSettings, initialVocabulary, languages, STORAGE_KEYS, type LearningSession, type SavedSentence, type VocabularyItem } from "./lib/demoData";
 import usePersistentState from "./lib/usePersistentState";
 import AiTutorPanel from "./components/AiTutorPanel";
 import MediaImportPanel from "./components/MediaImportPanel";
@@ -27,6 +27,7 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
   const [settings, setSettings] = usePersistentState(STORAGE_KEYS.settings, initialSettings);
   const [, setHistory] = usePersistentState<LearningSession[]>(STORAGE_KEYS.history, initialHistory);
   const [savedSentences, setSavedSentences] = usePersistentState<SavedSentence[]>(STORAGE_KEYS.savedSentences, initialSavedSentences);
+  const [savedWords] = usePersistentState<VocabularyItem[]>(STORAGE_KEYS.vocabulary, initialVocabulary);
   const [selectedCue, setSelectedCue] = useState<SubtitleCue | null>(null);
   const [focusMode, setFocusMode] = useState(false);
   const [lesson] = useState<LessonRecord | null>(() => lessonId ? readLessons().find((item) => item.id === lessonId) ?? null : null);
@@ -42,6 +43,7 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
   const selectedSentence = isDemoLesson ? demoCues[demoIndex].text : (realCue?.text ?? "");
   const selectedTranslation = isDemoLesson ? demoCues[demoIndex].translation : "Translation unavailable in local-only mode.";
   const sentenceSaved = selectedSentence ? savedSentences.some((item) => item.sourceText === selectedSentence && item.lessonId === lessonId) : false;
+  const learnedVocabulary = savedWords.filter((item) => !item.isSample && item.language === sourceLanguage).map((item) => item.word.toLocaleLowerCase());
 
   useEffect(() => {
     if (!playing || !isDemoLesson) return;
@@ -111,7 +113,7 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
 
       <div className="workspace">
         <section className="learning-column">
-          {isDemoLesson ? <DemoPlayer progress={progress} playing={playing} onToggle={() => { if (!playing) recordLearningSession(); setPlaying((value) => !value); }} onSeek={setProgress} /> : <MediaImportPanel key={`${lessonId}-${lessonRuntime?.localVideo?.objectUrl ?? "pending"}-${lessonRuntime?.cues?.length ?? 0}`} realLesson lessonId={lessonId} sourceLanguage={sourceLanguage} targetLanguage={targetLanguage} subtitleMode={settings.subtitleMode} onCueSelect={selectCue} onActiveCueChange={selectCue} onPlaybackStart={recordLearningSession} initialLocalVideo={lessonRuntime?.localVideo} initialYouTubeUrl={lesson?.sourceUrl} initialCues={lessonRuntime?.cues} initialTranslatedCues={lessonRuntime?.translatedCues} />}
+          {isDemoLesson ? <DemoPlayer progress={progress} playing={playing} onToggle={() => { if (!playing) recordLearningSession(); setPlaying((value) => !value); }} onSeek={setProgress} /> : <MediaImportPanel key={`${lessonId}-${lessonRuntime?.localVideo?.objectUrl ?? "pending"}-${lessonRuntime?.cues?.length ?? 0}`} realLesson lessonId={lessonId} sourceLanguage={sourceLanguage} targetLanguage={targetLanguage} subtitleMode={settings.subtitleMode} knownVocabulary={learnedVocabulary} onCueSelect={selectCue} onActiveCueChange={selectCue} onPlaybackStart={recordLearningSession} initialLocalVideo={lessonRuntime?.localVideo} initialYouTubeUrl={lesson?.sourceUrl} initialCues={lessonRuntime?.cues} initialTranslatedCues={lessonRuntime?.translatedCues} />}
           {isDemoLesson && <DemoTranscript activeIndex={demoIndex} onSelect={(index) => { setProgress(demoCues[index].start); setPlaying(false); }} />}
         </section>
 

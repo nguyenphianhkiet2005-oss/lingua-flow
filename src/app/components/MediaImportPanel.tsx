@@ -23,9 +23,10 @@ type MediaImportPanelProps = {
   initialYouTubeUrl?: string;
   initialCues?: SubtitleCue[];
   initialTranslatedCues?: Record<string, string>;
+  knownVocabulary?: string[];
 };
 
-export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPlaybackStart, realLesson = false, lessonId, sourceLanguage = "English", targetLanguage = "Vietnamese", subtitleMode = "Original", initialLocalVideo, initialYouTubeUrl, initialCues, initialTranslatedCues }: MediaImportPanelProps) {
+export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPlaybackStart, realLesson = false, lessonId, sourceLanguage = "English", targetLanguage = "Vietnamese", subtitleMode = "Original", initialLocalVideo, initialYouTubeUrl, initialCues, initialTranslatedCues, knownVocabulary = [] }: MediaImportPanelProps) {
   const [localVideo, setLocalVideo] = useState<LocalVideoSource | null>(() => initialLocalVideo ?? null);
   const [youtube, setYoutube] = useState<YouTubeSource | null>(() => initialYouTubeUrl ? parseYouTubeUrl(initialYouTubeUrl) : null);
   const [youtubeInput, setYoutubeInput] = useState("");
@@ -47,6 +48,10 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
   const [transcriptionState, setTranscriptionState] = useState<"idle" | "decoding" | "downloading" | "transcribing" | "error">("idle");
   const [transcriptionProgress, setTranscriptionProgress] = useState(0);
   const [transcriptionError, setTranscriptionError] = useState("");
+  const [extensionStatus, setExtensionStatus] = useState<"disconnected" | "connected" | "captions" | "unavailable" | "disabled">("disconnected");
+  const extensionConnection = useRef<string | null>(null);
+
+  const updateActiveCueRef = useRef<(seconds?: number) => void>(() => undefined);
 
   useEffect(() => {
     if (!followPlayback || activeCue === null) return;
@@ -54,9 +59,28 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
   }, [activeCue, followPlayback]);
 
   useEffect(() => {
+    updateActiveCueRef.current = updateActiveCue;
+  });
+
+  useEffect(() => {
     function receiveExtensionCue(event: MessageEvent) {
+      if (event.source !== window || event.origin !== window.location.origin || event.data?.source !== "linguaflow-youtube-extension") return;
+      if (event.data?.type === "LINGUAFLOW_EXTENSION_READY" && typeof event.data.payload?.connectionId === "string") {
+        extensionConnection.current = event.data.payload.connectionId;
+        setExtensionStatus(event.data.payload.enabled === false ? "disabled" : "connected");
+        return;
+      }
       const payload = event.data?.payload;
-      if (!realLesson || !youtube || event.source !== window || event.origin !== window.location.origin || event.data?.source !== "linguaflow-youtube-extension" || event.data?.type !== "YOUTUBE_VISIBLE_CAPTION" || payload?.videoId !== youtube.videoId || typeof payload.text !== "string") return;
+      if (!realLesson || !youtube || payload?.connectionId !== extensionConnection.current || payload?.videoId !== youtube.videoId) return;
+      if (event.data?.type === "LINGUAFLOW_EXTENSION_STATUS") {
+        setExtensionStatus(payload.enabled === false ? "disabled" : payload.available ? "captions" : "unavailable");
+        return;
+      }
+      if (event.data?.type === "YOUTUBE_PLAYBACK_STATE") {
+        if (typeof payload.currentTime === "number") updateActiveCueRef.current(payload.currentTime);
+        return;
+      }
+      if (event.data?.type !== "YOUTUBE_VISIBLE_CAPTION" || typeof payload.text !== "string") return;
       const startMs = Math.max(0, Math.round(Number(payload.currentTime ?? 0) * 1000));
       const cue: SubtitleCue = { id: createStableId("extension-cue"), cueIndex: 0, startMs, endMs: startMs + 3000, text: payload.text.trim(), normalizedText: payload.text.replace(/\s+/g, " ").trim() };
       if (!cue.text) return;
@@ -307,6 +331,7 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
         </>
       )}
       {youtube && <div className="imported-video-frame"><iframe title="Imported YouTube video" src={youtube.embedUrl} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /></div>}
+      {youtube && <p className="extension-caption-status" role="status">{extensionStatus === "captions" ? "Extension: visible captions connected" : extensionStatus === "connected" ? "Extension connected; waiting for a visible caption" : extensionStatus === "disabled" ? "Caption bridge disabled" : extensionStatus === "unavailable" ? "No visible caption is currently rendered" : "Optional caption bridge not connected"}</p>}
       {realLesson && (localVideo || youtube) && !cues.length && <div className="learn-subtitle-empty"><strong>No subtitles available for this video.</strong><span>Import an SRT or VTT file to start learning.</span></div>}
       {youtube && !cues.length && !realLesson && <p className="settings-help">The embed may be unavailable for private, restricted, or non-embeddable videos. Subtitle data must be imported separately.</p>}
       {warnings.length > 0 && <ul className="form-message" role="status">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
@@ -322,9 +347,9 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
             <div role="button" tabIndex={0} data-cue-index={index} className={activeCue === index ? "transcript-item active" : "transcript-item"} key={cue.id} onClick={() => seekToCue(cue, index)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); seekToCue(cue, index); } }}>
               <span>{(cue.startMs / 1000).toFixed(1)}s</span>
               <div>
-                {subtitleMode !== "Translated" && subtitleMode !== "Translation only" && <strong>{cue.text}</strong>}
+                {subtitleMode !== "Translated" && subtitleMode !== "Translation only" && <strong>{subtitleMode === "Adaptive" ? cue.text.split(/(\p{L}[\p{L}\p{N}'’-]*)/u).filter(Boolean).map((part, partIndex) => /^[\p{L}\p{N}]/u.test(part) && !knownVocabulary.includes(part.toLocaleLowerCase()) ? <mark className="adaptive-unknown" key={`${cue.id}-${partIndex}`}>{part}</mark> : <span key={`${cue.id}-${partIndex}`}>{part}</span>) : cue.text}</strong>}
                 {(subtitleMode === "Translated" || subtitleMode === "Translation only" || subtitleMode === "Bilingual" || subtitleMode === "Both") && (translatedCues[cue.id] ? <p className="transcript-translation">{translatedCues[cue.id]}</p> : <span className="text-button" role="button" tabIndex={0} onClick={(event) => { event.stopPropagation(); void translateCue(cue); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); void translateCue(cue); } }}>{translatingCue === cue.id ? "Translating…" : "Translate cue locally"}</span>)}
-                <p>Original cue boundary preserved</p>
+                <p>{subtitleMode === "Adaptive" ? (knownVocabulary.length ? "Unknown terms highlighted from saved vocabulary" : "Unknown — save vocabulary to personalize this view") : "Original cue boundary preserved"}</p>
               </div>
             </div>
           ))}

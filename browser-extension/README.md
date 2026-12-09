@@ -1,20 +1,30 @@
-# LinguaFlow YouTube Caption Bridge (PoC)
+# LinguaFlow YouTube Caption Bridge
 
-This Manifest V3 proof of concept reads only caption text currently rendered by the YouTube player DOM (`.ytp-caption-segment`). It does not fetch YouTube caption endpoints, inspect network traffic, download video/audio, access cookies, or bypass player restrictions.
+Manifest V3 extension MVP for the narrow, user-visible caption path. It reads only caption text rendered by the YouTube player DOM and forwards it to an open local LinguaFlow lesson. It does not fetch hidden caption tracks, inspect network traffic, use cookies, download media, or bypass DRM/access controls.
 
-## Load locally
+## Load locally on Chrome/Edge
 
-1. Open `chrome://extensions`.
+1. Open `chrome://extensions` (Chrome) or `edge://extensions` (Edge).
 2. Enable **Developer mode**.
-3. Choose **Load unpacked** and select this folder.
-4. Open the supplied YouTube watch URL with captions enabled and open `/learn/<lessonId>` in another tab.
-5. The bridge forwards visible caption changes to the open LinguaFlow lesson.
+3. Choose **Load unpacked** and select this `browser-extension` folder.
+4. Open YouTube and a LinguaFlow lesson at `http://localhost:3000/learn/<lessonId>` in separate tabs.
+5. Enable captions in the YouTube player and play the video. Open the extension popup to confirm **Visible captions available**.
+6. Return to the LinguaFlow lesson. The workspace should show the bridge status, receive the current cue, select it, and expose the existing local Translation/Vocabulary/Grammar/Structure/Expression/Practice tools.
 
-The extension requests only `storage` plus two narrow host patterns: YouTube watch pages and the local LinguaFlow Learn route. It is a development PoC, not a Chrome Web Store submission. Local-only processing still requires a privacy disclosure before publication.
+The popup can enable/disable the bridge. The service worker stores only the latest cue/status in `chrome.storage.local`. The website accepts messages only from the same origin, after a connection handshake, and only for the matching YouTube video ID.
 
-## Known limitations
+## Supported behavior
 
-- If YouTube does not render captions, the extension receives nothing.
-- Caption DOM class names and rendering behavior are controlled by YouTube and are not a stable public transcript API.
-- The proof of concept does not read hidden captions, network responses, cookies, or audio/video bytes.
-- The website bridge is opt-in by installing/loading this extension. Production hardening should add a per-install nonce and an explicit user connection control.
+- visible caption updates with duplicate suppression;
+- playback timestamp and `playing`/`paused`/`seeking`/`ended`/video-change events;
+- caption availability status;
+- local English → Vietnamese translation through the existing LinguaFlow Language Engine after a language pack is installed;
+- no-caption state without fabricated transcript data;
+- narrow host matches for YouTube watch pages and local LinguaFlow Learn pages.
+
+## Important limits
+
+- The YouTube caption DOM and player behavior are not a stable public transcript API.
+- A video without captions, a browser codec failure, a private/restricted video, or a changed player can produce no cue.
+- The extension has not been published to the Chrome Web Store. A production release needs permission, privacy, terms, and legal review.
+- The bridge is not a Netflix integration and does not create authorization to copy or redistribute platform content.

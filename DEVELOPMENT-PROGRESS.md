@@ -85,3 +85,21 @@ The next highest-value phase is browser restart/quota testing for generated medi
 - Architecture recommendation: retain local-first Website + Local Media/AI as the reliable core; keep an optional MV3 visible-caption bridge as a narrow adapter; pursue creator partnerships or authorized API access for reliable third-party captions. Do not promise transcript acquisition for every YouTube/Netflix video.
 - Real POC check for `VcjEJScs-Rg`: title loaded, but this browser reported an AV1 codec error, `Subtitles/closed captions unavailable`, and zero visible caption segments. No transcript was fabricated or forwarded. This is an environment/session result, not proof that the video has no captions universally.
 - No application feature code was changed in this research milestone; existing website behavior and user data were preserved. Repository was clean and synchronized with `origin/main` at `204fe59` before the documentation update.
+
+## Functional extension MVP and adaptive subtitles (2026-12-09)
+
+- The MV3 extension now has an explicit enable/disable control in its popup, caption availability status, duplicate suppression keyed by video/text/time, playback timestamp/state events, seek/pause/end handling, and video-change detection. It still requests only `storage` and narrow YouTube/local-Learn host patterns.
+- The local website bridge now performs a connection handshake, validates the connection ID/origin/source/video ID, exposes honest connected/no-caption/disabled states, and feeds real visible cues into the existing selected-sentence and local language-tool flow.
+- When the local English→Vietnamese pack is already ready, translated/bilingual subtitle modes request real local inference for newly received extension cues; no model is downloaded automatically and no external inference service is used.
+- Added `Adaptive` subtitle mode. It highlights terms not present in the user's non-sample saved vocabulary and reports `Unknown` when there is not enough learner data; it does not invent proficiency/mastery scores or demo explanations.
+- Added unpacked-extension installation and Founder smoke-test instructions to [`browser-extension/README.md`](browser-extension/README.md).
+
+### Verification status
+
+- `npm.cmd test`: 27 passed, 0 failed.
+- `npm.cmd run lint`: passed with no lint errors or warnings after the hook refactor.
+- `npx.cmd tsc --noEmit --incremental false`: passed.
+- `npm.cmd run build`: passed.
+- Extension JavaScript `node --check` and manifest JSON parsing: passed.
+- Browser reload of the real YouTube lesson: page renders without the previous `savedWords` runtime error; the honest no-subtitles state and bridge-disconnected state are visible.
+- Live checks of the supplied video and an additional public YouTube video in the integrated browser remain blocked by the browser's AV1 `html5.missingapi::nocodecs` error (`readyState: 0` and no visible captions). The extension was not installed in this integrated browser, so live extension-to-site handoff is prepared and unit-tested but not claimed as browser-verified here.
