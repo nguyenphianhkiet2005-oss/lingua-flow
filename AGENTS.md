@@ -27,3 +27,4 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Luôn giữ thay đổi hiện có của người dùng, chạy các kiểm thử phù hợp, và chỉ báo cáo tính năng hoàn thành khi đã có bằng chứng.
 - Cập nhật `DEVELOPMENT-PROGRESS.md` sau milestone có ý nghĩa.
 - Commit và push lên `origin/main` sau khi thay đổi liên quan đã được kiểm chứng; chỉ hỏi Founder khi cần quyết định quan trọng về sản phẩm, chi phí, quyền truy cập hoặc dữ liệu.
+- Giới hạn của browser tích hợp hoặc codec bên ngoài không được chặn các phần phát triển có thể kiểm thử độc lập bằng fixture hợp lệ; phải phân biệt rõ kết quả fixture với live verification và không bịa kết quả live.

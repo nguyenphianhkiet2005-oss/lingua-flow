@@ -1,9 +1,11 @@
 const caption = document.getElementById("caption");
 const status = document.getElementById("status");
 const enabled = document.getElementById("enabled");
+const mode = document.getElementById("mode");
 
 function render(result) {
   enabled.checked = result?.enabled !== false;
+  mode.value = result?.subtitleMode || "bilingual";
   const latestStatus = result?.status;
   status.textContent = !enabled.checked ? "Disabled" : latestStatus?.available ? `Visible captions available · ${latestStatus.playbackState}` : "No visible caption currently rendered";
   const record = result?.latestCaption;
@@ -12,6 +14,7 @@ function render(result) {
 
 function refresh() { chrome.runtime.sendMessage({ type: "GET_STATUS" }, (result) => { if (!chrome.runtime.lastError) render(result); }); }
 enabled.addEventListener("change", () => chrome.runtime.sendMessage({ type: "SET_ENABLED", enabled: enabled.checked }, refresh));
+mode.addEventListener("change", () => chrome.runtime.sendMessage({ type: "SET_SUBTITLE_MODE", subtitleMode: mode.value }, refresh));
 document.getElementById("open").addEventListener("click", () => chrome.runtime.sendMessage({ type: "OPEN_LINGUAFLOW" }));
 document.getElementById("refresh").addEventListener("click", refresh);
 refresh();

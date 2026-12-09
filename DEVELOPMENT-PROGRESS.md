@@ -104,6 +104,21 @@ The next highest-value phase is browser restart/quota testing for generated medi
 - Browser reload of the real YouTube lesson: page renders without the previous `savedWords` runtime error; the honest no-subtitles state and bridge-disconnected state are visible.
 - Live checks of the supplied video and an additional public YouTube video in the integrated browser remain blocked by the browser's AV1 `html5.missingapi::nocodecs` error (`readyState: 0` and no visible captions). The extension was not installed in this integrated browser, so live extension-to-site handoff is prepared and unit-tested but not claimed as browser-verified here.
 
+## YouTube learning interface MVP (2026-12-09)
+
+- Added an isolated Shadow DOM learning panel to the MV3 YouTube content script. It has enable/disable cleanup, source/target language controls, live visible-caption transcript, active-cue highlighting, timestamp seeking, Original/Translated/Bilingual/Off modes, sentence selection, and capability-aware tabs.
+- Added a pure caption state module with duplicate suppression, active playback-cue calculation, and reset-on-video-change behavior. This avoids caption-driven website remounts and is covered by extension runtime regression tests.
+- Added a narrow optional translation bridge: the panel requests the existing website-owned OptimaMT local engine only when a matching localhost lesson is connected. Without that bridge, the UI reports translation unavailable instead of fabricating output or loading another model.
+- Popup now controls enable/disable and subtitle mode. Background routing tracks the YouTube and localhost lesson tabs separately and returns an explicit error when translation is requested without a connected lesson.
+- `npm.cmd test` now includes extension runtime tests; the suite passed 30/30. Extension JavaScript syntax checks, lint, TypeScript, and production build passed.
+- Real OptimaMT benchmark was rerun: cold start 5,715 ms, average warm inference 230 ms. Known quality limitations remain (for example the model output for `I should have studied harder.` is literal and less natural than a human revision).
+
+### Verification limits
+
+- The panel/state behavior is verified by controlled code tests; the integrated YouTube panel was not live-installed in the integrated browser.
+- The Founder-provided YouTube video remains unplayable in this environment (`html5.missingapi::nocodecs`, playback fixed at 0:00, zero `.ytp-caption-segment` nodes), so live caption arrival, YouTube pause/seek, and live panel rendering remain unverified here. Founder Chrome Windows has reported visible transcript text, which is not independently reproduced by this environment.
+- No additional localhost port, model, paid API, hidden caption endpoint, media download, or DRM bypass was introduced.
+
 ## Critical incident corrective fix (2026-12-09)
 
 - Confirmed website root cause: the real-lesson `MediaImportPanel` React key included `lessonRuntime.cues.length`. Each incoming extension caption changed that key, forcing the entire panel to unmount and remount. This reset the bridge connection, player/transcript state, and produced the reported flicker and unusable caption workflow.

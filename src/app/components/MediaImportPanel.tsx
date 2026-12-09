@@ -50,6 +50,7 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
   const [transcriptionError, setTranscriptionError] = useState("");
   const [extensionStatus, setExtensionStatus] = useState<"disconnected" | "connected" | "captions" | "unavailable" | "disabled">("disconnected");
   const extensionConnection = useRef<string | null>(null);
+  const extensionTranslationRequest = useRef<string | null>(null);
 
   const updateActiveCueRef = useRef<(seconds?: number) => void>(() => undefined);
 
@@ -68,6 +69,19 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
       if (event.data?.type === "LINGUAFLOW_EXTENSION_READY" && typeof event.data.payload?.connectionId === "string") {
         extensionConnection.current = event.data.payload.connectionId;
         setExtensionStatus(event.data.payload.enabled === false ? "disabled" : "connected");
+        return;
+      }
+      if (event.data?.type === "LINGUAFLOW_TRANSLATE_REQUEST") {
+        const request = event.data.payload;
+        if (!realLesson || !youtube || request?.connectionId !== extensionConnection.current || request?.videoId !== youtube.videoId || typeof request.requestId !== "string" || typeof request.text !== "string") return;
+        extensionTranslationRequest.current = request.requestId;
+        void translateLocalSentence({ sentence: request.text, sourceLanguage: request.sourceLanguage ?? sourceLanguage, targetLanguage: request.targetLanguage ?? targetLanguage }).then((result) => {
+          if (extensionTranslationRequest.current !== request.requestId) return;
+          window.postMessage({ source: "linguaflow-linguaflow-panel", type: "LINGUAFLOW_TRANSLATION_RESULT", requestId: request.requestId, translation: result.translation }, window.location.origin);
+        }).catch((failure) => {
+          if (extensionTranslationRequest.current !== request.requestId) return;
+          window.postMessage({ source: "linguaflow-linguaflow-panel", type: "LINGUAFLOW_TRANSLATION_RESULT", requestId: request.requestId, error: failure instanceof Error ? failure.message : "Local translation failed." }, window.location.origin);
+        });
         return;
       }
       const payload = event.data?.payload;
@@ -95,7 +109,7 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
     }
     window.addEventListener("message", receiveExtensionCue);
     return () => window.removeEventListener("message", receiveExtensionCue);
-  }, [lessonId, localVideo, onActiveCueChange, onCueSelect, realLesson, translatedCues, youtube]);
+  }, [lessonId, localVideo, onActiveCueChange, onCueSelect, realLesson, sourceLanguage, targetLanguage, translatedCues, youtube]);
 
   useEffect(() => () => {
     if (localVideo) URL.revokeObjectURL(localVideo.objectUrl);

@@ -1,11 +1,11 @@
 (function startYouTubeCaptionBridge() {
   let enabled = true;
-  let lastCaptionKey = "";
-  let lastStatusKey = "";
-  let currentVideoId = new URL(window.location.href).searchParams.get("v");
+  let currentVideoId = new URL(window.location.href).searchParams.get("v") || "";
   let observer;
   let boundVideo = null;
   let unbindVideo = () => undefined;
+  let panel = null;
+  const captionState = globalThis.LinguaFlowCaptionState.createCaptionState();
 
   function send(type, payload) {
     void chrome.runtime.sendMessage({ type, ...payload }).catch(() => undefined);
@@ -15,21 +15,50 @@
     return new URL(window.location.href).searchParams.get("v") || currentVideoId;
   }
 
+  function destroyPanel() {
+    panel?.destroy();
+    panel = null;
+  }
+
+  function ensurePanel() {
+    if (!enabled || panel || !globalThis.LinguaFlowLearningPanel) return;
+    panel = globalThis.LinguaFlowLearningPanel.createLearningPanel({
+      onSeek: (index) => {
+        const cue = captionState.getSnapshot().captions[index];
+        const video = document.querySelector("video");
+        if (cue && video) video.currentTime = cue.startTime;
+        if (cue) panel?.update({ selectedIndex: index });
+        send("YOUTUBE_PLAYBACK_STATE", { payload: { videoId: videoIdFromLocation(), event: "panel-seek", currentTime: cue?.startTime ?? null, playbackState: video?.paused ? "paused" : "playing" } });
+      },
+      onTranslate: (cue) => send("LINGUAFLOW_TRANSLATE_REQUEST", { requestId: cue.id, videoId: videoIdFromLocation(), text: cue.text, sourceLanguage: "English", targetLanguage: "Vietnamese" }),
+      onSave: (cue) => send("LINGUAFLOW_SAVE_SENTENCE", { sentence: cue.text, videoId: videoIdFromLocation(), startTime: cue.startTime }),
+      onDisable: () => setEnabled(false),
+    });
+  }
+
   function inspectVisibleCaption() {
     if (!enabled) return;
+    ensurePanel();
     const video = document.querySelector("video");
     const text = globalThis.LinguaFlowCaptionParser?.readVisibleCaptionText(document) ?? "";
     const currentTime = video?.currentTime ?? null;
     const playbackState = video?.paused ? "paused" : "playing";
-    const key = `${videoIdFromLocation()}:${text}:${Math.round((currentTime ?? 0) * 10)}`;
-    if (text && key !== lastCaptionKey) {
-      lastCaptionKey = key;
-      send("YOUTUBE_VISIBLE_CAPTION", { videoId: videoIdFromLocation(), text, currentTime, playbackState, observedAt: new Date().toISOString() });
+    const videoId = videoIdFromLocation();
+    if (text && typeof currentTime === "number") {
+      const result = captionState.addCaption({ videoId, text, currentTime });
+      if (result.added) send("YOUTUBE_VISIBLE_CAPTION", { videoId, text, currentTime, playbackState, observedAt: new Date().toISOString() });
     }
-    const statusKey = `${videoIdFromLocation()}:${Boolean(text)}:${playbackState}`;
-    if (statusKey !== lastStatusKey) {
-      lastStatusKey = statusKey;
-      send("YOUTUBE_CAPTION_STATUS", { payload: { videoId: videoIdFromLocation(), available: Boolean(text), playbackState, currentTime } });
+    captionState.setPlayback({ videoId, currentTime, duration: video?.duration, playbackState });
+    const snapshot = captionState.getSnapshot();
+    panel?.update({ captions: snapshot.captions, activeIndex: snapshot.activeIndex });
+    if (snapshot.activeIndex >= 0 && panel) {
+      panel.update({ selectedIndex: snapshot.activeIndex });
+      panel.requestTranslation();
+    }
+    const statusKey = `${videoId}:${Boolean(text)}:${playbackState}`;
+    if (statusKey !== inspectVisibleCaption.lastStatusKey) {
+      inspectVisibleCaption.lastStatusKey = statusKey;
+      send("YOUTUBE_CAPTION_STATUS", { payload: { videoId, available: Boolean(text), playbackState, currentTime } });
     }
   }
 
@@ -54,31 +83,54 @@
     sendPlaybackState("video-bound");
   }
 
+  function setEnabled(nextEnabled) {
+    enabled = nextEnabled !== false;
+    if (!enabled) {
+      destroyPanel();
+      observer?.disconnect();
+      unbindVideo();
+      boundVideo = null;
+      send("YOUTUBE_CAPTION_STATUS", { payload: { videoId: videoIdFromLocation(), available: false, playbackState: "disabled", currentTime: null } });
+      return;
+    }
+    observe();
+    ensurePanel();
+    inspectVisibleCaption();
+  }
+
   function observe() {
-    if (observer) observer.disconnect();
+    observer?.disconnect();
     observer = new MutationObserver(inspectVisibleCaption);
     observer.observe(document.body, { subtree: true, childList: true, characterData: true });
     bindVideo();
     inspectVisibleCaption();
   }
 
-  chrome.storage.local.get({ enabled: true }).then((result) => {
+  chrome.storage.local.get({ enabled: true, subtitleMode: "bilingual" }).then((result) => {
     enabled = result.enabled !== false;
+    ensurePanel();
+    panel?.update({ mode: result.subtitleMode });
     if (document.body) observe(); else document.addEventListener("DOMContentLoaded", observe, { once: true });
   });
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== "local" || !changes.enabled) return;
-    enabled = changes.enabled.newValue !== false;
-    if (!enabled) send("YOUTUBE_CAPTION_STATUS", { payload: { videoId: videoIdFromLocation(), available: false, playbackState: "disabled", currentTime: null } });
-    else { lastCaptionKey = ""; lastStatusKey = ""; inspectVisibleCaption(); }
+    if (area !== "local") return;
+    if (changes.enabled) setEnabled(changes.enabled.newValue !== false);
+    if (changes.subtitleMode) panel?.update({ mode: changes.subtitleMode.newValue });
   });
-
+  chrome.runtime.onMessage.addListener((message) => {
+    if (message?.type === "LINGUAFLOW_WEBSITE_CONNECTION") {
+      panel?.update({ connection: message.connected ? "connected" : "disconnected" });
+      return;
+    }
+    if (message?.type === "LINGUAFLOW_TRANSLATION_RESULT" && message.requestId && panel) panel.setTranslation(message.requestId, message.translation, message.error);
+  });
   window.setInterval(() => {
+    if (!enabled) return;
     const nextVideoId = videoIdFromLocation();
     if (nextVideoId !== currentVideoId) {
       currentVideoId = nextVideoId;
-      lastCaptionKey = "";
-      lastStatusKey = "";
+      captionState.reset(nextVideoId);
+      panel?.update({ captions: [], activeIndex: -1, selectedIndex: -1, translation: null, connection: "connected" });
       sendPlaybackState("video-changed");
     }
     bindVideo();

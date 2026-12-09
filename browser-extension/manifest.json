@@ -8,7 +8,7 @@
   "background": { "service_worker": "background.js" },
   "action": { "default_title": "LinguaFlow Caption Bridge", "default_popup": "popup.html" },
   "content_scripts": [
-    { "matches": ["https://www.youtube.com/watch*"], "js": ["caption-parser.js", "youtube-content.js"], "run_at": "document_idle" },
+    { "matches": ["https://www.youtube.com/watch*"], "js": ["caption-parser.js", "caption-state.js", "learning-panel.js", "youtube-content.js"], "run_at": "document_idle" },
     { "matches": ["http://localhost:3000/learn*"], "js": ["linguaflow-bridge.js"], "run_at": "document_idle" }
   ]
 }

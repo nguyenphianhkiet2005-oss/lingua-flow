@@ -11,7 +11,9 @@ Manifest V3 extension MVP for the narrow, user-visible caption path. It reads on
 5. Enable captions in the YouTube player and play the video. Open the extension popup to confirm **Visible captions available**.
 6. Return to the LinguaFlow lesson. The workspace should show the bridge status, receive the current cue, select it, and expose the existing local Translation/Vocabulary/Grammar/Structure/Expression/Practice tools.
 
-The popup can enable/disable the bridge. The service worker stores only the latest cue/status in `chrome.storage.local`. The website accepts messages only from the same origin, after a connection handshake, and only for the matching YouTube video ID.
+The popup can enable/disable the bridge and choose Original, Translated, Bilingual, or Off. The injected YouTube learning panel uses a Shadow DOM, stores only the latest cue/status in `chrome.storage.local`, supports timestamp seeking and duplicate-safe active-cue highlighting, and is removed when disabled. The website accepts messages only from the same origin, after a connection handshake, and only for the matching YouTube video ID.
+
+The panel can request the existing local OptimaMT translation engine through an open LinguaFlow lesson. No caption text is sent to an external inference service. If no lesson bridge is connected, translation remains explicitly unavailable; the extension does not fabricate a result or download a second model.
 
 ## Supported behavior
 
@@ -20,6 +22,7 @@ The popup can enable/disable the bridge. The service worker stores only the late
 - caption availability status;
 - local English → Vietnamese translation through the existing LinguaFlow Language Engine after a language pack is installed;
 - no-caption state without fabricated transcript data;
+- isolated learning panel with live transcript, sentence selection, timestamp seeking, subtitle modes, and honest capability states;
 - narrow host matches for YouTube watch pages and local LinguaFlow Learn pages.
 
 ## Important limits
