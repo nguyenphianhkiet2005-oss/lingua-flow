@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { initialHistory, initialSettings, initialVocabulary, languages, STORAGE_KEYS, type LearningSession, type VocabularyItem } from "./lib/demoData";
 import usePersistentState from "./lib/usePersistentState";
+import AiTutorPanel from "./components/AiTutorPanel";
+import MediaImportPanel from "./components/MediaImportPanel";
 
 type Subtitle = {
   start: number;
@@ -66,12 +68,12 @@ export default function LinguaFlow() {
   const [, setHistory] = usePersistentState<LearningSession[]>(STORAGE_KEYS.history, initialHistory);
   const [settings, setSettings] = usePersistentState(STORAGE_KEYS.settings, initialSettings);
   const [selectedWord, setSelectedWord] = useState("curious");
-  const [panelTab, setPanelTab] = useState<"explore" | "transcript">("explore");
+  const [panelTab, setPanelTab] = useState<"tutor" | "dictionary" | "transcript">("tutor");
   const [subtitleMenu, setSubtitleMenu] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiOpen, setAiOpen] = useState(true);
-  const sourceLanguage = settings.learningLanguage;
-  const targetLanguage = settings.nativeLanguage;
+  const sourceLanguage = settings.sourceLanguage;
+  const targetLanguage = settings.explanationLanguage;
   const playbackSpeed = settings.playbackSpeed;
   const showOriginal = settings.subtitleMode !== "Translation only";
   const showTranslation = settings.subtitleMode !== "Original only";
@@ -135,6 +137,8 @@ export default function LinguaFlow() {
       watchedAt: "Just now",
       durationMinutes: 1,
       wordsLearned: 0,
+      startedAt: new Date().toISOString(),
+      endedAt: new Date(Date.now() + 60000).toISOString(),
     };
     setHistory((sessions) => [session, ...sessions.filter((item) => item.id !== session.id)]);
   }
@@ -143,6 +147,7 @@ export default function LinguaFlow() {
     const segment = transcript[index];
     setProgress(segment.start);
     setPlaying(false);
+    setPanelTab("tutor");
   }
 
   function selectWord(word: string) {
@@ -150,7 +155,7 @@ export default function LinguaFlow() {
     if (!normalized || normalized.length < 3) return;
     setSelectedWord(normalized);
     setAiOpen(true);
-    setPanelTab("explore");
+    setPanelTab("dictionary");
     setAiLoading(true);
     window.setTimeout(() => setAiLoading(false), 350);
   }
@@ -187,6 +192,8 @@ export default function LinguaFlow() {
             <Link href="/dashboard">← Library</Link>
             <span>Motivation / Daily Practice</span>
           </div>
+
+          <MediaImportPanel />
 
           <div className="video-card">
             <div className="video-stage" ref={videoStage}>
@@ -250,28 +257,31 @@ export default function LinguaFlow() {
 
         <aside className="insight-panel" id="vocabulary">
           <div className="panel-tabs">
-            <button className={panelTab === "explore" ? "active" : ""} onClick={() => setPanelTab("explore")}>Explore</button>
+            <button className={panelTab === "tutor" ? "active" : ""} onClick={() => setPanelTab("tutor")}>AI Tutor</button>
+            <button className={panelTab === "dictionary" ? "active" : ""} onClick={() => setPanelTab("dictionary")}>Dictionary</button>
             <button className={panelTab === "transcript" ? "active" : ""} onClick={() => setPanelTab("transcript")}>Transcript</button>
           </div>
 
           <div className="language-row">
             <select aria-label="Original language" value={sourceLanguage} onChange={(event) => {
-            setSettings((current) => ({...current, learningLanguage: event.target.value}));
+            setSettings((current) => ({...current, sourceLanguage: event.target.value, learningLanguage: event.target.value}));
             }}>
               {languages.map((language) => <option key={language}>{language}</option>)}
             </select>
             <button className="swap-languages" aria-label="Swap subtitle languages" onClick={() => {
-              setSettings((current) => ({...current, learningLanguage: targetLanguage, nativeLanguage: sourceLanguage}));
+              setSettings((current) => ({...current, sourceLanguage: targetLanguage, explanationLanguage: sourceLanguage, learningLanguage: targetLanguage, nativeLanguage: sourceLanguage}));
             }}>↔</button>
             <select aria-label="Translation language" value={targetLanguage} onChange={(event) => {
-              setSettings((current) => ({...current, nativeLanguage: event.target.value}));
+              setSettings((current) => ({...current, explanationLanguage: event.target.value, nativeLanguage: event.target.value}));
             }}>
               {languages.map((language) => <option key={language}>{language}</option>)}
             </select>
           </div>
-          <p className="demo-language-note">Sample captions are English → Vietnamese. Other language selections are saved preferences; live translation is not connected.</p>
+          <p className="demo-language-note">Sample captions are English → Vietnamese. AI tutor responses use the selected target language.</p>
 
-          {panelTab === "transcript" ? (
+          {panelTab === "tutor" ? (
+            <AiTutorPanel key={targetLanguage + "-" + activeSubtitle} sentence={transcript[activeSubtitle].text} targetLanguage={targetLanguage} sourceLanguage={sourceLanguage} />
+          ) : panelTab === "transcript" ? (
             <div className="transcript-panel">
               {transcript.map((item, index) => (
                 <button

@@ -1,0 +1,56 @@
+import type { LearningSession, LinguaSettings, ReviewEvent, VocabularyItem } from "./demoData";
+
+export const DATA_EXPORT_VERSION = 1;
+
+export type LinguaFlowExport = {
+  app: "linguaflow";
+  version: typeof DATA_EXPORT_VERSION;
+  exportedAt: string;
+  data: {
+    vocabulary: VocabularyItem[];
+    history: LearningSession[];
+    reviewEvents: ReviewEvent[];
+    settings: LinguaSettings;
+  };
+};
+
+export function createDataExport(
+  vocabulary: VocabularyItem[],
+  history: LearningSession[],
+  reviewEvents: ReviewEvent[],
+  settings: LinguaSettings,
+): LinguaFlowExport {
+  return {
+    app: "linguaflow",
+    version: DATA_EXPORT_VERSION,
+    exportedAt: new Date().toISOString(),
+    data: { vocabulary, history, reviewEvents, settings },
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+export function parseDataImport(value: unknown): LinguaFlowExport {
+  if (!isRecord(value) || value.app !== "linguaflow" || value.version !== DATA_EXPORT_VERSION || !isRecord(value.data)) {
+    throw new Error("This file is not a supported LinguaFlow export.");
+  }
+
+  const { vocabulary, history, reviewEvents, settings } = value.data;
+  if (!Array.isArray(vocabulary) || !Array.isArray(history) || !isRecord(settings)) {
+    throw new Error("The LinguaFlow export is missing required data sections.");
+  }
+
+  return {
+    app: "linguaflow",
+    version: DATA_EXPORT_VERSION,
+    exportedAt: typeof value.exportedAt === "string" ? value.exportedAt : new Date().toISOString(),
+    data: {
+      vocabulary: vocabulary as VocabularyItem[],
+      history: history as LearningSession[],
+      reviewEvents: (Array.isArray(reviewEvents) ? reviewEvents : []) as ReviewEvent[],
+      settings: settings as unknown as LinguaSettings,
+    },
+  };
+}

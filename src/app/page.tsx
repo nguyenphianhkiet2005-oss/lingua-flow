@@ -12,20 +12,19 @@ export default function Home() {
           <a href="#features">Features</a>
           <a href="#how">How It Works</a>
           <a href="#languages">Languages</a>
-          <a href="#pricing">Pricing</a>
+          <a href="/learn#vocabulary">AI Tutor</a>
         </div>
         <div className="landing-actions">
-          <a href="/dashboard" className="text-link">Sign In</a>
-          <a href="/dashboard" className="primary-button">Get Started</a>
+          <Link href="/learn" className="primary-button">Try the demo</Link>
         </div>
       </nav>
       <section className="landing-hero">
         <div className="hero-copy">
-          <span className="hero-kicker">AI-POWERED LANGUAGE LEARNING</span>
+          <span className="hero-kicker">PUBLIC BETA · NO ACCOUNT NEEDED</span>
           <h1>Learn Languages Through the Videos You Love.</h1>
-          <p>Turn YouTube videos and online content into personalized language-learning experiences with bilingual subtitles and AI guidance.</p>
+          <p>Explore bilingual subtitles, learn vocabulary in context, and try the AI Tutor. Open the learning workspace instantly—no account or email required.</p>
           <div className="hero-actions">
-            <a className="primary-button large" href="/learn">Start Learning for Free</a>
+            <Link className="primary-button large" href="/learn">Open the AI Tutor</Link>
             <a className="secondary-button large" href="#features">Explore Features</a>
           </div>
         </div>
@@ -40,10 +39,10 @@ export default function Home() {
               </div>
             </div>
             <div className="preview-panel">
-              <small>AI DICTIONARY</small>
+              <small>AI LEARNING TUTOR</small>
               <strong>come this far</strong>
               <p>To reach a particular level of progress or achievement.</p>
-              <button>Save word</button>
+              <Link href="/learn#vocabulary">Try a lesson</Link>
             </div>
           </div>
         </div>
@@ -83,15 +82,12 @@ export default function Home() {
           ))}
         </div>
       </section>
-      <section className="landing-section pricing" id="pricing">
-        <div className="price-card">
-          <h3>Free</h3><div className="price">$0<span>/month</span></div>
-          <ul><li>Basic bilingual subtitles</li><li>Limited AI explanations</li><li>Basic vocabulary storage</li></ul>
-        </div>
-        <div className="price-card featured">
-          <span className="popular">MOST POPULAR</span>
-          <h3>Pro</h3><div className="price">$9.99<span>/month</span></div>
-          <ul><li>Advanced AI learning</li><li>Higher usage limits</li><li>Learning analytics</li></ul>
+      <section className="landing-section pricing" id="beta">
+        <div className="price-card featured beta-card">
+          <span className="popular">OPEN PUBLIC BETA</span>
+          <h3>Try LinguaFlow</h3><div className="price">Free<span> during the beta</span></div>
+          <ul><li>No account or email verification</li><li>Sample bilingual video lesson</li><li>AI Tutor access when available</li></ul>
+          <Link className="primary-button" href="/learn">Start learning now</Link>
         </div>
       </section>
       <section className="landing-section faq-section" id="faq">
@@ -100,7 +96,8 @@ export default function Home() {
         <div className="faq-list">
           <details><summary>How does LinguaFlow help me learn from videos?</summary><p>LinguaFlow pairs original and translated subtitles, lets you explore vocabulary in context, and gives you tools to review what you learn.</p></details>
           <details><summary>Which languages can I study?</summary><p>The prototype includes English, Vietnamese, Japanese, Korean, Chinese, Spanish, French, and German as language options.</p></details>
-          <details><summary>Are AI explanations connected to a live AI service?</summary><p>Not yet. Explanations in this prototype use sample content; no AI provider or paid service is connected.</p></details>
+          <details><summary>Do I need an account to try LinguaFlow?</summary><p>No. The public beta is open without registration, login, or email verification. Your learning preferences stay in this browser.</p></details>
+          <details><summary>Are AI explanations connected to a live AI service?</summary><p>The AI Tutor uses the OpenAI API when the service is configured. If it is unavailable, the app displays a clear message instead of pretending to generate an answer.</p></details>
         </div>
       </section>
       <footer className="landing-footer">

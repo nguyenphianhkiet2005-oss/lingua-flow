@@ -3,11 +3,12 @@
 import { useState } from "react";
 import AppShell from "../components/AppShell";
 import { ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
-import { initialVocabulary, STORAGE_KEYS } from "../lib/demoData";
+import { initialVocabulary, STORAGE_KEYS, type ReviewEvent } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
 
 export default function ReviewPage() {
   const [words, setWords, ready] = usePersistentState(STORAGE_KEYS.vocabulary, initialVocabulary);
+  const [, setReviewEvents] = usePersistentState<ReviewEvent[]>(STORAGE_KEYS.reviewEvents, []);
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [completed, setCompleted] = useState(0);
@@ -28,6 +29,12 @@ export default function ReviewPage() {
       setWords((current) => current.map((word) => word.id === card.id ? { ...word, difficult: rating === "difficult" } : word));
     }
     setCompleted((value) => value + 1);
+    setReviewEvents((events) => [...events, {
+      id: "review-" + card.id + "-" + Date.now(),
+      vocabularyId: card.id,
+      rating,
+      reviewedAt: new Date().toISOString(),
+    }]);
     setFlipped(false);
     if (rating === "known") setIndex(0);
     else setIndex((value) => (value + 1) % reviewWords.length);

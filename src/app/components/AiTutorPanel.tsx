@@ -1,0 +1,223 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { Bookmark, Check, LoaderCircle, Sparkles } from "lucide-react";
+import { initialVocabulary, STORAGE_KEYS, type VocabularyItem } from "@/app/lib/demoData";
+import usePersistentState from "@/app/lib/usePersistentState";
+import {
+  AI_TUTOR_ACTIONS,
+  type AiTutorAction,
+  type AiTutorResponse,
+} from "@/types/ai-tutor";
+import { createLocalTutorResponse } from "@/lib/ai/local-tutor";
+
+const actionLabels: Record<AiTutorAction, string> = {
+  translate: "Translate",
+  explain: "Explain",
+  vocabulary: "Vocabulary",
+  grammar: "Grammar",
+  structure: "Sentence Structure",
+  expression: "Expression",
+  practice: "Practice",
+};
+
+type AiTutorPanelProps = {
+  sentence: string;
+  targetLanguage: string;
+  sourceLanguage: string;
+};
+
+export default function AiTutorPanel({ sentence, targetLanguage, sourceLanguage }: AiTutorPanelProps) {
+  const [action, setAction] = useState<AiTutorAction>("translate");
+  const [result, setResult] = useState<AiTutorResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [submittedAnswers, setSubmittedAnswers] = useState<number[]>([]);
+  const [savedWords, setSavedWords] = usePersistentState(STORAGE_KEYS.vocabulary, initialVocabulary);
+
+  function generate(selectedAction: AiTutorAction) {
+    setAction(selectedAction);
+    setLoading(true);
+    setError("");
+    setResult(null);
+    setAnswers({});
+    setSubmittedAnswers([]);
+
+    window.setTimeout(() => {
+      try {
+        setResult(createLocalTutorResponse(sentence, targetLanguage));
+      } catch (requestError) {
+        setError(requestError instanceof Error ? requestError.message : "The local tutor could not prepare this lesson.");
+      } finally {
+        setLoading(false);
+      }
+    }, 120);
+  }
+
+  function submitAnswer(event: FormEvent<HTMLFormElement>, questionIndex: number) {
+    event.preventDefault();
+    if (answers[questionIndex] === undefined) return;
+    setSubmittedAnswers((current) => [...current, questionIndex]);
+  }
+
+  function saveVocabulary(item: AiTutorResponse["vocabulary"][number], id: string) {
+    if (savedWords.some((word) => word.word.toLowerCase() === item.term.toLowerCase())) return;
+    const word: VocabularyItem = {
+      id,
+      word: item.term,
+      translation: item.meaning,
+      pronunciation: "Not added",
+      partOfSpeech: item.kind,
+      meaning: item.meaning,
+      example: item.example,
+      exampleTranslation: item.exampleTranslation,
+      source: "The Power of Consistency",
+      language: sourceLanguage,
+      difficulty: "Intermediate",
+      dateSaved: "Today",
+    };
+    setSavedWords((current) => [word, ...current]);
+  }
+
+  const actionResult = result;
+
+  return (
+    <section className="ai-tutor" aria-labelledby="ai-tutor-title">
+      <div className="ai-tutor-heading">
+        <div>
+          <span className="eyebrow"><Sparkles size={12} /> AI LEARNING TUTOR</span>
+          <h2 id="ai-tutor-title">Learn this sentence</h2>
+        </div>
+        <span className="ai-powered-label">Local mode</span>
+      </div>
+      <blockquote className="ai-tutor-sentence">&ldquo;{sentence}&rdquo;</blockquote>
+      <div className="ai-action-grid" aria-label="AI learning actions">
+        {AI_TUTOR_ACTIONS.map((item) => (
+          <button
+            key={item}
+            className={action === item ? "active" : ""}
+            type="button"
+            disabled={loading}
+            onClick={() => void generate(item)}
+          >
+            {actionLabels[item]}
+          </button>
+        ))}
+      </div>
+      {error && <p className="ai-tutor-error" role="alert">{error}</p>}
+      {loading ? (
+        <div className="ai-tutor-loading" role="status">
+          <LoaderCircle size={18} className="ai-spinner" />
+          <span>Preparing your {actionLabels[action].toLowerCase()} lesson…</span>
+        </div>
+      ) : actionResult ? (
+        <div className="ai-tutor-result" aria-live="polite">
+          <p className="ai-tutor-hint">{actionResult.notice}</p>
+          {action === "translate" && (
+            <section className="tutor-result-card">
+              <span className="eyebrow">NATURAL {targetLanguage.toUpperCase()} TRANSLATION</span>
+              <p className="tutor-translation">{actionResult.translation}</p>
+            </section>
+          )}
+          {action === "explain" && (
+            <div className="tutor-result-stack">
+              {[
+                ["Ý nghĩa", actionResult.explanation.meaning],
+                ["Hàm ý của người nói", actionResult.explanation.intent],
+                ["Cách dùng tự nhiên", actionResult.explanation.usage],
+              ].map(([title, text]) => (
+                <section className="tutor-result-card" key={title}>
+                  <strong>{title}</strong><p>{text}</p>
+                </section>
+              ))}
+            </div>
+          )}
+          {action === "vocabulary" && (
+            <div className="tutor-result-stack">
+              {actionResult.vocabulary.map((item) => {
+                const isSaved = savedWords.some((word) => word.word.toLowerCase() === item.term.toLowerCase());
+                return (
+                  <article className="tutor-result-card" key={`${item.term}-${item.kind}`}>
+                    <div className="tutor-item-heading">
+                      <div><strong>{item.term}</strong><span>{item.kind}</span></div>
+                      <button type="button" onClick={() => saveVocabulary(item, crypto.randomUUID())} disabled={isSaved} aria-label={`${isSaved ? "Saved" : "Save"} ${item.term}`}>
+                        {isSaved ? <Check size={14} /> : <Bookmark size={14} />}
+                        {isSaved ? "Saved" : "Save"}
+                      </button>
+                    </div>
+                    <p>{item.meaning}</p>
+                    <p className="tutor-example"><em>{item.example}</em><br />{item.exampleTranslation}</p>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+          {action === "grammar" && (
+            <div className="tutor-result-stack">
+              {actionResult.grammar.map((item) => (
+                <section className="tutor-result-card" key={item.structure}>
+                  <strong>{item.structure}</strong>
+                  <p>{item.explanation}</p>
+                  <p><b>Vì sao dùng ở đây:</b> {item.whyHere}</p>
+                  <p className="tutor-example"><em>{item.example}</em><br />{item.exampleTranslation}</p>
+                </section>
+              ))}
+            </div>
+          )}
+          {action === "structure" && (
+            <div className="tutor-result-stack">
+              {[
+                ["Subject", actionResult.structure.subject],
+                ["Predicate", actionResult.structure.predicate],
+                ["Objects", actionResult.structure.objects],
+                ["Clauses", actionResult.structure.clauses],
+                ["Analysis", actionResult.structure.explanation],
+              ].map(([title, text]) => <section className="tutor-result-card" key={title}><strong>{title}</strong><p>{text}</p></section>)}
+            </div>
+          )}
+          {action === "expression" && (
+            <div className="tutor-result-stack">
+              <section className="tutor-result-card"><strong>{actionResult.expression.expression}</strong><p>{actionResult.expression.explanation}</p><p><b>Tone:</b> {actionResult.expression.tone}</p><p><b>Register:</b> {actionResult.expression.register}</p></section>
+            </div>
+          )}
+          {action === "practice" && (
+            <div className="tutor-result-stack">
+              {actionResult.questions.map((item, index) => {
+                const submitted = submittedAnswers.includes(index);
+                const isCorrect = answers[index] === item.correctAnswer;
+                return (
+                  <form className="tutor-question" key={`${index}-${item.question}`} onSubmit={(event) => submitAnswer(event, index)}>
+                    <fieldset disabled={submitted}>
+                      <legend>{index + 1}. {item.question}</legend>
+                      {item.choices.map((choice, choiceIndex) => (
+                        <label key={choice}>
+                          <input
+                            type="radio"
+                            name={`ai-question-${index}`}
+                            checked={answers[index] === choiceIndex}
+                            onChange={() => setAnswers((current) => ({ ...current, [index]: choiceIndex }))}
+                          />
+                          {choice}
+                        </label>
+                      ))}
+                    </fieldset>
+                    {!submitted ? (
+                      <button className="tutor-check-answer" type="submit" disabled={answers[index] === undefined}>Check answer</button>
+                    ) : (
+                      <p className={isCorrect ? "tutor-feedback correct" : "tutor-feedback incorrect"} role="status">
+                        {isCorrect ? "Correct!" : `Not quite. The answer is: ${item.choices[item.correctAnswer]}.`} {item.explanation}
+                      </p>
+                    )}
+                  </form>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="ai-tutor-hint">Choose a learning tool to explore this subtitle with AI.</p>
+      )}
+    </section>
+  );
+}

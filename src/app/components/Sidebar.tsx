@@ -11,8 +11,7 @@ import {
   Settings,
   Sparkles,
 } from "lucide-react";
-import { initialSettings, STORAGE_KEYS } from "../lib/demoData";
-import usePersistentState from "../lib/usePersistentState";
+import { useAuthenticatedUser } from "./authenticated-user-provider";
 
 const items = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -25,7 +24,9 @@ const items = [
 
 export default function Sidebar() {
   const pathname = usePathname();
-  const [settings] = usePersistentState(STORAGE_KEYS.settings, initialSettings);
+  const user = useAuthenticatedUser();
+  const displayName = user?.name ?? "Guest learner";
+  const initials = displayName.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase();
   return (
     <aside className="app-sidebar">
       <Link className="sidebar-brand" href="/dashboard">
@@ -45,12 +46,11 @@ export default function Sidebar() {
         })}
       </nav>
       <div className="sidebar-profile">
-        <div className="profile-avatar">{settings.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</div>
+        <div className="profile-avatar">{initials}</div>
         <div>
-          <strong>{settings.name}</strong>
-          <span>Free plan</span>
+          <strong>{displayName}</strong>
+          <span>{user?.email || "Progress saved on this device"}</span>
         </div>
-        <Settings size={16} />
       </div>
     </aside>
   );

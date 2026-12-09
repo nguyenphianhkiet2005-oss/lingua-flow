@@ -13,6 +13,7 @@ export type VocabularyItem = {
   dateSaved: string;
   learned?: boolean;
   difficult?: boolean;
+  isSample?: boolean;
 };
 
 export type LearningSession = {
@@ -23,6 +24,16 @@ export type LearningSession = {
   watchedAt: string;
   durationMinutes: number;
   wordsLearned: number;
+  isSample?: boolean;
+  startedAt?: string;
+  endedAt?: string;
+};
+
+export type ReviewEvent = {
+  id: string;
+  vocabularyId: string;
+  rating: "known" | "difficult" | "good";
+  reviewedAt: string;
 };
 
 export type LinguaSettings = {
@@ -31,6 +42,9 @@ export type LinguaSettings = {
   nativeLanguage: string;
   learningLanguage: string;
   interfaceLanguage: string;
+  sourceLanguage: string;
+  targetLanguage: string;
+  explanationLanguage: string;
   subtitleMode: "Both" | "Original only" | "Translation only";
   subtitlePosition: "Top" | "Middle" | "Bottom";
   originalSubtitleSize: number;
@@ -46,6 +60,9 @@ export const initialSettings: LinguaSettings = {
   nativeLanguage: "Vietnamese",
   learningLanguage: "English",
   interfaceLanguage: "English",
+  sourceLanguage: "English",
+  targetLanguage: "English",
+  explanationLanguage: "Vietnamese",
   subtitleMode: "Both",
   subtitlePosition: "Bottom",
   originalSubtitleSize: 24,
@@ -59,6 +76,7 @@ export const STORAGE_KEYS = {
   vocabulary: "linguaflow:vocabulary",
   settings: "linguaflow:settings",
   history: "linguaflow:history",
+  reviewEvents: "linguaflow:review-events",
 } as const;
 
 export const languages = [
@@ -66,7 +84,8 @@ export const languages = [
   "Vietnamese",
   "Japanese",
   "Korean",
-  "Chinese",
+  "Chinese (Simplified)",
+  "Chinese (Traditional)",
   "Spanish",
   "French",
   "German",
@@ -86,6 +105,7 @@ export const initialVocabulary: VocabularyItem[] = [
     language: "English",
     difficulty: "Intermediate",
     dateSaved: "Today",
+    isSample: true,
   },
   {
     id: "resilience",
@@ -100,6 +120,7 @@ export const initialVocabulary: VocabularyItem[] = [
     language: "English",
     difficulty: "Advanced",
     dateSaved: "Yesterday",
+    isSample: true,
   },
   {
     id: "breakthrough",
@@ -114,6 +135,7 @@ export const initialVocabulary: VocabularyItem[] = [
     language: "English",
     difficulty: "Intermediate",
     dateSaved: "Dec 5",
+    isSample: true,
   },
   {
     id: "incredibly",
@@ -128,6 +150,7 @@ export const initialVocabulary: VocabularyItem[] = [
     language: "English",
     difficulty: "Beginner",
     dateSaved: "Dec 4",
+    isSample: true,
   },
   {
     id: "look-forward-to",
@@ -142,6 +165,7 @@ export const initialVocabulary: VocabularyItem[] = [
     language: "English",
     difficulty: "Intermediate",
     dateSaved: "Dec 3",
+    isSample: true,
   },
 ];
 
@@ -154,6 +178,7 @@ export const initialHistory: LearningSession[] = [
     watchedAt: "Today, 9:30 AM",
     durationMinutes: 18,
     wordsLearned: 8,
+    isSample: true,
   },
   {
     id: "session-leaders",
@@ -163,6 +188,7 @@ export const initialHistory: LearningSession[] = [
     watchedAt: "Yesterday, 7:15 PM",
     durationMinutes: 26,
     wordsLearned: 14,
+    isSample: true,
   },
   {
     id: "session-memory",
@@ -172,5 +198,6 @@ export const initialHistory: LearningSession[] = [
     watchedAt: "Dec 5, 6:40 PM",
     durationMinutes: 12,
     wordsLearned: 6,
+    isSample: true,
   },
 ];
