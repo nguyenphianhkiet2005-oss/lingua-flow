@@ -10,20 +10,20 @@
 
     const style = document.createElement("style");
     style.textContent = `
-      :host { all: initial; position: fixed; z-index: 2147483646; top: 76px; right: 16px; width: min(360px, calc(100vw - 32px)); color: #18213d; font: 13px/1.45 system-ui, sans-serif; }
-      .panel { background: #fff; border: 1px solid #dfe4f2; border-radius: 14px; box-shadow: 0 12px 36px #17213b2b; overflow: hidden; }
-      header { display:flex; justify-content:space-between; align-items:center; padding:12px 14px; background:#5148c8; color:#fff; }
-      header strong { font-size:14px; } header small { display:block; opacity:.8; font-size:10px; }
+      :host { all: initial; position: fixed; z-index: 2147483646; top: 76px; right: 16px; width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 96px); color: #18213d; font: 14px/1.5 system-ui, sans-serif; }
+      .panel { background: #fff; border: 1px solid #dfe4f2; border-radius: 16px; box-shadow: 0 12px 36px #17213b2b; overflow: hidden; max-height: calc(100vh - 96px); display:flex; flex-direction:column; }
+      header { display:flex; justify-content:space-between; align-items:center; padding:15px 17px; background:#5148c8; color:#fff; }
+      header strong { font-size:16px; } header small { display:block; opacity:.8; font-size:11px; }
       button, select { font: inherit; } button { border:0; cursor:pointer; } .icon { background:transparent; color:inherit; font-size:17px; }
-      .settings, .selected, .tools, .transcript { padding:10px 12px; border-top:1px solid #edf0f7; }
-      .settings { display:grid; grid-template-columns:1fr 1fr; gap:7px; } select { min-width:0; border:1px solid #dfe4f2; border-radius:7px; padding:6px; color:inherit; background:#fff; }
-      .status { color:#64708c; font-size:11px; margin:0 0 8px; } .status.ok { color:#16734a; }
-      .caption { width:100%; text-align:left; background:#f7f8fd; color:inherit; border-radius:8px; padding:8px; margin:4px 0; }
+      .settings, .selected, .tools, .transcript { padding:13px 15px; border-top:1px solid #edf0f7; }
+      .settings { display:grid; grid-template-columns:1fr 1fr; gap:9px; } select { min-width:0; border:1px solid #dfe4f2; border-radius:8px; padding:8px; color:inherit; background:#fff; }
+      .status { color:#64708c; font-size:12px; margin:0 0 9px; } .status.ok { color:#16734a; }
+      .transcript { overflow:auto; max-height:42vh; } .caption { width:100%; text-align:left; background:#f7f8fd; color:inherit; border-radius:9px; padding:10px; margin:5px 0; font-size:14px; }
       .caption.active { outline:2px solid #7067db; background:#eeedff; } .caption time { color:#6b7190; font-size:10px; margin-right:6px; }
       .caption:hover { background:#f0efff; } .empty { color:#68738d; padding:8px 0; }
-      .selected strong { display:block; margin-bottom:5px; } .translation { color:#5148c8; margin:0; }
-      .tabs { display:flex; gap:4px; overflow-x:auto; padding-bottom:6px; } .tab { white-space:nowrap; border:1px solid #dfe4f2; border-radius:999px; padding:5px 8px; background:#fff; color:#4d5876; font-size:11px; } .tab.active { background:#5148c8; border-color:#5148c8; color:#fff; }
-      .tool-copy { color:#66718c; margin:5px 0 0; font-size:12px; } .save { background:#5148c8; color:#fff; border-radius:7px; padding:7px 10px; margin-top:8px; } .save:disabled { opacity:.5; cursor:not-allowed; }
+      .selected strong { display:block; margin-bottom:6px; font-size:15px; } .translation { color:#5148c8; margin:5px 0 0; font-size:14px; }
+      .tabs { display:flex; gap:5px; overflow-x:auto; padding-bottom:7px; } .tab { white-space:nowrap; border:1px solid #dfe4f2; border-radius:999px; padding:7px 10px; background:#fff; color:#4d5876; font-size:12px; } .tab.active { background:#5148c8; border-color:#5148c8; color:#fff; }
+      .tool-copy { color:#66718c; margin:6px 0 0; font-size:13px; } .save { background:#5148c8; color:#fff; border-radius:8px; padding:8px 11px; margin-top:9px; } .save:disabled { opacity:.5; cursor:not-allowed; }
       @media (max-width: 700px) { :host { top: 58px; right: 8px; width: calc(100vw - 16px); } }
     `;
     shadow.append(style);

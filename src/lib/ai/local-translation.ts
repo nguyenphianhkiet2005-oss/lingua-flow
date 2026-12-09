@@ -19,6 +19,9 @@ type TranslationPipeline = (text: string) => Promise<Array<{ translation_text?: 
 
 let pipelinePromise: Promise<TranslationPipeline> | null = null;
 let activeRuntime: LanguagePackRuntime | null = null;
+const memoryTranslationCache = new Map<string, string>();
+const inFlightTranslations = new Map<string, Promise<{ translation: string; cached: boolean; runtime: LanguagePackRuntime }>>();
+let inferenceQueue = Promise.resolve();
 
 function cacheId(packId: string, revision: string, sourceLanguage: string, targetLanguage: string, sentence: string): string {
   return `translation:${packId}:${revision}:${sourceLanguage}:${targetLanguage}:${sentence}`;
@@ -58,26 +61,52 @@ export async function translateLocalSentence(input: {
     throw new Error("The installed local translation pack supports English to Vietnamese only.");
   }
   const id = cacheId(pack.packId, pack.revision, input.sourceLanguage, input.targetLanguage, input.sentence);
+  const memoryCached = memoryTranslationCache.get(id);
+  if (memoryCached) {
+    const cachedRuntime = detectLanguagePackRuntime();
+    if (cachedRuntime !== "unsupported-device") return { translation: memoryCached, cached: true, runtime: cachedRuntime };
+  }
+  const pending = inFlightTranslations.get(id);
+  if (pending) return pending;
+  const request = runTranslation(input, id, pack.packId, pack.revision);
+  inFlightTranslations.set(id, request);
+  try {
+    return await request;
+  } finally {
+    inFlightTranslations.delete(id);
+  }
+}
+
+async function runTranslation(input: {
+  sentence: string;
+  sourceLanguage: string;
+  targetLanguage: string;
+  onProgress?: TranslationProgress;
+}, id: string, packId: string, modelRevision: string): Promise<{ translation: string; cached: boolean; runtime: LanguagePackRuntime }> {
   const cached = await getStoreRecord<CachedTranslation>("ai_cache", id);
   if (cached?.translation) {
     const cachedRuntime = detectLanguagePackRuntime();
     if (cachedRuntime !== "unsupported-device") {
       activeRuntime = cachedRuntime;
+      memoryTranslationCache.set(id, cached.translation);
       return { translation: cached.translation, cached: true, runtime: cachedRuntime };
     }
   }
 
-  await writeLanguagePackState({ id: pack.packId, packId: pack.packId, status: "initializing", progress: 100, modelRevision: pack.revision, updatedAt: new Date().toISOString() });
+  await writeLanguagePackState({ id: packId, packId, status: "initializing", progress: 100, modelRevision, updatedAt: new Date().toISOString() });
   pipelinePromise ??= createPipeline(input.onProgress).catch((error) => {
     pipelinePromise = null;
     throw error;
   });
   const translator = await pipelinePromise;
-  const [result] = await translator(input.sentence);
+  const inference = inferenceQueue.then(() => translator(input.sentence));
+  inferenceQueue = inference.then(() => undefined, () => undefined);
+  const [result] = await inference;
   const translation = result?.translation_text?.trim();
   if (!translation) throw new Error("The local translation model returned an empty result.");
-  await putStoreRecord<CachedTranslation>("ai_cache", { id, kind: "translation", packId: pack.packId, modelRevision: pack.revision, sourceLanguage: input.sourceLanguage, targetLanguage: input.targetLanguage, sentence: input.sentence, translation, createdAt: new Date().toISOString() });
-  await writeLanguagePackState({ id: pack.packId, packId: pack.packId, status: "ready", progress: 100, runtime: activeRuntime ?? undefined, modelRevision: pack.revision, updatedAt: new Date().toISOString() });
+  memoryTranslationCache.set(id, translation);
+  await putStoreRecord<CachedTranslation>("ai_cache", { id, kind: "translation", packId: packId, modelRevision, sourceLanguage: input.sourceLanguage, targetLanguage: input.targetLanguage, sentence: input.sentence, translation, createdAt: new Date().toISOString() });
+  await writeLanguagePackState({ id: packId, packId, status: "ready", progress: 100, runtime: activeRuntime ?? undefined, modelRevision, updatedAt: new Date().toISOString() });
   return { translation, cached: false, runtime: activeRuntime ?? "wasm" };
 }
 
@@ -95,5 +124,7 @@ export async function removeLocalTranslationPack(): Promise<void> {
   if (typeof caches !== "undefined") await caches.delete("transformers-cache");
   pipelinePromise = null;
   activeRuntime = null;
+  memoryTranslationCache.clear();
+  inFlightTranslations.clear();
   await deleteStoreRecord("language_packs", pack.packId);
 }

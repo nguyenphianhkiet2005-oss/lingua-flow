@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { parseSubtitleFileName, parseSubtitleText, serializeSubtitleCues, type SubtitleCue } from "@/lib/media/subtitles";
 import { parseYouTubeUrl, type LocalVideoSource, type YouTubeSource, validateLocalVideoFile } from "@/lib/media/source";
 import { registerLessonRuntime } from "../lib/lessons";
-import { getLanguagePack } from "@/lib/ai/language-packs";
+import { getLanguagePack, readLanguagePackState } from "@/lib/ai/language-packs";
 import { translateLocalSentence } from "@/lib/ai/local-translation";
 import { decodeAudioBlob, transcribeLocalAudio } from "@/lib/ai/local-transcription";
 import { LOCAL_SPEECH_PACK } from "@/lib/ai/speech-packs";
@@ -75,7 +75,10 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
         const request = event.data.payload;
         if (!realLesson || !youtube || request?.connectionId !== extensionConnection.current || request?.videoId !== youtube.videoId || typeof request.requestId !== "string" || typeof request.text !== "string") return;
         extensionTranslationRequest.current = request.requestId;
-        void translateLocalSentence({ sentence: request.text, sourceLanguage: request.sourceLanguage ?? sourceLanguage, targetLanguage: request.targetLanguage ?? targetLanguage }).then((result) => {
+        void readLanguagePackState("en-vi-optima-mt").then((packState) => {
+          if (packState?.status !== "ready") throw new Error("Install the local English → Vietnamese translation pack in the LinguaFlow workspace first.");
+          return translateLocalSentence({ sentence: request.text, sourceLanguage: request.sourceLanguage ?? sourceLanguage, targetLanguage: request.targetLanguage ?? targetLanguage });
+        }).then((result) => {
           if (extensionTranslationRequest.current !== request.requestId) return;
           window.postMessage({ source: "linguaflow-linguaflow-panel", type: "LINGUAFLOW_TRANSLATION_RESULT", requestId: request.requestId, translation: result.translation }, window.location.origin);
         }).catch((failure) => {

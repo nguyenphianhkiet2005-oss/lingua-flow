@@ -126,6 +126,14 @@ The next highest-value phase is browser restart/quota testing for generated medi
 - Added regression coverage for popup → background → content activation, repeated hide/show, and the existing caption/listener stability behavior.
 - Fixture-level verification passed; live YouTube panel activation still requires the unpacked extension in Chrome/Edge because the integrated browser cannot install the extension.
 
+## Extension panel sizing and translation latency optimization (2026-12-09)
+
+- Expanded the Shadow DOM YouTube panel from 360px to 440px on desktop (capped by viewport width), increased transcript readability, and added independent transcript scrolling/max-height so the panel remains beside the player without covering native controls.
+- Translation now uses a memory cache layered over IndexedDB, in-flight request deduplication keyed by model/language/sentence, and a FIFO inference queue. This prevents repeated caption requests and concurrent model calls while preserving stale-result rejection in the panel/website bridge.
+- Extension bridge translation now requires the existing local pack to be `ready`; it does not silently trigger a model download from a caption event.
+- Real benchmark after optimization: OptimaMT/en-vi q8 cold start `5,636 ms`, average warm inference `223 ms` (previous recorded run: `5,715 ms` cold, `230 ms` warm). Cold start remains dominated by model initialization; the main improvement is duplicate/concurrent request control and cache hits.
+- Verification: 33 tests passed, lint, TypeScript, production build, extension syntax checks, and `git diff --check` passed. Production website reload at `http://localhost:3000/` had no browser errors.
+
 ## Critical incident corrective fix (2026-12-09)
 
 - Confirmed website root cause: the real-lesson `MediaImportPanel` React key included `lessonRuntime.cues.length`. Each incoming extension caption changed that key, forcing the entire panel to unmount and remount. This reset the bridge connection, player/transcript state, and produced the reported flicker and unusable caption workflow.

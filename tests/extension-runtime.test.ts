@@ -50,3 +50,13 @@ test("panel close hides and activation can show the same panel again", () => {
   assert.match(content, /panel\?\.hide\(\)/);
   assert.match(content, /panel\?\.show\(\)/);
 });
+
+test("learning panel uses desktop learning width and translation pipeline has warm dedupe controls", () => {
+  const panel = fs.readFileSync("browser-extension/learning-panel.js", "utf8");
+  const translation = fs.readFileSync("src/lib/ai/local-translation.ts", "utf8");
+  assert.match(panel, /width: min\(440px/);
+  assert.match(panel, /max-height: calc\(100vh - 96px\)/);
+  assert.match(translation, /memoryTranslationCache/);
+  assert.match(translation, /inFlightTranslations/);
+  assert.match(translation, /inferenceQueue/);
+});
