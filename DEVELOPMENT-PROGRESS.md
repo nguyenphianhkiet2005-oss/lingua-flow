@@ -26,7 +26,7 @@ Updated: 2026-12-09
 - Learn layout now uses a video-first `minmax(0, 1.7fr) / minmax(320px, .9fr)` desktop grid, a dedicated readable transcript below the player, and a stack breakpoint at 1180px. The player uses a real 16:9 aspect ratio and was measured without horizontal overflow at 1440, 1024, 850, and 390px viewports.
 - The test script targets the explicit Node test file to avoid the previous directory-discovery hang.
 - Learn is now split into a focused Learning Library at `/learn` and a dedicated lesson workspace at `/learn/[lessonId]`. The library owns YouTube/local video/SRT-VTT lesson creation, language selection, search, and continue/open actions; the workspace owns playback, transcript selection, sentence learning, and the existing tools.
-- Lesson metadata is persisted locally under a versioned lesson key. YouTube lesson metadata survives reload; local Blob video URLs and imported subtitle cues remain session-scoped because browser object URLs cannot safely be reconstructed after a full restart. The workspace keeps its existing import controls so users can reselect those files after reload.
+- Lesson metadata is persisted locally under a versioned lesson key. YouTube lesson metadata survives reload; local video Blobs and imported subtitle cues are persisted in IndexedDB `media_assets`, while fresh object URLs are recreated after reload. The workspace keeps re-import controls for storage failures or quota limits.
 - YouTube source validation now accepts watch, youtu.be, shorts, embed, live, mobile, and no-cookie URL shapes, rejects unsupported protocols/hosts, and normalizes accepted IDs to a safe embed URL.
 - Imported YouTube iframes and local videos now have explicit responsive 16:9 styling; the previous browser-default iframe size could make the video appear missing or tiny.
 - Learning Library persistence now uses the existing hydration-safe persistent-state hook, preventing server/client lesson-list mismatches after a YouTube lesson is created.
@@ -38,13 +38,14 @@ Updated: 2026-12-09
 - Imported subtitle cues and local video Blobs now persist through the existing IndexedDB `media_assets` store; object URLs are recreated after reload and are never stored directly.
 - The local analysis request now carries lesson ID, cue/sentence ID, selected sentence, surrounding transcript, source language, target language, and explanation language. Vocabulary extraction and deterministic practice consume that request; unsupported translation, grammar, structure, and expression capabilities are labeled unavailable rather than fabricated.
 - Saved sentences and vocabulary created from a real cue retain lesson/source cue context. The workspace exposes exactly six learning tools: Translate, Vocabulary, Grammar, Sentence Structure, Expression, and Practice.
+- A verified language-pack registry now records the first English→Vietnamese ONNX pack candidate (`OptimaMT/en-vi`), revision, CC-BY-4.0 license, runtime options, required quantized inference files (109.530159 MiB recorded subset), memory estimate, and lifecycle metadata without downloading weights.
 
 ## Verification completed in this checkout
 
 - `npm.cmd run lint` — passed.
 - `npx.cmd tsc --noEmit --incremental false` — passed.
 - `npm.cmd run build` — passed with Next.js 16.5.0.
-- `npm.cmd test` — passed: 21 tests, 21 passed, 0 failed, including subtitle/media, scheduler/metrics, URL validation, and sentence-driven local analysis tests.
+- `npm.cmd test` — passed: 25 tests, 25 passed, 0 failed, including subtitle/media, scheduler/metrics, URL validation, sentence-driven local analysis, and language-pack registry tests.
 - `git diff --check` — no whitespace errors; Git emitted only LF/CRLF conversion warnings.
 - Browser smoke verification confirmed guest access, all main pages, SRT/VTT chooser import, cue selection, all seven visible learning actions, local deterministic AI messaging, invalid subtitle/video errors, Chinese language selection, refresh persistence, export/import confirmation, and a 390px responsive viewport without horizontal overflow. A public MDN MP4 was loaded through the file input in browser memory and verified for metadata, muted play/pause, seek, replay, progress control, active-cue synchronization, and click-to-seek.
 - The split Learn routes were browser-checked at 1440, 1024, 850, and 390px: both `/learn` and `/learn/consistency` rendered without horizontal overflow; the workspace stage measured 1.78:1 at every viewport; transcript seeking, Grammar tool selection, and light-theme persistence after reload were confirmed.
@@ -55,10 +56,12 @@ Additional verification for the learning workspace cleanup: the supplied YouTube
 
 The local deterministic analyzer supports English vocabulary candidate extraction, POS hints, selected grammar patterns, surface structure, conservative expressions, and sentence-derived practice. Translation remains unavailable until an explicit local model download flow is implemented; no paid API was enabled.
 
+The translation pack installer and real inference benchmark are intentionally blocked pending Founder approval to download approximately 109.53 MiB of model/tokenizer assets. No model weights were downloaded in this milestone, so translation is not reported as implemented.
+
 ## Partially implemented or not verified
 
 - The default lesson catalog remains sample content; this task did not redesign or add lesson features.
-- Local uploaded media and subtitle cues are intentionally session-scoped in the new lesson library/runtime registry; durable IndexedDB storage for arbitrary local Blob media is not implemented.
+- Full close/reopen browser verification for local Blob restoration and storage quota recovery remains pending; the implementation now persists local Blobs and cues in IndexedDB and browser reload restoration is verified.
 - The supplied YouTube video could not be confirmed as playable in this browser because YouTube reported `html5.missingapi::nocodecs`; the embed request itself succeeded and the iframe was correctly sized. This is kept separate from the application’s URL/parser/layout behavior.
 - Audio autoplay with sound is subject to browser policy and was blocked until the test muted the video; normal user-initiated/native playback remains the supported path. Private user media and browser-restart persistence were not tested.
 - Browser-restart persistence and the dedicated IndexedDB review_items repository remain unverified. The unified queue, local review state, dashboard metrics, and local daily target are verified by implementation/tests; browser-level dashboard interaction was smoke-tested after this change.

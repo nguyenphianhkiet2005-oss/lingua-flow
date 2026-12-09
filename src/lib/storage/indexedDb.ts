@@ -1,11 +1,12 @@
 export const LINGUAFLOW_DB_NAME = "linguaflow";
-export const LINGUAFLOW_DB_VERSION = 1;
+export const LINGUAFLOW_DB_VERSION = 2;
 
 export const OBJECT_STORES = [
   "videos", "transcripts", "transcript_cues", "video_analyses", "video_segments",
   "media_assets", "analysis_jobs", "analysis_results", "sentence_analyses",
   "ai_cache", "ai_usage", "vocabulary", "saved_sentences", "learning_sessions",
   "learning_progress", "review_items", "user_preferences", "migration_journal",
+  "language_packs",
 ] as const;
 
 export type ObjectStoreName = (typeof OBJECT_STORES)[number];
@@ -38,6 +39,7 @@ const indexDefinitions: Record<ObjectStoreName, readonly string[]> = {
   review_items: ["ownerScope", "dueAt", "itemType", "vocabularyId", "sentenceId"],
   user_preferences: ["ownerScope"],
   migration_journal: ["status", "fromVersion", "toVersion", "updatedAt"],
+  language_packs: ["packId", "status", "updatedAt"],
 };
 
 export function isIndexedDbAvailable(): boolean {

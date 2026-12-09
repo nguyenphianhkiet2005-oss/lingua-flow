@@ -358,6 +358,12 @@ Transformers.js with ONNX Runtime Web remains an optional lazy provider, not a d
 
 Translation stays unavailable in the default provider until that explicit model-download flow is implemented. This is an intentional capability boundary, not a fabricated translation. Grammar/structure/expression are available only for the verified English surface patterns reported by the rule engine; unsupported languages remain unavailable.
 
+### 6.6 Language Pack registry
+
+`src/lib/ai/language-packs.ts` is the source of truth for verified downloadable packs. The first registry entry is `en-vi-optima-mt`, based on `OptimaMT/en-vi`. It records model ID, revision, CC-BY-4.0 license, runtime candidates, exact required file list and public file sizes, estimated memory, capability, and lifecycle status. The registry intentionally contains no model weights and does not initiate network access.
+
+The minimum q8 inference file set currently recorded is `encoder_model_quantized.onnx` (47.1 MiB), `decoder_model_merged_quantized.onnx` (54.4 MiB), and tokenizer/config files totaling 8.030159 MiB, for a recorded total of 109.530159 MiB. This is the required inference subset, not the model repository total. Model-host metadata reports 155–198 MiB CPU memory for standard execution and 232–257 MiB for its optimized mode. A later installer must require explicit consent, show these numbers and progress, cache weights in IndexedDB, select WebGPU when available, fall back to WASM, and expose failure/unsupported-device states before enabling translation.
+
 ## 7. AI API contracts
 
 These are proposed server contracts. The current repository only implements /api/ai-tutor.

@@ -13,6 +13,7 @@ Updated: 2026-12-09
 | Settings | linguaflow:settings | user_preferences | No review state |
 | Daily goal | linguaflow:daily-goal | settings compatibility store | Daily review target |
 | Learning session | linguaflow:history | learning_sessions | Activity, not review scheduling |
+| Language pack state | language pack ID | language_packs | Install/runtime/progress/error metadata only; model weights are not exported |
 
 Sample vocabulary and history entries are excluded from user review/activity queues.
 
