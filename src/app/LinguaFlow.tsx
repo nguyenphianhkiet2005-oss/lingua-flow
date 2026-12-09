@@ -74,6 +74,7 @@ export default function LinguaFlow() {
   const [importedSentence, setImportedSentence] = useState<string | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiOpen, setAiOpen] = useState(true);
+  const [focusMode, setFocusMode] = useState(false);
   const sourceLanguage = settings.sourceLanguage;
   const targetLanguage = settings.explanationLanguage;
   const playbackSpeed = settings.playbackSpeed;
@@ -188,7 +189,7 @@ export default function LinguaFlow() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${focusMode ? "focus-mode" : ""}`}>
       <header className="topbar">
         <Link className="brand" href="/" aria-label="LinguaFlow home">
           <span className="brand-mark">
@@ -209,6 +210,7 @@ export default function LinguaFlow() {
 
       <div className="workspace">
         <section className="learning-column">
+          <div className="learn-workspace-tools"><span><strong>Daily Practice</strong><small>Learn in context, one sentence at a time.</small></span><button type="button" className="focus-mode-button" onClick={() => setFocusMode((value) => !value)} aria-pressed={focusMode}>{focusMode ? "Exit focus mode" : "Focus mode"}</button></div>
           <div className="breadcrumb">
             <Link href="/dashboard">← Library</Link>
             <span>Motivation / Daily Practice</span>
@@ -266,6 +268,17 @@ export default function LinguaFlow() {
               )}
             </div>
           </div>
+
+          <section className="learn-transcript" aria-labelledby="learn-transcript-title">
+            <div className="learn-transcript-heading"><div><span className="eyebrow">TRANSCRIPT</span><h2 id="learn-transcript-title">Follow the conversation</h2></div><span>{transcript.length} sentences</span></div>
+            <div className="learn-transcript-list">
+              {transcript.map((item, index) => (
+                <button type="button" className={activeSubtitle === index ? "learn-transcript-item active" : "learn-transcript-item"} key={`main-${item.time}`} onClick={() => selectTranscript(index)}>
+                  <span className="learn-transcript-time">{item.time}</span><span><strong>{item.text}</strong><small>{item.translation}</small></span>
+                </button>
+              ))}
+            </div>
+          </section>
 
           <article className="lesson-title">
             <div>

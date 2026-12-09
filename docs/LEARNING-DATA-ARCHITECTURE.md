@@ -16,6 +16,10 @@ Updated: 2026-12-09
 
 Sample vocabulary and history entries are excluded from user review/activity queues.
 
+## UI theme and mascot boundary
+
+Theme preference is stored with local settings as `Light`, `Dark`, or `System`. The root client provider resolves the system media preference after hydration and applies the resolved theme to every route; it does not alter learning records. The cat mascot is a code-owned SVG component, so it has no external image dependency and can be rendered in consistent sizes for hero, navigation, and empty-state contexts.
+
 ## Review state
 
 ReviewState is shared by vocabulary and saved sentences. It contains:

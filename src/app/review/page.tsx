@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { initialSavedSentences, initialVocabulary, STORAGE_KEYS, type ReviewEvent, type SavedSentence, type VocabularyItem } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
 import { getDueItems, getReviewStatus, getUpcomingItems, recordReview, type ReviewRating, type ReviewableItem } from "@/lib/learning/scheduling";
+import CatMascot from "../components/CatMascot";
 
 type QueueItem = ReviewableItem & {
   itemType: "vocabulary" | "sentence";
@@ -135,7 +136,7 @@ export default function ReviewPage() {
           <p className="settings-help">After rating, this item is scheduled again using a deterministic interval. “Again” returns in about 10 minutes; Good and Easy move it further out.</p>
         </section>
       ) : (
-        <div className="review-empty"><strong>You’re all caught up!</strong><span>No vocabulary or saved sentences are due right now.</span><a className="primary-button" href="/learn">Learn a sentence</a></div>
+        <div className="review-empty"><CatMascot size="medium" mood="celebrate" /><strong>You’re all caught up!</strong><span>No vocabulary or saved sentences are due right now.</span><a className="primary-button" href="/learn">Learn a sentence</a></div>
       )}
     </AppShell>
   );

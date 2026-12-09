@@ -82,7 +82,7 @@ export type LinguaSettings = {
   subtitlePosition: "Top" | "Middle" | "Bottom";
   originalSubtitleSize: number;
   translationSubtitleSize: number;
-  theme: "Light" | "Dark";
+  theme: "Light" | "Dark" | "System";
   playbackSpeed: number;
   notifications: boolean;
 };
@@ -100,7 +100,7 @@ export const initialSettings: LinguaSettings = {
   subtitlePosition: "Bottom",
   originalSubtitleSize: 24,
   translationSubtitleSize: 18,
-  theme: "Light",
+  theme: "System",
   playbackSpeed: 1,
   notifications: true,
 };

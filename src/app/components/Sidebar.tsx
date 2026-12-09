@@ -10,8 +10,13 @@ import {
   RotateCcw,
   Settings,
   Sparkles,
+  Moon,
+  Sun,
 } from "lucide-react";
 import { useAuthenticatedUser } from "./authenticated-user-provider";
+import CatMascot from "./CatMascot";
+import { initialSettings, STORAGE_KEYS } from "../lib/demoData";
+import usePersistentState from "../lib/usePersistentState";
 
 const items = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -25,6 +30,7 @@ const items = [
 export default function Sidebar() {
   const pathname = usePathname();
   const user = useAuthenticatedUser();
+  const [settings, setSettings] = usePersistentState(STORAGE_KEYS.settings, initialSettings);
   const displayName = user?.name ?? "Guest learner";
   const initials = displayName.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase();
   return (
@@ -45,6 +51,10 @@ export default function Sidebar() {
           );
         })}
       </nav>
+      <div className="sidebar-encouragement"><CatMascot size="small" mood="learn" /><span>Small steps,<br /><strong>big progress.</strong></span></div>
+      <button className="sidebar-theme-toggle" type="button" onClick={() => setSettings((current) => ({...current, theme: current.theme === "Dark" ? "Light" : "Dark"}))} aria-label={`Switch to ${settings.theme === "Dark" ? "light" : "dark"} mode`} title="Toggle theme">
+        {settings.theme === "Dark" ? <Sun size={16} /> : <Moon size={16} />}<span>{settings.theme === "Dark" ? "Light mode" : "Dark mode"}</span>
+      </button>
       <div className="sidebar-profile">
         <div className="profile-avatar">{initials}</div>
         <div>

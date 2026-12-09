@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Search } from "lucide-react";
+import CatMascot from "./components/CatMascot";
 
 export default function Home() {
   return (
@@ -14,7 +16,9 @@ export default function Home() {
           <a href="#languages">Languages</a>
           <a href="/learn#vocabulary">AI Tutor</a>
         </div>
+        <div className="landing-search"><Search size={15}/><input aria-label="Search lessons" placeholder="Search lessons" /></div>
         <div className="landing-actions">
+          <select className="landing-language" aria-label="Interface language" defaultValue="English"><option>English</option><option>Vietnamese</option><option>日本語</option></select>
           <Link href="/learn" className="primary-button">Try the demo</Link>
         </div>
       </nav>
@@ -29,6 +33,7 @@ export default function Home() {
           </div>
         </div>
         <div className="hero-preview">
+          <CatMascot size="large" mood="learn" className="hero-mascot" />
           <div className="preview-window">
             <div className="preview-bar"><span /><span /><span /></div>
             <div className="preview-video">
@@ -46,6 +51,10 @@ export default function Home() {
             </div>
           </div>
         </div>
+      </section>
+      <section className="landing-section journey-card" aria-label="Your learning journey">
+        <div><span className="section-kicker">YOUR LEARNING COMPANION</span><h2>Make every small step count.</h2><p>LinguaFlow keeps the moment you discover a phrase connected to the review that helps you remember it.</p><Link className="secondary-button" href="/dashboard">See your progress</Link></div>
+        <CatMascot size="medium" mood="celebrate" />
       </section>
       <section className="landing-section" id="features">
         <span className="section-kicker">EVERYTHING YOU NEED</span>

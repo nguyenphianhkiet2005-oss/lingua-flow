@@ -105,7 +105,7 @@ export default function MediaImportPanel({ onCueSelect }: MediaImportPanelProps)
   }
 
   return (
-    <section className="content-card" aria-labelledby="media-import-title">
+    <section className="content-card media-import-card" aria-labelledby="media-import-title">
       <div className="card-heading">
         <div>
           <span className="page-eyebrow">YOUR CONTENT</span>

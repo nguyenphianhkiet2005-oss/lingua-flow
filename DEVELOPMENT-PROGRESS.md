@@ -20,6 +20,10 @@ Updated: 2026-12-09
 - A deterministic SM-2-inspired scheduler now shares review state and history between vocabulary and saved sentences; the unified Review queue exposes new, due, overdue, upcoming, and mastered-aware status calculations with Again/Hard/Good/Easy ratings.
 - Dashboard metrics now derive reviews today, recall rate, review streak, due counts, and daily-goal progress from stored review events and item state. The daily review target is configurable locally and included in export/import.
 - Vocabulary supports review-status filtering plus recent, oldest, next-review, and review-count sorting. Saved sentences support search, status filtering, date/next-review sorting, and confirmation before deletion.
+- The approved cat mascot is implemented as a reusable SVG component for the Home hero, journey card, sidebar encouragement, and review empty state. It keeps the same proportions and blue/purple headphone palette in both themes.
+- A root ThemeProvider now applies Light, Dark, or System preference consistently to landing, auth, dashboard, Learn, vocabulary, review, history, and settings routes. The sidebar toggle and Settings controls persist the choice without changing learning data.
+- Learn now has a compact workspace header and Focus mode control; Focus mode hides nonessential import/title panels while preserving video, transcript, subtitle controls, and the six learning tools.
+- Learn layout now uses a video-first `minmax(0, 1.7fr) / minmax(320px, .9fr)` desktop grid, a dedicated readable transcript below the player, and a stack breakpoint at 1180px. The player uses a real 16:9 aspect ratio and was measured without horizontal overflow at 1440, 1024, 850, and 390px viewports.
 - The test script targets the explicit Node test file to avoid the previous directory-discovery hang.
 
 ## Verification completed in this checkout
