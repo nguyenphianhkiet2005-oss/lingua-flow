@@ -52,7 +52,7 @@
       root.querySelectorAll("[data-caption]").forEach((button) => button.addEventListener("click", () => options.onSeek(Number(button.dataset.caption))));
       root.querySelectorAll("[data-tab]").forEach((button) => button.addEventListener("click", () => { state.activeTab = button.dataset.tab; render(); }));
       root.querySelectorAll("[data-setting]").forEach((control) => control.addEventListener("change", () => { const key = control.dataset.setting; if (key === "mode") state.mode = control.value; if (key === "source") state.sourceLanguage = control.value; if (key === "target") state.targetLanguage = control.value; options.onSettings?.({ ...state }); render(); if (key === "mode" && (state.mode === "translated" || state.mode === "bilingual")) requestTranslation(); }));
-      root.querySelector("[data-action=close]")?.addEventListener("click", () => options.onDisable());
+      root.querySelector("[data-action=close]")?.addEventListener("click", () => options.onClose?.());
       root.querySelector("[data-action=save]")?.addEventListener("click", () => selected && options.onSave?.(selected));
     }
 
@@ -67,7 +67,7 @@
     }
     function setTranslation(captionId, text, error) { state.translationState = error ? "error" : "ready"; state.translation = error ? null : { captionId, text }; render(); }
     render();
-    return { update, requestTranslation, setTranslation, destroy: () => host.remove() };
+    return { update, requestTranslation, setTranslation, show: () => { host.style.display = "block"; }, hide: () => { host.style.display = "none"; }, destroy: () => host.remove() };
   }
 
   global.LinguaFlowLearningPanel = { createLearningPanel };

@@ -5,6 +5,8 @@
   let boundVideo = null;
   let unbindVideo = () => undefined;
   let panel = null;
+  let panelVisible = false;
+  let subtitleMode = "bilingual";
   const captionState = globalThis.LinguaFlowCaptionState.createCaptionState();
 
   function send(type, payload) {
@@ -21,7 +23,7 @@
   }
 
   function ensurePanel() {
-    if (!enabled || panel || !globalThis.LinguaFlowLearningPanel) return;
+    if (!enabled || !panelVisible || panel || !globalThis.LinguaFlowLearningPanel) return;
     panel = globalThis.LinguaFlowLearningPanel.createLearningPanel({
       onSeek: (index) => {
         const cue = captionState.getSnapshot().captions[index];
@@ -32,8 +34,18 @@
       },
       onTranslate: (cue) => send("LINGUAFLOW_TRANSLATE_REQUEST", { requestId: cue.id, videoId: videoIdFromLocation(), text: cue.text, sourceLanguage: "English", targetLanguage: "Vietnamese" }),
       onSave: (cue) => send("LINGUAFLOW_SAVE_SENTENCE", { sentence: cue.text, videoId: videoIdFromLocation(), startTime: cue.startTime }),
-      onDisable: () => setEnabled(false),
+      onClose: () => { panelVisible = false; panel?.hide(); },
     });
+    panel.update({ mode: subtitleMode });
+  }
+
+  function activatePanel() {
+    if (!enabled) return { ok: false, error: "LinguaFlow is disabled." };
+    panelVisible = true;
+    ensurePanel();
+    panel?.show();
+    inspectVisibleCaption();
+    return { ok: Boolean(panel) };
   }
 
   function inspectVisibleCaption() {
@@ -86,6 +98,7 @@
   function setEnabled(nextEnabled) {
     enabled = nextEnabled !== false;
     if (!enabled) {
+      panelVisible = false;
       destroyPanel();
       observer?.disconnect();
       unbindVideo();
@@ -108,16 +121,20 @@
 
   chrome.storage.local.get({ enabled: true, subtitleMode: "bilingual" }).then((result) => {
     enabled = result.enabled !== false;
-    ensurePanel();
-    panel?.update({ mode: result.subtitleMode });
+    subtitleMode = result.subtitleMode || "bilingual";
     if (document.body) observe(); else document.addEventListener("DOMContentLoaded", observe, { once: true });
   });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
     if (changes.enabled) setEnabled(changes.enabled.newValue !== false);
-    if (changes.subtitleMode) panel?.update({ mode: changes.subtitleMode.newValue });
+    if (changes.subtitleMode) { subtitleMode = changes.subtitleMode.newValue; panel?.update({ mode: subtitleMode }); }
   });
-  chrome.runtime.onMessage.addListener((message) => {
+  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message?.type === "OPEN_PANEL") {
+      const result = activatePanel();
+      sendResponse(result);
+      return;
+    }
     if (message?.type === "LINGUAFLOW_WEBSITE_CONNECTION") {
       panel?.update({ connection: message.connected ? "connected" : "disconnected" });
       return;

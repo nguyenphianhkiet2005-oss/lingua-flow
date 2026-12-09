@@ -119,6 +119,13 @@ The next highest-value phase is browser restart/quota testing for generated medi
 - The Founder-provided YouTube video remains unplayable in this environment (`html5.missingapi::nocodecs`, playback fixed at 0:00, zero `.ytp-caption-segment` nodes), so live caption arrival, YouTube pause/seek, and live panel rendering remain unverified here. Founder Chrome Windows has reported visible transcript text, which is not independently reproduced by this environment.
 - No additional localhost port, model, paid API, hidden caption endpoint, media download, or DRM bypass was introduced.
 
+## Extension panel activation fix (2026-12-09)
+
+- Fixed the popup action: `Open learning panel` now sends `OPEN_PANEL` to the active YouTube tab through the service worker and closes the popup after a successful response. It no longer navigates to localhost. `Open LinguaFlow website` is a separate action.
+- Added content-script activation lifecycle: the Shadow DOM panel is mounted only on explicit activation, can be hidden and reopened, and is fully destroyed with extension disable. Activation errors are returned to the popup.
+- Added regression coverage for popup → background → content activation, repeated hide/show, and the existing caption/listener stability behavior.
+- Fixture-level verification passed; live YouTube panel activation still requires the unpacked extension in Chrome/Edge because the integrated browser cannot install the extension.
+
 ## Critical incident corrective fix (2026-12-09)
 
 - Confirmed website root cause: the real-lesson `MediaImportPanel` React key included `lessonRuntime.cues.length`. Each incoming extension caption changed that key, forcing the entire panel to unmount and remount. This reset the bridge connection, player/transcript state, and produced the reported flicker and unusable caption workflow.

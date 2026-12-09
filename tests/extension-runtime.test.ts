@@ -28,3 +28,25 @@ test("extension stability fixes retain listener cleanup and avoid cue-driven rem
   assert.match(youtubeContent, /removeEventListener\(eventName, listener\)/);
   assert.doesNotMatch(app, /lessonRuntime\?\.cues\?\.length/);
 });
+
+test("popup activation targets the current YouTube content script instead of navigating", () => {
+  const popup = fs.readFileSync("browser-extension/popup.js", "utf8");
+  const background = fs.readFileSync("browser-extension/background.js", "utf8");
+  const content = fs.readFileSync("browser-extension/youtube-content.js", "utf8");
+  assert.match(popup, /type: "OPEN_PANEL"/);
+  assert.match(popup, /window\.close\(\)/);
+  assert.match(background, /type: "OPEN_PANEL"/);
+  assert.match(background, /tabs\.query\(\{ active: true/);
+  assert.match(content, /message\?\.type === "OPEN_PANEL"/);
+  assert.match(content, /panelVisible = true/);
+  assert.match(popup, /type: "OPEN_LINGUAFLOW"/);
+});
+
+test("panel close hides and activation can show the same panel again", () => {
+  const panel = fs.readFileSync("browser-extension/learning-panel.js", "utf8");
+  const content = fs.readFileSync("browser-extension/youtube-content.js", "utf8");
+  assert.match(panel, /hide: \(\) =>/);
+  assert.match(panel, /show: \(\) =>/);
+  assert.match(content, /panel\?\.hide\(\)/);
+  assert.match(content, /panel\?\.show\(\)/);
+});

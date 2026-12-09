@@ -8,7 +8,7 @@ Manifest V3 extension MVP for the narrow, user-visible caption path. It reads on
 2. Enable **Developer mode**.
 3. Choose **Load unpacked** and select this `browser-extension` folder.
 4. Open YouTube and a LinguaFlow lesson at `http://localhost:3000/learn/<lessonId>` in separate tabs.
-5. Enable captions in the YouTube player and play the video. Open the extension popup to confirm **Visible captions available**.
+5. Enable captions in the YouTube player and play the video. Open the extension popup to confirm **Visible captions available**, then choose **Open learning panel**. This keeps the current YouTube tab active; use **Open LinguaFlow website** only when you want the full website workspace.
 6. Return to the LinguaFlow lesson. The workspace should show the bridge status, receive the current cue, select it, and expose the existing local Translation/Vocabulary/Grammar/Structure/Expression/Practice tools.
 
 The popup can enable/disable the bridge and choose Original, Translated, Bilingual, or Off. The injected YouTube learning panel uses a Shadow DOM, stores only the latest cue/status in `chrome.storage.local`, supports timestamp seeking and duplicate-safe active-cue highlighting, and is removed when disabled. The website accepts messages only from the same origin, after a connection handshake, and only for the matching YouTube video ID.

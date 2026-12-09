@@ -94,6 +94,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     void chrome.storage.local.get("latestCaption").then((result) => sendResponse(result.latestCaption ?? null));
     return true;
   }
+  if (message?.type === "OPEN_PANEL") {
+    void chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(async ([tab]) => {
+      if (!tab?.id || !tab.url?.startsWith("https://www.youtube.com/watch")) {
+        sendResponse({ ok: false, error: "Open a YouTube video tab before activating the panel." });
+        return;
+      }
+      youtubeTabId = tab.id;
+      try {
+        const result = await chrome.tabs.sendMessage(tab.id, { type: "OPEN_PANEL" });
+        sendResponse(result?.ok ? result : { ok: false, error: "The LinguaFlow content script is not ready. Reload the YouTube tab and try again." });
+      } catch {
+        sendResponse({ ok: false, error: "The LinguaFlow content script is unavailable. Reload the YouTube tab and try again." });
+      }
+    });
+    return true;
+  }
   if (message?.type === "OPEN_LINGUAFLOW") {
     void chrome.tabs.create({ url: "http://localhost:3000/learn" });
     sendResponse({ ok: true });
