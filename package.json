@@ -7,9 +7,11 @@
     "test": "node --experimental-strip-types --test tests/subtitles.test.ts tests/media-source.test.ts tests/data-transfer.test.ts tests/scheduling.test.ts tests/metrics.test.ts tests/local-tutor.test.ts tests/language-packs.test.ts",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "benchmark:translation": "node scripts/benchmark-translation.mjs"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "lucide-react": "^1.88.0",

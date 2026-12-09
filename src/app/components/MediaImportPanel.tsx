@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { parseSubtitleFileName, parseSubtitleText, type SubtitleCue } from "@/lib/media/subtitles";
 import { parseYouTubeUrl, type LocalVideoSource, type YouTubeSource, validateLocalVideoFile } from "@/lib/media/source";
 import { registerLessonRuntime } from "../lib/lessons";
+import { getLanguagePack } from "@/lib/ai/language-packs";
+import { translateLocalSentence } from "@/lib/ai/local-translation";
 
 type MediaImportPanelProps = {
   onCueSelect?: (cue: SubtitleCue) => void;
@@ -11,12 +13,16 @@ type MediaImportPanelProps = {
   onPlaybackStart?: () => void;
   realLesson?: boolean;
   lessonId?: string;
+  sourceLanguage?: string;
+  targetLanguage?: string;
+  subtitleMode?: string;
   initialLocalVideo?: LocalVideoSource;
   initialYouTubeUrl?: string;
   initialCues?: SubtitleCue[];
+  initialTranslatedCues?: Record<string, string>;
 };
 
-export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPlaybackStart, realLesson = false, lessonId, initialLocalVideo, initialYouTubeUrl, initialCues }: MediaImportPanelProps) {
+export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPlaybackStart, realLesson = false, lessonId, sourceLanguage = "English", targetLanguage = "Vietnamese", subtitleMode = "Original", initialLocalVideo, initialYouTubeUrl, initialCues, initialTranslatedCues }: MediaImportPanelProps) {
   const [localVideo, setLocalVideo] = useState<LocalVideoSource | null>(() => initialLocalVideo ?? null);
   const [youtube, setYoutube] = useState<YouTubeSource | null>(() => initialYouTubeUrl ? parseYouTubeUrl(initialYouTubeUrl) : null);
   const [youtubeInput, setYoutubeInput] = useState("");
@@ -31,6 +37,10 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
   const transcriptRef = useRef<HTMLDivElement>(null);
   const playbackRecorded = useRef(false);
   const [followPlayback, setFollowPlayback] = useState(true);
+  const [translatedCues, setTranslatedCues] = useState<Record<string, string>>(() => initialTranslatedCues ?? {});
+  const [translatingCue, setTranslatingCue] = useState<string | null>(null);
+  const [translationError, setTranslationError] = useState("");
+  const [translationConsent, setTranslationConsent] = useState(false);
 
   useEffect(() => {
     if (!followPlayback || activeCue === null) return;
@@ -70,6 +80,31 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
     setWarnings(result.warnings);
     setActiveCue(result.cues.length ? 0 : null);
     if (lessonId) registerLessonRuntime(lessonId, { localVideo: localVideo ?? undefined, cues: result.cues });
+  }
+
+  async function translateCue(cue: SubtitleCue) {
+    const pack = getLanguagePack("en-vi-optima-mt");
+    if (!pack || sourceLanguage !== pack.sourceLanguage || targetLanguage !== pack.targetLanguage) {
+      setTranslationError("Install the English → Vietnamese translation pack to translate this cue locally.");
+      return;
+    }
+    if (!translationConsent) {
+      const accepted = window.confirm(`Translate subtitle cues locally with the ${pack.modelId} pack? The first use may download about ${pack.requiredDownloadMiB.toFixed(2)} MiB.`);
+      if (!accepted) return;
+      setTranslationConsent(true);
+    }
+    setTranslatingCue(cue.id);
+    setTranslationError("");
+    try {
+      const result = await translateLocalSentence({ sentence: cue.text, sourceLanguage, targetLanguage });
+      const next = { ...translatedCues, [cue.id]: result.translation };
+      setTranslatedCues(next);
+      if (lessonId) registerLessonRuntime(lessonId, { localVideo: localVideo ?? undefined, cues, translatedCues: next });
+    } catch (translationFailure) {
+      setTranslationError(translationFailure instanceof Error ? translationFailure.message : "Unable to translate this subtitle cue locally.");
+    } finally {
+      setTranslatingCue(null);
+    }
   }
 
   function loadYouTube() {
@@ -201,17 +236,22 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
       {realLesson && (localVideo || youtube) && !cues.length && <div className="learn-subtitle-empty"><strong>No subtitles available for this video.</strong><span>Import an SRT or VTT file to start learning.</span></div>}
       {youtube && !cues.length && !realLesson && <p className="settings-help">The embed may be unavailable for private, restricted, or non-embeddable videos. Subtitle data must be imported separately.</p>}
       {warnings.length > 0 && <ul className="form-message" role="status">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
-      {cues.length > 0 && (
+      {translationError && <p className="form-message" role="alert">{translationError}</p>}
+      {cues.length > 0 && subtitleMode !== "Off" && (
         <div className="transcript-panel" aria-label="Imported transcript" ref={transcriptRef}>
           <div className="transcript-panel-heading">
             <span>{cues.length} subtitle cues</span>
             <button type="button" className="text-button" onClick={() => setFollowPlayback((value) => !value)}>{followPlayback ? "Pause auto-scroll" : "Follow playback"}</button>
           </div>
           {cues.map((cue, index) => (
-            <button type="button" data-cue-index={index} className={activeCue === index ? "transcript-item active" : "transcript-item"} key={cue.id} onClick={() => seekToCue(cue, index)}>
+            <div role="button" tabIndex={0} data-cue-index={index} className={activeCue === index ? "transcript-item active" : "transcript-item"} key={cue.id} onClick={() => seekToCue(cue, index)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); seekToCue(cue, index); } }}>
               <span>{(cue.startMs / 1000).toFixed(1)}s</span>
-              <div><strong>{cue.text}</strong><p>Original cue boundary preserved</p></div>
-            </button>
+              <div>
+                {subtitleMode !== "Translated" && subtitleMode !== "Translation only" && <strong>{cue.text}</strong>}
+                {(subtitleMode === "Translated" || subtitleMode === "Translation only" || subtitleMode === "Bilingual" || subtitleMode === "Both") && (translatedCues[cue.id] ? <p className="transcript-translation">{translatedCues[cue.id]}</p> : <span className="text-button" role="button" tabIndex={0} onClick={(event) => { event.stopPropagation(); void translateCue(cue); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); void translateCue(cue); } }}>{translatingCue === cue.id ? "Translating…" : "Translate cue locally"}</span>)}
+                <p>Original cue boundary preserved</p>
+              </div>
+            </div>
           ))}
         </div>
       )}

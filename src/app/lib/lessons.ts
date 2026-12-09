@@ -18,6 +18,7 @@ export type LessonRecord = {
 export type LessonRuntime = {
   localVideo?: LocalVideoSource;
   cues?: SubtitleCue[];
+  translatedCues?: Record<string, string>;
 };
 
 export const LESSONS_STORAGE_KEY = "linguaflow:lessons";
@@ -61,6 +62,7 @@ export function registerLessonRuntime(id: string, runtime: LessonRuntime): void 
     fileName: runtime.localVideo?.fileName,
     blob: runtime.localVideo?.blob,
     cues: runtime.cues,
+    translatedCues: runtime.translatedCues,
     updatedAt: new Date().toISOString(),
   }).catch(() => undefined);
 }
@@ -75,10 +77,12 @@ export async function hydrateLessonRuntime(id: string): Promise<LessonRuntime | 
     blob?: Blob;
     fileName?: string;
     cues?: SubtitleCue[];
+    translatedCues?: Record<string, string>;
   }>("media_assets", `lesson-runtime:${id}`);
   if (!stored) return runtimeLessons.get(id);
   const runtime: LessonRuntime = {
     cues: stored.cues,
+    translatedCues: stored.translatedCues,
     localVideo: stored.blob && stored.fileName ? { fileName: stored.fileName, blob: stored.blob, objectUrl: URL.createObjectURL(stored.blob) } : undefined,
   };
   runtimeLessons.set(id, runtime);

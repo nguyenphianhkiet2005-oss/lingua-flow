@@ -10,6 +10,8 @@ import {
   type AiTutorResponse,
 } from "@/types/ai-tutor";
 import { createLocalTutorResponse } from "@/lib/ai/local-tutor";
+import { getLanguagePack } from "@/lib/ai/language-packs";
+import { markTranslationPackDownloading, translateLocalSentence } from "@/lib/ai/local-translation";
 
 const workspaceActions: AiTutorAction[] = ["translate", "vocabulary", "grammar", "structure", "expression", "practice"];
 const actionLabels: Record<AiTutorAction, string> = {
@@ -41,6 +43,8 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
   const [error, setError] = useState("");
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [submittedAnswers, setSubmittedAnswers] = useState<number[]>([]);
+  const [translationProgress, setTranslationProgress] = useState<number | null>(null);
+  const [translationError, setTranslationError] = useState("");
   const [savedWords, setSavedWords] = usePersistentState(STORAGE_KEYS.vocabulary, initialVocabulary);
   const [, setPracticeResults] = usePersistentState<PracticeResult[]>(STORAGE_KEYS.practiceResults, []);
   const requestVersion = useRef(0);
@@ -53,6 +57,7 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
     setResult(null);
     setAnswers({});
     setSubmittedAnswers([]);
+    setTranslationError("");
 
     window.setTimeout(() => {
       if (version !== requestVersion.current) return;
@@ -65,6 +70,36 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
         if (version === requestVersion.current) setLoading(false);
       }
     }, 120);
+  }
+
+  async function installAndTranslate() {
+    const pack = getLanguagePack("en-vi-optima-mt");
+    if (!pack || sourceLanguage !== pack.sourceLanguage || targetLanguage !== pack.targetLanguage) return;
+    const accepted = window.confirm(`Install the local ${pack.sourceLanguage} → ${pack.targetLanguage} translation pack? It requires about ${pack.requiredDownloadMiB.toFixed(2)} MiB and runs on this device.`);
+    if (!accepted) return;
+    setAction("translate");
+    setLoading(true);
+    setTranslationError("");
+    setTranslationProgress(0);
+    await markTranslationPackDownloading(0);
+    try {
+      const translated = await translateLocalSentence({
+        sentence,
+        sourceLanguage,
+        targetLanguage,
+        onProgress: (progress) => {
+          if (progress.status === "progress" && typeof progress.progress === "number") setTranslationProgress(progress.progress);
+          if (progress.status === "progress_total" && typeof progress.progress === "number") setTranslationProgress(progress.progress);
+        },
+      });
+      const next = createLocalTutorResponse({ lessonId, sentenceId, sentence, surroundingTranscript, sourceLanguage, targetLanguage, explanationLanguage });
+      setResult({ ...next, translation: translated.translation, provider: `Transformers.js · OptimaMT/en-vi · ${translated.runtime}`, capabilities: { ...next.capabilities, translate: "supported" }, warnings: [translated.cached ? "Translation loaded from the local cache." : "Translation ran locally. No sentence data was sent to an inference service."] });
+    } catch (error) {
+      setTranslationError(error instanceof Error ? error.message : "The local translation pack could not be loaded.");
+    } finally {
+      setTranslationProgress(null);
+      setLoading(false);
+    }
   }
 
   function submitAnswer(event: FormEvent<HTMLFormElement>, questionIndex: number) {
@@ -143,6 +178,10 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
             <section className="tutor-result-card">
               <span className="eyebrow">NATURAL {targetLanguage.toUpperCase()} TRANSLATION</span>
               <p className="tutor-translation">{actionResult.translation}</p>
+              {actionResult.capabilities?.translate !== "supported" && sourceLanguage === "English" && targetLanguage === "Vietnamese" && (
+                <button type="button" className="secondary-button" onClick={() => void installAndTranslate()}>{translationProgress === null ? "Install translation pack · 109.53 MiB" : `Downloading translation pack · ${Math.round(translationProgress)}%`}</button>
+              )}
+              {translationError && <p className="ai-tutor-error" role="alert">{translationError}</p>}
             </section>
           )}
           {action === "explain" && (

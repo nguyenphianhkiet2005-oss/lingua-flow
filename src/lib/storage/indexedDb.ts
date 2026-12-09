@@ -122,3 +122,13 @@ export async function getStoreRecord<T extends StorageRecord>(
     transaction.onerror = () => reject(transaction.error ?? new Error("Unable to read " + storeName + "."));
   });
 }
+
+export async function deleteStoreRecord(storeName: ObjectStoreName, id: string): Promise<void> {
+  const database = await openLinguaFlowDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(storeName, "readwrite");
+    transaction.objectStore(storeName).delete(id);
+    transaction.oncomplete = () => { database.close(); resolve(); };
+    transaction.onerror = () => { database.close(); reject(transaction.error ?? new Error("Unable to delete " + storeName + ".")); };
+  });
+}

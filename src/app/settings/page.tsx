@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import AppShell from "../components/AppShell";
 import { Bell, Check, Moon, Sun } from "lucide-react";
 import { initialDailyGoal, initialHistory, initialSavedSentences, initialSettings, initialVocabulary, languages, STORAGE_KEYS, type LinguaSettings, type PracticeResult, type ReviewEvent, type DailyGoalSettings } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
 import { createDataExport, parseDataImport } from "../lib/dataTransfer";
+import { getLanguagePack, readLanguagePackState, type InstalledLanguagePack } from "@/lib/ai/language-packs";
+import { removeLocalTranslationPack } from "@/lib/ai/local-translation";
 
 const sections = [
   ["profile", "Profile"],
@@ -26,6 +28,19 @@ export default function SettingsPage() {
   const [saved, setSaved] = useState(false);
   const [formError, setFormError] = useState("");
   const [dataMessage, setDataMessage] = useState("");
+  const [translationPackState, setTranslationPackState] = useState<InstalledLanguagePack>();
+  const translationPack = getLanguagePack("en-vi-optima-mt");
+
+  useEffect(() => {
+    void readLanguagePackState("en-vi-optima-mt").then(setTranslationPackState).catch(() => undefined);
+  }, []);
+
+  async function removeTranslationPack() {
+    if (!window.confirm("Remove the locally cached translation pack and its cached translations?")) return;
+    await removeLocalTranslationPack();
+    setTranslationPackState(undefined);
+    setDataMessage("Local translation pack removed. Existing lessons and original subtitles were kept.");
+  }
 
   function update<K extends keyof LinguaSettings>(key: K, value: LinguaSettings[K]) {
     setSettings((current) => ({...current, [key]: value}));
@@ -94,8 +109,9 @@ export default function SettingsPage() {
             <label>Explanation language<select value={settings.explanationLanguage} onChange={(event) => update("explanationLanguage", event.target.value)}>{languages.map((language) => <option key={language}>{language}</option>)}</select></label>
             <label>Interface language<select value={settings.interfaceLanguage} onChange={(event) => update("interfaceLanguage", event.target.value)}>{languages.map((language) => <option key={language}>{language}</option>)}</select></label>
           </div></section>
+          <section className="settings-section" id="language-pack"><h2>Local language packs</h2><p className="settings-help">Translation runs on this device. A pack is downloaded only after you start it from a learning sentence.</p>{translationPack && <div className="settings-choice-row"><div><strong>{translationPack.sourceLanguage} → {translationPack.targetLanguage}</strong><span>{translationPack.modelId} · {translationPack.requiredDownloadMiB.toFixed(2)} MiB · {translationPackState?.status ?? "Not installed"}</span></div>{translationPackState?.status === "ready" ? <button className="secondary-button" type="button" onClick={() => void removeTranslationPack()}>Remove local pack</button> : <span className="settings-help">Install from Learn</span>}</div>}</section>
           <section className="settings-section" id="subtitles"><h2>Subtitle preferences</h2><div className="form-grid">
-            <label>Default display mode<select value={settings.subtitleMode} onChange={(event) => update("subtitleMode", event.target.value as LinguaSettings["subtitleMode"])}><option>Both</option><option>Original only</option><option>Translation only</option></select></label>
+            <label>Default display mode<select value={settings.subtitleMode} onChange={(event) => update("subtitleMode", event.target.value as LinguaSettings["subtitleMode"])}><option value="Original">Original</option><option value="Translated">Translated</option><option value="Bilingual">Bilingual</option><option value="Off">Off</option><option value="Both">Both (legacy)</option><option value="Original only">Original only (legacy)</option><option value="Translation only">Translation only (legacy)</option></select></label>
             <label>Subtitle position<select value={settings.subtitlePosition} onChange={(event) => update("subtitlePosition", event.target.value as LinguaSettings["subtitlePosition"])}><option>Top</option><option>Middle</option><option>Bottom</option></select></label>
           </div>
           <div className="range-setting"><div><label htmlFor="original-size">Original subtitle size</label><strong>{settings.originalSubtitleSize} px</strong></div><input id="original-size" type="range" min="16" max="36" value={settings.originalSubtitleSize} onChange={(event) => update("originalSubtitleSize", Number(event.target.value))}/></div>

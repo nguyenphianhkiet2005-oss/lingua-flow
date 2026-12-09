@@ -81,7 +81,7 @@ export type LinguaSettings = {
   sourceLanguage: string;
   targetLanguage: string;
   explanationLanguage: string;
-  subtitleMode: "Both" | "Original only" | "Translation only";
+  subtitleMode: "Both" | "Original only" | "Translation only" | "Original" | "Translated" | "Bilingual" | "Off";
   subtitlePosition: "Top" | "Middle" | "Bottom";
   originalSubtitleSize: number;
   translationSubtitleSize: number;

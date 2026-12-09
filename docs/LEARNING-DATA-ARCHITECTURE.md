@@ -52,4 +52,6 @@ Legacy localStorage remains the compatibility mirror. The existing persistence h
 
 ## Lesson runtime persistence
 
+Translated cue maps are persisted alongside imported cues in `media_assets`; translation results are cached in `ai_cache` using pack ID, model revision, language pair, and source sentence.
+
 Lesson metadata remains in `linguaflow:lessons`. Imported subtitle cues and local video `Blob` data are also written to the existing IndexedDB `media_assets` store under a lesson-runtime record. On a later browser session, the Blob is converted into a fresh object URL; object URLs themselves are never persisted. Storage failures leave the localStorage metadata intact and the UI continues to offer re-import controls. YouTube URLs remain metadata-only and are never downloaded.

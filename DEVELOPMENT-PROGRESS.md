@@ -42,6 +42,12 @@ Updated: 2026-12-09
 
 ## Verification completed in this checkout
 
+### Local translation milestone (2026-12-09)
+
+- Founder-approved `OptimaMT/en-vi` now runs real q8 inference through Transformers.js/ONNX Runtime after explicit consent. The recorded download subset is 109.530159 MiB; model weights remain outside Git.
+- `npm.cmd run benchmark:translation` completed 20 new English sentences: cold start 5,642 ms and average warm inference 226 ms. The benchmark emitted the upstream MarianTokenizer warning; several outputs show known quality limitations and are not treated as authoritative.
+- Real subtitle cues can be translated on demand into persisted translated cues without changing original SRT/VTT data. Original, translated, bilingual, and off modes are wired to the workspace. Translation cache and pack state use IndexedDB; Settings can remove local Transformers.js/app caches.
+
 - `npm.cmd run lint` — passed.
 - `npx.cmd tsc --noEmit --incremental false` — passed.
 - `npm.cmd run build` — passed with Next.js 16.5.0.
@@ -53,10 +59,6 @@ Updated: 2026-12-09
 - Browser subtitle smoke verification imported an SRT fixture, displayed both cues, selected a cue, and propagated its sentence into the tutor/tools panel.
 
 Additional verification for the learning workspace cleanup: the supplied YouTube lesson has no demo scene, demo transcript, raw URL, or unrelated sample sentence; the no-subtitles empty state appears until SRT/VTT import. After SRT import, both cues render and the selected cue becomes the tutor sentence. The explicit demo lesson remains functional and isolated. Responsive checks at 1440, 1280, 1024, 850, 768, and 390px reported no horizontal overflow. Screenshots were captured for the cleaned real workspace and isolated demo workspace.
-
-The local deterministic analyzer supports English vocabulary candidate extraction, POS hints, selected grammar patterns, surface structure, conservative expressions, and sentence-derived practice. Translation remains unavailable until an explicit local model download flow is implemented; no paid API was enabled.
-
-The translation pack installer and real inference benchmark are intentionally blocked pending Founder approval to download approximately 109.53 MiB of model/tokenizer assets. No model weights were downloaded in this milestone, so translation is not reported as implemented.
 
 ## Partially implemented or not verified
 
