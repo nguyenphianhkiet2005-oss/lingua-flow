@@ -77,3 +77,11 @@ Additional verification for the learning workspace cleanup: the supplied YouTube
 ## Next step
 
 The next highest-value phase is browser restart/quota testing for generated media and model caches, then safe worker-based transcription for longer media. Extension production hardening requires explicit connection UX, nonce validation, privacy disclosure, and a legal/policy review before any store publication.
+
+## Critical feasibility research (2026-12-09)
+
+- Researched official Chrome MV3 content-script/permission guidance, Chrome Web Store Limited Use/privacy requirements, YouTube Terms/API/Captions API, Netflix Terms, Creative Commons, and OSI licensing. Findings and source links are recorded in [`docs/BROWSER-EXTENSION-FEASIBILITY.md`](docs/BROWSER-EXTENSION-FEASIBILITY.md).
+- Compared public product behavior and disclosed documentation for Language Reactor, Immersive Translate, and Migaku, plus open-source `subtwin`, `DualSubs`, and `glossa`. Their public behavior demonstrates feasible extension patterns but does not prove proprietary internals or legal authorization for LinguaFlow.
+- Architecture recommendation: retain local-first Website + Local Media/AI as the reliable core; keep an optional MV3 visible-caption bridge as a narrow adapter; pursue creator partnerships or authorized API access for reliable third-party captions. Do not promise transcript acquisition for every YouTube/Netflix video.
+- Real POC check for `VcjEJScs-Rg`: title loaded, but this browser reported an AV1 codec error, `Subtitles/closed captions unavailable`, and zero visible caption segments. No transcript was fabricated or forwarded. This is an environment/session result, not proof that the video has no captions universally.
+- No application feature code was changed in this research milestone; existing website behavior and user data were preserved. Repository was clean and synchronized with `origin/main` at `204fe59` before the documentation update.
