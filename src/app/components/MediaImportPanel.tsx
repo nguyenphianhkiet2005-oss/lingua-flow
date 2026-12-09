@@ -3,18 +3,20 @@
 import { useEffect, useRef, useState } from "react";
 import { parseSubtitleFileName, parseSubtitleText, type SubtitleCue } from "@/lib/media/subtitles";
 import { parseYouTubeUrl, type LocalVideoSource, type YouTubeSource, validateLocalVideoFile } from "@/lib/media/source";
+import { registerLessonRuntime } from "../lib/lessons";
 
 type MediaImportPanelProps = {
   onCueSelect?: (cue: SubtitleCue) => void;
   onActiveCueChange?: (cue: SubtitleCue) => void;
   onPlaybackStart?: () => void;
   realLesson?: boolean;
+  lessonId?: string;
   initialLocalVideo?: LocalVideoSource;
   initialYouTubeUrl?: string;
   initialCues?: SubtitleCue[];
 };
 
-export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPlaybackStart, realLesson = false, initialLocalVideo, initialYouTubeUrl, initialCues }: MediaImportPanelProps) {
+export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPlaybackStart, realLesson = false, lessonId, initialLocalVideo, initialYouTubeUrl, initialCues }: MediaImportPanelProps) {
   const [localVideo, setLocalVideo] = useState<LocalVideoSource | null>(() => initialLocalVideo ?? null);
   const [youtube, setYoutube] = useState<YouTubeSource | null>(() => initialYouTubeUrl ? parseYouTubeUrl(initialYouTubeUrl) : null);
   const [youtubeInput, setYoutubeInput] = useState("");
@@ -51,7 +53,9 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
     setVideoStatus("loading");
     setCurrentTime(0);
     setDuration(0);
-    setLocalVideo({ fileName: file.name, objectUrl: URL.createObjectURL(file) });
+    const nextVideo = { fileName: file.name, blob: file, objectUrl: URL.createObjectURL(file) };
+    setLocalVideo(nextVideo);
+    if (lessonId) registerLessonRuntime(lessonId, { localVideo: nextVideo, cues });
   }
 
   async function loadSubtitles(file: File) {
@@ -65,6 +69,7 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
     setCues(result.cues);
     setWarnings(result.warnings);
     setActiveCue(result.cues.length ? 0 : null);
+    if (lessonId) registerLessonRuntime(lessonId, { localVideo: localVideo ?? undefined, cues: result.cues });
   }
 
   function loadYouTube() {

@@ -23,6 +23,12 @@ export type AiTutorRequest = {
 export type AiTutorResponse = {
   mode: "local-deterministic" | "mock-demo" | "remote";
   provider?: string;
+  metadata?: {
+    engine: string;
+    language: string;
+    tokenCount: number;
+    limitations: string[];
+  };
   capabilities?: Partial<Record<AiTutorAction, "supported" | "unavailable">>;
   warnings?: string[];
   notice: string;

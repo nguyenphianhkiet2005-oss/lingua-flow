@@ -53,7 +53,7 @@ export default function LearningLibrary() {
       return;
     }
     const lesson = createLesson("local", file.name.replace(/\.[^.]+$/, "") || "Local video", "Local video");
-    registerLessonRuntime(lesson.id, { localVideo: { fileName: file.name, objectUrl: URL.createObjectURL(file) } });
+    registerLessonRuntime(lesson.id, { localVideo: { fileName: file.name, blob: file, objectUrl: URL.createObjectURL(file) } });
     setError("");
     router.push(`/learn/${lesson.id}`);
   }

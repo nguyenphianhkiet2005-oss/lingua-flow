@@ -1,5 +1,6 @@
 import type { LocalVideoSource } from "../../lib/media/source";
 import type { SubtitleCue } from "../../lib/media/subtitles";
+import { getStoreRecord, putStoreRecord } from "../../lib/storage/indexedDb";
 
 export type LessonRecord = {
   id: string;
@@ -53,8 +54,33 @@ export function writeLessons(lessons: LessonRecord[]): void {
 
 export function registerLessonRuntime(id: string, runtime: LessonRuntime): void {
   runtimeLessons.set(id, runtime);
+  void putStoreRecord("media_assets", {
+    id: `lesson-runtime:${id}`,
+    lessonId: id,
+    kind: "lesson-runtime",
+    fileName: runtime.localVideo?.fileName,
+    blob: runtime.localVideo?.blob,
+    cues: runtime.cues,
+    updatedAt: new Date().toISOString(),
+  }).catch(() => undefined);
 }
 
 export function getLessonRuntime(id: string): LessonRuntime | undefined {
   return runtimeLessons.get(id);
+}
+
+export async function hydrateLessonRuntime(id: string): Promise<LessonRuntime | undefined> {
+  const stored = await getStoreRecord<{
+    id: string;
+    blob?: Blob;
+    fileName?: string;
+    cues?: SubtitleCue[];
+  }>("media_assets", `lesson-runtime:${id}`);
+  if (!stored) return runtimeLessons.get(id);
+  const runtime: LessonRuntime = {
+    cues: stored.cues,
+    localVideo: stored.blob && stored.fileName ? { fileName: stored.fileName, blob: stored.blob, objectUrl: URL.createObjectURL(stored.blob) } : undefined,
+  };
+  runtimeLessons.set(id, runtime);
+  return runtime;
 }

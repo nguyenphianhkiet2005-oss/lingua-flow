@@ -6,7 +6,7 @@ import { initialHistory, initialSavedSentences, initialSettings, languages, STOR
 import usePersistentState from "./lib/usePersistentState";
 import AiTutorPanel from "./components/AiTutorPanel";
 import MediaImportPanel from "./components/MediaImportPanel";
-import { getLessonRuntime, readLessons, type LessonRecord } from "./lib/lessons";
+import { getLessonRuntime, hydrateLessonRuntime, readLessons, type LessonRecord } from "./lib/lessons";
 import type { SubtitleCue } from "@/lib/media/subtitles";
 
 type DemoCue = { time: string; start: number; end: number; text: string; translation: string };
@@ -30,7 +30,7 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
   const [selectedCue, setSelectedCue] = useState<SubtitleCue | null>(null);
   const [focusMode, setFocusMode] = useState(false);
   const [lesson] = useState<LessonRecord | null>(() => lessonId ? readLessons().find((item) => item.id === lessonId) ?? null : null);
-  const [lessonRuntime] = useState(() => lessonId ? getLessonRuntime(lessonId) : undefined);
+  const [lessonRuntime, setLessonRuntime] = useState(() => lessonId ? getLessonRuntime(lessonId) : undefined);
   const hydrated = useSyncExternalStore(() => () => undefined, () => true, () => false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const sourceLanguage = lesson?.sourceLanguage ?? settings.sourceLanguage;
@@ -48,6 +48,15 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
     timer.current = setInterval(() => setProgress((value) => value >= 15 ? 0 : Math.min(15, value + 0.25 * settings.playbackSpeed)), 250);
     return () => { if (timer.current) clearInterval(timer.current); };
   }, [isDemoLesson, playing, settings.playbackSpeed]);
+
+  useEffect(() => {
+    if (!lessonId || isDemoLesson) return;
+    let cancelled = false;
+    void hydrateLessonRuntime(lessonId).then((runtime) => {
+      if (!cancelled && runtime) setLessonRuntime(runtime);
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [isDemoLesson, lessonId]);
 
   if (!hydrated) return <div className="learn-workspace learn-workspace-loading" aria-busy="true">Loading lesson…</div>;
 
@@ -102,7 +111,7 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
 
       <div className="workspace">
         <section className="learning-column">
-          {isDemoLesson ? <DemoPlayer progress={progress} playing={playing} onToggle={() => { if (!playing) recordLearningSession(); setPlaying((value) => !value); }} onSeek={setProgress} /> : <MediaImportPanel realLesson onCueSelect={selectCue} onActiveCueChange={selectCue} onPlaybackStart={recordLearningSession} initialLocalVideo={lessonRuntime?.localVideo} initialYouTubeUrl={lesson?.sourceUrl} initialCues={lessonRuntime?.cues} />}
+          {isDemoLesson ? <DemoPlayer progress={progress} playing={playing} onToggle={() => { if (!playing) recordLearningSession(); setPlaying((value) => !value); }} onSeek={setProgress} /> : <MediaImportPanel key={`${lessonId}-${lessonRuntime?.localVideo?.objectUrl ?? "pending"}-${lessonRuntime?.cues?.length ?? 0}`} realLesson lessonId={lessonId} onCueSelect={selectCue} onActiveCueChange={selectCue} onPlaybackStart={recordLearningSession} initialLocalVideo={lessonRuntime?.localVideo} initialYouTubeUrl={lesson?.sourceUrl} initialCues={lessonRuntime?.cues} />}
           {isDemoLesson && <DemoTranscript activeIndex={demoIndex} onSelect={(index) => { setProgress(demoCues[index].start); setPlaying(false); }} />}
         </section>
 

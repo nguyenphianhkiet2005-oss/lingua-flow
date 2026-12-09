@@ -48,3 +48,7 @@ Versioned exports preserve vocabulary, sentences, practice results, settings, hi
 ## Known migration boundary
 
 Legacy localStorage remains the compatibility mirror. The existing persistence hook migrates records to IndexedDB stores and continues to write the mirror for same-browser compatibility. A future migration can move review state into the dedicated review_items store without changing the domain scheduler.
+
+## Lesson runtime persistence
+
+Lesson metadata remains in `linguaflow:lessons`. Imported subtitle cues and local video `Blob` data are also written to the existing IndexedDB `media_assets` store under a lesson-runtime record. On a later browser session, the Blob is converted into a fresh object URL; object URLs themselves are never persisted. Storage failures leave the localStorage metadata intact and the UI continues to offer re-import controls. YouTube URLs remain metadata-only and are never downloaded.

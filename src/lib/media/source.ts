@@ -6,6 +6,7 @@ export type YouTubeSource = {
 export type LocalVideoSource = {
   fileName: string;
   objectUrl: string;
+  blob?: Blob;
 };
 
 const localVideoExtensions = new Set(["mp4", "webm", "ogg", "mov", "m4v"]);

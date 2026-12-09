@@ -350,6 +350,14 @@ AI output separates observed facts, inferences, and unknown information. Speaker
 
 Provider responses are untrusted and validated against versioned JSON schemas. Invalid responses become SCHEMA_INVALID and are not partially rendered as trusted content. Raw payload retention requires an explicit privacy decision.
 
+### 6.5 Current zero-cost language engine decision (2026-12-09)
+
+The current implementation uses `linguaflow-rule-engine/1` as a shared, synchronous local provider for English sentence analysis. It performs Unicode tokenization, conservative vocabulary candidate extraction, lightweight part-of-speech hints, verifiable surface grammar patterns, transparent subject/predicate/clauses heuristics, a deliberately small expression lexicon, and sentence-derived practice. It reports its token count, engine version, limitations, and supported capabilities in every response. It does not claim dictionary definitions, full dependency parsing, idiom coverage, or multilingual grammar support.
+
+Transformers.js with ONNX Runtime Web remains an optional lazy provider, not a default dependency or automatic download. Official documentation confirms browser WASM execution, optional WebGPU execution, quantized dtypes, and browser-local inference. The verified `Xenova/opus-mt-en-vi` repository is Apache-2.0 tagged and provides Transformers.js usage, but its repository is about 3.55 GB and its smallest listed quantized encoder/decoder files are still tens of megabytes. Therefore LinguaFlow must show model size, ask for explicit consent, expose progress/cancellation, cache weights locally, and fall back to the rule engine when the user declines or the device lacks WebGPU/WASM capacity. No model weights are committed to this repository and no transcript is sent to Hugging Face for inference.
+
+Translation stays unavailable in the default provider until that explicit model-download flow is implemented. This is an intentional capability boundary, not a fabricated translation. Grammar/structure/expression are available only for the verified English surface patterns reported by the rule engine; unsupported languages remain unavailable.
+
 ## 7. AI API contracts
 
 These are proposed server contracts. The current repository only implements /api/ai-tutor.

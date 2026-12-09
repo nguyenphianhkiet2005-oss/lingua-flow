@@ -34,6 +34,8 @@ Updated: 2026-12-09
 - Workspace controls now show My Lessons, lesson title, source/language summary, Focus Mode, and a compact YouTube source menu instead of exposing the raw URL above the player.
 - Imported transcript cues now synchronize selection with local-video playback, support optional auto-scroll with a manual browsing pause, and local lesson playback records a deduplicated learning session.
 - The six workspace tools consume the selected cue and surrounding lesson transcript; deterministic local mode supports vocabulary extraction and sentence practice, while translation, grammar, structure, and expression explicitly report unavailable capabilities instead of showing unrelated demo explanations.
+- The shared `linguaflow-rule-engine/1` now performs real English tokenization, conservative vocabulary/POS hints, verified surface grammar patterns, transparent clause heuristics, a conservative expression lexicon, and sentence-derived practice for non-demo sentences. Unsupported languages and unrecognized patterns remain explicit.
+- Imported subtitle cues and local video Blobs now persist through the existing IndexedDB `media_assets` store; object URLs are recreated after reload and are never stored directly.
 - The local analysis request now carries lesson ID, cue/sentence ID, selected sentence, surrounding transcript, source language, target language, and explanation language. Vocabulary extraction and deterministic practice consume that request; unsupported translation, grammar, structure, and expression capabilities are labeled unavailable rather than fabricated.
 - Saved sentences and vocabulary created from a real cue retain lesson/source cue context. The workspace exposes exactly six learning tools: Translate, Vocabulary, Grammar, Sentence Structure, Expression, and Practice.
 
@@ -51,7 +53,7 @@ Updated: 2026-12-09
 
 Additional verification for the learning workspace cleanup: the supplied YouTube lesson has no demo scene, demo transcript, raw URL, or unrelated sample sentence; the no-subtitles empty state appears until SRT/VTT import. After SRT import, both cues render and the selected cue becomes the tutor sentence. The explicit demo lesson remains functional and isolated. Responsive checks at 1440, 1280, 1024, 850, 768, and 390px reported no horizontal overflow. Screenshots were captured for the cleaned real workspace and isolated demo workspace.
 
-The local deterministic analyzer supports vocabulary candidate extraction and sentence-derived practice. Translation, grammar, sentence structure, and expression remain explicitly unavailable without a verified free/local linguistic provider; no paid API was enabled.
+The local deterministic analyzer supports English vocabulary candidate extraction, POS hints, selected grammar patterns, surface structure, conservative expressions, and sentence-derived practice. Translation remains unavailable until an explicit local model download flow is implemented; no paid API was enabled.
 
 ## Partially implemented or not verified
 

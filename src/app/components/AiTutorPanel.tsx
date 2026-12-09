@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Bookmark, Check, LoaderCircle, Sparkles } from "lucide-react";
 import { initialVocabulary, STORAGE_KEYS, type PracticeResult, type VocabularyItem } from "@/app/lib/demoData";
 import usePersistentState from "@/app/lib/usePersistentState";
@@ -43,8 +43,10 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
   const [submittedAnswers, setSubmittedAnswers] = useState<number[]>([]);
   const [savedWords, setSavedWords] = usePersistentState(STORAGE_KEYS.vocabulary, initialVocabulary);
   const [, setPracticeResults] = usePersistentState<PracticeResult[]>(STORAGE_KEYS.practiceResults, []);
+  const requestVersion = useRef(0);
 
   function generate(selectedAction: AiTutorAction) {
+    const version = ++requestVersion.current;
     setAction(selectedAction);
     setLoading(true);
     setError("");
@@ -53,13 +55,14 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
     setSubmittedAnswers([]);
 
     window.setTimeout(() => {
+      if (version !== requestVersion.current) return;
       try {
         const request: AiTutorRequest = { lessonId, sentenceId, sentence, surroundingTranscript, sourceLanguage, targetLanguage, explanationLanguage };
         setResult(createLocalTutorResponse(request));
       } catch (requestError) {
         setError(requestError instanceof Error ? requestError.message : "The local tutor could not prepare this lesson.");
       } finally {
-        setLoading(false);
+        if (version === requestVersion.current) setLoading(false);
       }
     }, 120);
   }
