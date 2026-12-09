@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { initialHistory, initialSettings, initialVocabulary, languages, STORAGE_KEYS, type LearningSession, type VocabularyItem } from "./lib/demoData";
+import { initialHistory, initialSavedSentences, initialSettings, initialVocabulary, languages, STORAGE_KEYS, type LearningSession, type SavedSentence, type VocabularyItem } from "./lib/demoData";
 import usePersistentState from "./lib/usePersistentState";
 import AiTutorPanel from "./components/AiTutorPanel";
 import MediaImportPanel from "./components/MediaImportPanel";
@@ -67,6 +67,7 @@ export default function LinguaFlow() {
   const [savedWords, setSavedWords] = usePersistentState(STORAGE_KEYS.vocabulary, initialVocabulary);
   const [, setHistory] = usePersistentState<LearningSession[]>(STORAGE_KEYS.history, initialHistory);
   const [settings, setSettings] = usePersistentState(STORAGE_KEYS.settings, initialSettings);
+  const [savedSentences, setSavedSentences] = usePersistentState<SavedSentence[]>(STORAGE_KEYS.savedSentences, initialSavedSentences);
   const [selectedWord, setSelectedWord] = useState("curious");
   const [panelTab, setPanelTab] = useState<"tutor" | "dictionary" | "transcript">("tutor");
   const [subtitleMenu, setSubtitleMenu] = useState(false);
@@ -92,6 +93,9 @@ export default function LinguaFlow() {
     difficulty: "Beginner" as const,
     grammarNote: "AI grammar explanations are a future integration and are not active in this demo.",
   };
+  const selectedSentence = importedSentence ?? transcript[activeSubtitle].text;
+  const selectedTranslation = importedSentence ? "Translation unavailable in local-only mode." : transcript[activeSubtitle].translation;
+  const sentenceSaved = savedSentences.some((item) => item.sourceText === selectedSentence);
 
   useEffect(() => {
     if (!playing) return;
@@ -142,6 +146,22 @@ export default function LinguaFlow() {
       endedAt: new Date(Date.now() + 60000).toISOString(),
     };
     setHistory((sessions) => [session, ...sessions.filter((item) => item.id !== session.id)]);
+  }
+
+  function toggleSavedSentence() {
+    if (sentenceSaved) {
+      setSavedSentences((sentences) => sentences.filter((item) => item.sourceText !== selectedSentence));
+      return;
+    }
+    setSavedSentences((sentences) => [{
+      id: "sentence-" + Date.now(),
+      sourceText: selectedSentence,
+      translation: selectedTranslation,
+      source: importedSentence ? "Imported subtitle" : "The Power of Consistency",
+      language: sourceLanguage,
+      targetLanguage,
+      savedAt: new Date().toISOString(),
+    }, ...sentences]);
   }
 
   function selectTranscript(index: number) {
@@ -279,9 +299,10 @@ export default function LinguaFlow() {
             </select>
           </div>
           <p className="demo-language-note">{importedSentence ? "The selected imported subtitle is now used by the learning tools." : "Sample captions are English → Vietnamese. AI tutor responses use the selected target language."}</p>
+          <button type="button" className="secondary-button" onClick={toggleSavedSentence}>{sentenceSaved ? "Saved sentence" : "Save sentence"}</button>
 
           {panelTab === "tutor" ? (
-            <AiTutorPanel key={targetLanguage + "-" + activeSubtitle + "-" + (importedSentence ?? "sample")} sentence={importedSentence ?? transcript[activeSubtitle].text} targetLanguage={targetLanguage} sourceLanguage={sourceLanguage} />
+            <AiTutorPanel key={targetLanguage + "-" + activeSubtitle + "-" + (importedSentence ?? "sample")} sentence={selectedSentence} targetLanguage={targetLanguage} sourceLanguage={sourceLanguage} />
           ) : panelTab === "transcript" ? (
             <div className="transcript-panel">
               {transcript.map((item, index) => (

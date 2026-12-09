@@ -36,6 +36,17 @@ export type ReviewEvent = {
   reviewedAt: string;
 };
 
+export type SavedSentence = {
+  id: string;
+  sourceText: string;
+  translation: string;
+  source: string;
+  language: string;
+  targetLanguage: string;
+  savedAt: string;
+  sourceCueId?: string;
+};
+
 export type LinguaSettings = {
   name: string;
   email: string;
@@ -77,7 +88,10 @@ export const STORAGE_KEYS = {
   settings: "linguaflow:settings",
   history: "linguaflow:history",
   reviewEvents: "linguaflow:review-events",
+  savedSentences: "linguaflow:saved-sentences",
 } as const;
+
+export const initialSavedSentences: SavedSentence[] = [];
 
 export const languages = [
   "English",

@@ -14,6 +14,7 @@ Updated: 2026-12-09
 - Persistence retains localStorage compatibility while adding IndexedDB schema/helpers and migration journaling for the core records.
 - Sample vocabulary/history records are marked and excluded from user dashboard totals. Dashboard and history metrics derive from recorded sessions, saved vocabulary, and dated activity.
 - Review events, session timestamps, streak calculation, settings language roles, and versioned JSON export/import are implemented.
+- Saved sentences now have their own local-first persistence key/IndexedDB binding, export/import coverage, save/delete controls, and a vocabulary notebook view.
 - The test script targets the explicit Node test file to avoid the previous directory-discovery hang.
 
 ## Verification completed in this checkout
@@ -21,7 +22,7 @@ Updated: 2026-12-09
 - `npm.cmd run lint` — passed.
 - `npx.cmd tsc --noEmit --incremental false` — passed.
 - `npm.cmd run build` — passed with Next.js 16.5.0.
-- `npm.cmd test` — passed: 8 tests, 8 passed, 0 failed.
+- `npm.cmd test` — passed: 10 tests, 10 passed, 0 failed.
 - `git diff --check` — no whitespace errors; Git emitted only LF/CRLF conversion warnings.
 - Browser smoke verification confirmed guest access, all main pages, SRT/VTT chooser import, cue selection, all seven visible learning actions, local deterministic AI messaging, invalid subtitle/video errors, Chinese language selection, refresh persistence, export/import confirmation, and a 390px responsive viewport without horizontal overflow. A valid local video fixture was not available for actual play/pause/seek/replay.
 
@@ -29,6 +30,7 @@ Updated: 2026-12-09
 
 - The default lesson catalog remains sample content; this task did not redesign or add lesson features.
 - Actual local video play/pause/seek/replay requires a valid user-provided media file and was not fully exercised in the browser session. Invalid media decode handling is verified.
+- Practice answer persistence and spaced-review scheduling remain partial; saved sentence persistence is verified, while sentence review cards are not yet implemented.
 - Cloud sync, authentication end-to-end behavior, and Supabase production/RLS verification remain unverified and were not changed.
 - Automated browser coverage and two-user Supabase RLS tests are not present.
 

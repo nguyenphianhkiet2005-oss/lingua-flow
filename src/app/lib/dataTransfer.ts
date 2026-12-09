@@ -1,4 +1,4 @@
-import type { LearningSession, LinguaSettings, ReviewEvent, VocabularyItem } from "./demoData";
+import type { LearningSession, LinguaSettings, ReviewEvent, SavedSentence, VocabularyItem } from "./demoData";
 
 export const DATA_EXPORT_VERSION = 1;
 
@@ -10,6 +10,7 @@ export type LinguaFlowExport = {
     vocabulary: VocabularyItem[];
     history: LearningSession[];
     reviewEvents: ReviewEvent[];
+    savedSentences: SavedSentence[];
     settings: LinguaSettings;
   };
 };
@@ -18,13 +19,14 @@ export function createDataExport(
   vocabulary: VocabularyItem[],
   history: LearningSession[],
   reviewEvents: ReviewEvent[],
+  savedSentences: SavedSentence[],
   settings: LinguaSettings,
 ): LinguaFlowExport {
   return {
     app: "linguaflow",
     version: DATA_EXPORT_VERSION,
     exportedAt: new Date().toISOString(),
-    data: { vocabulary, history, reviewEvents, settings },
+    data: { vocabulary, history, reviewEvents, savedSentences, settings },
   };
 }
 
@@ -37,7 +39,7 @@ export function parseDataImport(value: unknown): LinguaFlowExport {
     throw new Error("This file is not a supported LinguaFlow export.");
   }
 
-  const { vocabulary, history, reviewEvents, settings } = value.data;
+  const { vocabulary, history, reviewEvents, savedSentences, settings } = value.data;
   if (!Array.isArray(vocabulary) || !Array.isArray(history) || !isRecord(settings)) {
     throw new Error("The LinguaFlow export is missing required data sections.");
   }
@@ -50,6 +52,7 @@ export function parseDataImport(value: unknown): LinguaFlowExport {
       vocabulary: vocabulary as VocabularyItem[],
       history: history as LearningSession[],
       reviewEvents: (Array.isArray(reviewEvents) ? reviewEvents : []) as ReviewEvent[],
+      savedSentences: (Array.isArray(savedSentences) ? savedSentences : []) as SavedSentence[],
       settings: settings as unknown as LinguaSettings,
     },
   };

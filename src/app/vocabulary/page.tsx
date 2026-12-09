@@ -4,11 +4,12 @@ import { useMemo, useState, type FormEvent } from "react";
 import AppShell from "../components/AppShell";
 import { Check, Plus, Search, SlidersHorizontal, Trash2, Volume2 } from "lucide-react";
 import Link from "next/link";
-import { initialVocabulary, languages, STORAGE_KEYS, type VocabularyItem } from "../lib/demoData";
+import { initialSavedSentences, initialVocabulary, languages, STORAGE_KEYS, type SavedSentence, type VocabularyItem } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
 
 export default function VocabularyPage() {
   const [words, setWords, ready] = usePersistentState(STORAGE_KEYS.vocabulary, initialVocabulary);
+  const [sentences, setSentences, sentencesReady] = usePersistentState<SavedSentence[]>(STORAGE_KEYS.savedSentences, initialSavedSentences);
   const [query, setQuery] = useState("");
   const [language, setLanguage] = useState("All languages");
   const [difficulty, setDifficulty] = useState("All difficulty");
@@ -98,6 +99,15 @@ export default function VocabularyPage() {
             </div>
           </article>
         )) : <div className="empty-state"><strong>No vocabulary found</strong><span>Try different filters or add a new word.</span></div>}
+      </section>
+      <section className="content-card saved-sentences" aria-label="Saved sentences">
+        <div className="card-heading"><div><span className="page-eyebrow">SENTENCE NOTEBOOK</span><h2>Saved sentences</h2></div><span>{sentences.length} saved</span></div>
+        {!sentencesReady ? <div className="empty-state">Loading saved sentences…</div> : sentences.length ? sentences.map((sentence) => (
+          <article className="saved-sentence-row" key={sentence.id}>
+            <div><strong>{sentence.sourceText}</strong><small>{sentence.translation}</small><small>{sentence.source} · {sentence.language} → {sentence.targetLanguage}</small></div>
+            <button className="row-action-button" aria-label={"Delete saved sentence " + sentence.sourceText} onClick={() => setSentences((current) => current.filter((item) => item.id !== sentence.id))}><Trash2 size={16}/></button>
+          </article>
+        )) : <div className="empty-state"><strong>No saved sentences</strong><span>Select a subtitle in Learn and save it for later review.</span></div>}
       </section>
     </AppShell>
   );
