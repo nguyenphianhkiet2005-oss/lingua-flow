@@ -3,11 +3,12 @@
 import AppShell from "../components/AppShell";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Clock3, Flame, Play, TrendingUp, Trophy, Volume2 } from "lucide-react";
+import { Award, Clock3, Flame, Play, TrendingUp, Trophy, Volume2 } from "lucide-react";
 import { initialDailyGoal, initialHistory, initialSavedSentences, initialVocabulary, STORAGE_KEYS, type DailyGoalSettings, type ReviewEvent } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
 import { getRecentActivityMinutes } from "../lib/progress";
 import { calculateRecallRate, calculateReviewStreak, countReviewStatuses, getReviewsOnDay } from "../../lib/learning/metrics";
+import { calculateXp, getAchievements } from "../../lib/learning/gamification";
 
 const videos = [
   { title: "The Power of Consistency", source: "TED-Ed", language: "English → Vietnamese", progress: 68, minutes: "12 min", color: "green" },
@@ -38,6 +39,8 @@ export default function DashboardPage() {
   const reviewsToday = now ? getReviewsOnDay(reviewEvents, now) : 0;
   const currentStreak = now ? calculateReviewStreak(reviewEvents, now) : 0;
   const recallRate = calculateRecallRate(reviewEvents);
+  const xp = calculateXp(reviewEvents, userHistory);
+  const achievements = getAchievements(reviewEvents, userHistory);
   const goalProgress = Math.min(100, Math.round(reviewsToday / Math.max(1, dailyGoal.dailyReviewTarget) * 100));
   const weeklyMinutes = now ? getRecentActivityMinutes(userHistory, now) : Array(7).fill(0);
 
@@ -123,6 +126,12 @@ export default function DashboardPage() {
         <div className="word-list">
           {recentWords.length ? recentWords.map((item) => <div className="word-row" key={item.id}><button aria-label={`Hear ${item.word}`} onClick={() => pronounce(item.word)}><Volume2 size={14}/></button><strong>{item.word}</strong><span>{item.translation}</span><small>{item.partOfSpeech}</small></div>) : <p className="empty-state">Save vocabulary during a lesson to see it here.</p>}
         </div>
+      </section>
+
+      <section className="content-card motivation-card">
+        <div className="card-heading"><div><span className="page-eyebrow">REAL ACTIVITY</span><h2>Momentum you earned</h2></div><Award size={20}/></div>
+        <div className="motivation-grid"><div><strong>{xp} XP</strong><span>from reviews and study sessions</span></div><div><strong>{achievements.filter((achievement) => achievement.unlocked).length}/{achievements.length}</strong><span>achievements unlocked</span></div><div><strong>{currentStreak} days</strong><span>current review streak</span></div></div>
+        <div className="achievement-list">{achievements.map((achievement) => <span className={achievement.unlocked ? "achievement unlocked" : "achievement"} key={achievement.id}>{achievement.unlocked ? "✓" : "○"} {achievement.title}</span>)}</div>
       </section>
     </AppShell>
   );
