@@ -1,0 +1,55 @@
+name: Verify production video lessons
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/verify-video-production.yml"
+      - "src/app/api/video-lesson/**"
+      - "src/app/components/LearningLibrary.tsx"
+      - "src/lib/media/**"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check public caption flow
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { setTimeout as delay } from "node:timers/promises";
+
+          const endpoint = new URL("https://lingua-flow-3h5h.vercel.app/api/video-lesson");
+          let mode;
+          for (let attempt = 0; attempt < 25; attempt++) {
+            try {
+              const response = await fetch(endpoint, { method: "HEAD", signal: AbortSignal.timeout(6000) });
+              mode = response.headers.get("x-linguaflow-caption-mode");
+              if (response.status === 204 && ["catalog", "youtube-native"].includes(mode)) break;
+            } catch {
+              // The production deployment may still be building.
+            }
+            mode = undefined;
+            await delay(6000);
+          }
+
+          assert.ok(mode, "Could not verify the deployed caption service");
+          endpoint.searchParams.set("id", "vUQAc0RYjzc");
+          const response = await fetch(endpoint, { signal: AbortSignal.timeout(15000) });
+          assert.equal(response.status, 200, "Publisher caption endpoint failed");
+          const { cues, language } = await response.json();
+          assert.equal(language, "en");
+          assert.ok(Array.isArray(cues) && cues.length > 0, "Publisher transcript must contain cues");
+          assert.ok(cues.every((cue) => cue.text?.trim() && cue.startMs >= 0 && cue.endMs > cue.startMs));
+          console.log(`Production publisher transcript contains ${cues.length} timed cues.`);
+          if (mode === "catalog") {
+            console.log("::warning::The production API key is missing. General YouTube captions are unavailable.");
+          } else {
+            console.log("Production has a general YouTube provider configured. No provider credits were used by this check.");
+          }
+          NODE

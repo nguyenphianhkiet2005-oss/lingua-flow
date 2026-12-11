@@ -4,6 +4,16 @@ import { parseNativeTranscript } from "@/lib/media/native-transcript";
 import { checkAiTutorRateLimit } from "@/lib/ai/rate-limit";
 import type { NextRequest } from "next/server";
 
+export function HEAD() {
+  return new Response(null, {
+    status: 204,
+    headers: {
+      "Cache-Control": "no-store",
+      "X-LinguaFlow-Caption-Mode": process.env.SUPADATA_API_KEY?.trim() ? "youtube-native" : "catalog",
+    },
+  });
+}
+
 export async function GET(request: NextRequest) {
   const videoId = new URL(request.url).searchParams.get("id") ?? "";
   if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {

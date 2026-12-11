@@ -62,3 +62,5 @@ Selecting a YouTube transcript line now seeks the embedded player through the of
 YouTube playback now highlights transcript cues from the embedded player's clock, updates at player state transitions, and records the first playback in learning history. The clock is sampled only while video is playing, following the approach documented by `feross/yt-player`.
 
 Reopening a YouTube video with the same translation language reuses its locally saved transcript across URL variants. A successful caption lookup can repair a previously empty lesson using its existing ID and preserve links to saved sentences.
+
+The production video smoke check verifies the NASA transcript and detects whether general YouTube caption lookup is configured. The configuration probe never calls the caption provider or spends credits. A configured key still requires a real end-to-end video test.
