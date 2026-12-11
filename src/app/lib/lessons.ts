@@ -1,5 +1,6 @@
 import type { LocalVideoSource } from "../../lib/media/source";
 import type { SubtitleCue } from "../../lib/media/subtitles";
+import type { LessonOverview } from "../../lib/media/lesson-overview";
 import { getStoreRecord, putStoreRecord } from "../../lib/storage/indexedDb";
 
 export type LessonRecord = {
@@ -9,6 +10,8 @@ export type LessonRecord = {
   sourceType: "sample" | "youtube" | "local";
   sourceUrl?: string;
   captionSourceUrl?: string;
+  generatedFromAudio?: boolean;
+  overview?: LessonOverview;
   language: string;
   sourceLanguage?: string;
   targetLanguage?: string;

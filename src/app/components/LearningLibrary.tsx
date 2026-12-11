@@ -11,6 +11,7 @@ import { parseYouTubeUrl, validateLocalVideoFile } from "../../lib/media/source"
 import { parseSubtitleFileName, parseSubtitleText } from "../../lib/media/subtitles";
 import { findPublisherLesson, publisherLessons } from "../../lib/media/publisher-lessons";
 import type { SubtitleCue } from "../../lib/media/subtitles";
+import { buildLessonOverview } from "../../lib/media/lesson-overview";
 import { getLessonRuntime, hydrateLessonRuntime, initialLessons, LESSONS_STORAGE_KEY, readLessons, registerLessonRuntime, type LessonRecord } from "../lib/lessons";
 
 const captionLanguages: Record<string, string> = {
@@ -24,6 +25,8 @@ const videoErrors: Record<string, string> = {
   catalog_only: "Video này chưa có nguồn phụ đề được kết nối. Bạn có thể thử một video có sẵn bên dưới.",
   no_captions: "Chưa tìm thấy phụ đề để tạo bài cho video này. Hãy thử một video công khai khác có phụ đề.",
   busy: "Dịch vụ phụ đề đang bận hoặc đã hết lượt. Hãy thử lại sau.",
+  audio_unavailable: "AI chưa nhận dạng được lời nói cho video này.",
+  audio_expired: "Thời gian chuẩn bị bài đã hết.",
 };
 
 export default function LearningLibrary() {
@@ -45,8 +48,8 @@ export default function LearningLibrary() {
     router.push(`/learn/${lesson.id}`);
   }
 
-  function createLesson(sourceType: LessonRecord["sourceType"], title: string, source: string, sourceUrl?: string, captionSourceUrl?: string, language = settings.sourceLanguage): LessonRecord {
-    const lesson = { id: `lesson-${Date.now()}`, title, source, sourceType, sourceUrl, captionSourceUrl, language, sourceLanguage: language, targetLanguage: settings.targetLanguage, createdAt: new Date().toISOString() };
+  function createLesson(sourceType: LessonRecord["sourceType"], title: string, source: string, sourceUrl?: string, captionSourceUrl?: string, language = settings.sourceLanguage, generatedFromAudio = false): LessonRecord {
+    const lesson = { id: `lesson-${Date.now()}`, title, source, sourceType, sourceUrl, captionSourceUrl, language, sourceLanguage: language, targetLanguage: settings.targetLanguage, generatedFromAudio, createdAt: new Date().toISOString() };
     setLessons((current) => [lesson, ...current]);
     return lesson;
   }
@@ -78,8 +81,25 @@ export default function LearningLibrary() {
           return;
         }
       }
-      const response = await fetch(`/api/video-lesson?id=${parsed.videoId}`, { signal: AbortSignal.timeout(12000) });
-      const { cues, code, language } = await response.json() as { cues?: SubtitleCue[]; code?: string; language?: string };
+      const endpoint = `/api/video-lesson?id=${parsed.videoId}`;
+      let response = publisher ? undefined : await fetch(endpoint, { method: "POST", signal: AbortSignal.timeout(115000) });
+      type Preparation = { cues?: SubtitleCue[]; code?: string; language?: string; job?: string; generatedFromAudio?: boolean };
+      let result = response ? await response.json() as Preparation : undefined;
+      if (!response || result?.code === "audio_disabled") {
+        response = await fetch(endpoint, { signal: AbortSignal.timeout(12000) });
+        result = await response.json() as Preparation;
+      }
+      const until = Date.now() + 180000;
+      while (response.status === 202 && result?.job && Date.now() < until) {
+        await new Promise((resolve) => window.setTimeout(resolve, 3000));
+        response = await fetch(`/api/video-lesson?job=${encodeURIComponent(result.job)}`, { method: "POST", signal: AbortSignal.timeout(10000) });
+        result = await response.json() as Preparation;
+      }
+      if (response.status === 202) {
+        setError("AI vẫn đang xử lý âm thanh. Bài học chưa sẵn sàng.");
+        return;
+      }
+      const { cues, code, language, generatedFromAudio } = result ?? {};
       if (!response.ok && code && Object.hasOwn(videoErrors, code)) {
         setError(videoErrors[code]);
         return;
@@ -90,13 +110,12 @@ export default function LearningLibrary() {
       const existing = matches[0];
       const lesson = existing ?? createLesson(
         "youtube", publisher?.title ?? "Video YouTube", publisher?.publisher ?? "YouTube",
-        `https://www.youtube.com/watch?v=${parsed.videoId}`, publisher?.sourceUrl, captionLanguage,
+        `https://www.youtube.com/watch?v=${parsed.videoId}`, publisher?.sourceUrl, captionLanguage, generatedFromAudio,
       );
-      if (existing && captionLanguage) {
-        setLessons((current) => current.map((item) => item.id === existing.id
-          ? { ...item, language: captionLanguage, sourceLanguage: captionLanguage }
-          : item));
-      }
+      const overview = buildLessonOverview(cues, captionLanguage);
+      setLessons((current) => current.map((item) => item.id === lesson.id
+        ? { ...item, overview, generatedFromAudio, language: captionLanguage ?? item.language, sourceLanguage: captionLanguage ?? item.sourceLanguage }
+        : item));
       registerLessonRuntime(lesson.id, { cues });
       openLesson(lesson);
     } catch {
@@ -170,7 +189,7 @@ export default function LearningLibrary() {
                 ))}
               </ul>
             </details>
-            {preparingLesson && <p role="status">Đang tìm phụ đề cho video.</p>}
+            {preparingLesson && <p role="status">Đang chuẩn bị phụ đề và bài học. Trang sẽ tự mở khi sẵn sàng.</p>}
           </form>
           <div className="learn-import-card">
             <div className="learn-import-icon cyan"><Upload size={20} /></div><div><span className="page-eyebrow">FROM YOUR DEVICE</span><h2>Import local media</h2><p>Choose a video, then add subtitles inside the lesson. To study a transcript by itself, start with an SRT or VTT file.</p></div>

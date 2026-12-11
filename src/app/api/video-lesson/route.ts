@@ -3,6 +3,23 @@ import { parseSubtitleText } from "@/lib/media/subtitles";
 import { parseNativeTranscript } from "@/lib/media/native-transcript";
 import { checkAiTutorRateLimit } from "@/lib/ai/rate-limit";
 import type { NextRequest } from "next/server";
+import { audioError, pollYouTubeAudio, prepareYouTubeAudio } from "@/lib/media/youtube-audio";
+
+export const maxDuration = 120;
+
+export async function POST(request: NextRequest) {
+  const key = process.env.SUPADATA_API_KEY?.trim();
+  const approved = process.env.LINGUAFLOW_AI_AUDIO_VIDEO_IDS?.split(",").map((id) => id.trim()) ?? [];
+  if (!key || approved.length === 0) return audioError("audio_disabled", 404);
+  const { searchParams } = new URL(request.url);
+  const job = searchParams.get("job");
+  if (job) return pollYouTubeAudio(job, key);
+  const id = searchParams.get("id") ?? "";
+  if (!/^[a-zA-Z0-9_-]{11}$/.test(id) || !approved.includes(id)) return audioError("audio_disabled", 404);
+  const rate = checkAiTutorRateLimit(request);
+  if (!rate.allowed) return audioError("busy", 429);
+  return prepareYouTubeAudio(id, key);
+}
 
 export function HEAD() {
   return new Response(null, {

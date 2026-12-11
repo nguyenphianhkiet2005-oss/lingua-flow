@@ -3,6 +3,20 @@ import test from "node:test";
 import { parseSubtitleFileName, parseSubtitleText, serializeSubtitleCues } from "../src/lib/media/subtitles.ts";
 import { validateLanguageRoles } from "../src/lib/domain/validation.ts";
 import { parseNativeTranscript } from "../src/lib/media/native-transcript.ts";
+import { buildLessonOverview } from "../src/lib/media/lesson-overview.ts";
+
+test("lesson overview draws its keywords and excerpt from prepared speech cues", () => {
+  const { cues } = parseNativeTranscript({ content: [
+    { text: "[music]", offset: 0, duration: 1000 },
+    { text: "A telescope uses a mirror.", offset: 1000, duration: 2000 },
+    { text: "The telescope mirror collects light.", offset: 3000, duration: 2000 },
+  ] });
+  assert.deepEqual(buildLessonOverview(cues, "English"), {
+    keywords: ["telescope", "mirror"],
+    excerpt: "A telescope uses a mirror.",
+  });
+  assert.deepEqual(buildLessonOverview([], "English"), { keywords: [], excerpt: "" });
+});
 
 test("normalizes eligible native transcript segments and rejects malformed timing", () => {
   const { cues, language } = parseNativeTranscript({ lang: "en", content: [

@@ -125,6 +125,15 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
         </section>
 
         <aside className="insight-panel learn-learning-panel">
+          {!focusMode && lesson?.overview?.excerpt && (
+            <section className="content-card" aria-label="Tổng quan bài học">
+              <h2>Tổng quan bài học</h2>
+              {lesson.generatedFromAudio && <p>Phụ đề do AI nhận dạng từ âm thanh.</p>}
+              {lesson.overview.keywords.length > 0 && <p>Từ khóa trong lời thoại: {lesson.overview.keywords.join(", ")}</p>}
+              <p>Trích đoạn để bắt đầu học</p>
+              <blockquote>{lesson.overview.excerpt}</blockquote>
+            </section>
+          )}
           <div className="language-row">
             <select aria-label="Original language" value={sourceLanguage} onChange={(event) => setSettings((current) => ({ ...current, sourceLanguage: event.target.value, learningLanguage: event.target.value }))}>{languages.map((language) => <option key={language}>{language}</option>)}</select>
             <select aria-label="Translation language" value={targetLanguage} onChange={(event) => setSettings((current) => ({ ...current, targetLanguage: event.target.value, explanationLanguage: event.target.value }))}>{languages.map((language) => <option key={language}>{language}</option>)}</select>
