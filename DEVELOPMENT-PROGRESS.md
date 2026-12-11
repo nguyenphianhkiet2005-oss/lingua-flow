@@ -2,6 +2,33 @@
 
 Updated: 2026-12-09
 
+## Open-source foundation Phase 1 (2026-12-10)
+
+- Added documented Dual Mastery content contracts in `src/lib/content/types.ts` and JSON Schema in `docs/schemas/content-model.schema.json`.
+- Added deterministic Copyright Guard publication gates for source URLs, rights statements, attribution, reviewer approval, and approved status. AI-generated suggestions cannot satisfy legal clearance.
+- Added an unpublished original Clean Energy prototype with separate language/subject objectives and response-derived assessment evidence. No mastery percentage is fabricated and the prototype remains pending review.
+- Added product, system architecture, content, copyright, roadmap, zero-budget, security, conduct, and dependency-license documentation. Existing video-learning and extension functionality was preserved.
+- Added four content foundation tests; the full suite now passes 38/38.
+
+## Extension learning workspace corrective milestone (2026-12-09)
+
+- The YouTube extension panel now mounts as a layout item inside the watch-page columns rather than as a fixed floating widget. It reserves a desktop 360–440px learning column, stacks below the player at narrower widths, and restores the native YouTube inline styles when closed or disabled.
+- Added an isolated subtitle overlay attached to the native player. It keeps the original caption visible while local translation is pending, renders the Vietnamese result only for the matching active cue, and clears stale results on seek/video changes.
+- Live-caption scheduling is bounded to the active request plus one latest pending cue; duplicate requests are not sent while a cue is in flight, and stale translation results are rejected.
+- The MV3 extension now includes an extension-owned offscreen translation runtime. The Transformers.js web runtime is bundled locally (runtime only; no model weights), downloads `OptimaMT/en-vi` only after the popup's explicit install action, uses browser cache, and returns honest not-installed/failed states without requiring an open localhost lesson.
+- The local ONNX WASM execution pair is bundled at approximately 27.1 MiB (`.mjs` + `.wasm`); the approved 109.530159 MiB model/tokenizer subset is still downloaded on demand and is not committed.
+- Added `offscreen` permission, narrow model-host permissions, model progress state, and popup status/install controls. Website synchronization remains optional for this translation path.
+
+### Corrective verification
+
+- Extension JavaScript syntax checks passed for background, popup, offscreen, panel, and YouTube content scripts.
+- `npm.cmd test`: 34 passed, 0 failed, including panel activation/cleanup, docked-layout/subtitle-overlay source checks, bounded translation scheduling, and offscreen-runtime checks.
+- `npm.cmd run lint`: passed; the vendored Transformers.js runtime is explicitly ignored because it is generated third-party minified code.
+- `npx.cmd tsc --noEmit --incremental false`: passed.
+- `npm.cmd run build`: passed with Next.js 16.5.0.
+- `git diff --check`: passed; only normal LF/CRLF conversion warnings were emitted.
+- Live extension installation and rendered bounding-box screenshots were not reproducible in the integrated browser because it cannot load the unpacked Chrome extension and the supplied YouTube playback is blocked by the environment's AV1 codec failure. The docked layout, overlay, scheduling, and runtime wiring therefore remain source/fixture verified here, not claimed as live YouTube verified.
+
 ## Implemented and verified
 
 - Guest entry and the main learning, vocabulary, review, history, dashboard, and settings routes are available without authentication.
@@ -141,3 +168,48 @@ The next highest-value phase is browser restart/quota testing for generated medi
 - Confirmed extension root cause: YouTube video listeners were removed with newly-created callback functions, so the original listeners remained attached when YouTube replaced its video element. Cleanup now retains and removes the exact listener references.
 - Post-fix automated verification: 27 tests passed, lint passed, TypeScript passed, production build passed, extension JavaScript syntax check passed, and `git diff --check` reported no whitespace errors.
 - Post-fix production runtime verification recorded 120 seconds of stable workspace state, a clean reload with no page errors, and successful navigation through Home, Dashboard, Learning Library, Settings, and Learning Workspace. Integrated-browser live YouTube playback remains blocked by the environment's AV1 codec error, and the unpacked extension was not installed there; live extension handoff is therefore not claimed as verified.
+
+## Open-source Dual Mastery foundation (2026-12-10)
+
+- Added the authoritative product specification and master status tracker. The old video-learning specification and roadmap are explicitly retained as legacy references.
+- Added local-first Academy routes: `/academy`, `/academy/[courseId]`, and `/academy/[courseId]/[lessonId]`. The catalog contains 30 original draft lessons across Technology, Business, and Science, each with separate language and subject objectives and exercises.
+- Added answer-derived separate Language Score and Subject Score, local lesson progress, a practical reflection field, and clear draft/pending-review labeling. Scores are evidence for the submitted exercises, not overall mastery claims.
+- Added `/daily` and `/teacher` routes using the same catalog, with transparent draft policy and locally persisted profile preferences.
+- Added content registry, deterministic publication gate, IndexedDB progress repository, and consent-aware sync preview/merge. No network sync, paid service, production database, or user-data reset was performed.
+- Added required open-source, copyright, security, deployment, content inventory, performance, test, founder guide, and limitations reports under `docs/reports/`.
+
+### Verification for this milestone
+
+- `npm.cmd test`: **41 passed, 0 failed**.
+- `npm.cmd run lint`: **passed with 0 errors and 0 warnings** after removing an unused import.
+- `npx.cmd tsc --noEmit --incremental false`: **passed**.
+- `npm.cmd run build`: **passed** with Next.js 16.5.0 after fixing dynamic Academy route Suspense boundaries and moving Daily Knowledge date access into `useEffect`.
+- `git diff --check`: **passed**; Git reported only normal LF/CRLF conversion warnings.
+
+### Remaining boundary
+
+- The Academy seed catalog is intentionally pending review and is not published.
+- A maintainer review UI, full adaptive scheduler, verified source curation, and cloud sync remain incomplete.
+- No GitHub push was performed automatically; the checkout is ready for Founder review and an explicit commit/push decision.
+
+## Curriculum systems and premium UX foundation (2026-12-10)
+
+- Extended content contracts with CEFR `A0`–`C2`, four learning systems (`General English`, `Professional English`, `World Knowledge`, `Daily News`), course availability, and career tags.
+- Added an actual General English A0–A2 course with nine original draft lessons across three level units. Existing Technology/Cybersecurity, Business, and Science courses remain available and are labeled with their system and level range.
+- Added explicit Coming Soon curriculum metadata for IT, Cybersecurity, AI, Business, Finance, Healthcare, Science, History, Law, Engineering, Travel, Academic English, Psychology, Culture, Daily Life, and Career Development. No empty course is presented as ready.
+- Added a Daily News draft queue contract with source URL, event/update dates, rights note, level text, Vietnamese explanation, vocabulary, grammar, Dual Mastery quiz, and Why Does It Matter fields. The current queue intentionally has no published news until verification and human review.
+- Expanded Personal Teacher preferences to level, occupation, interests, goal, subject, and daily minutes; recommendations filter real local lessons and remain transparent rather than claiming unsupported mastery.
+- Added responsive system cards, CEFR chips, curriculum tags, editorial empty state, and reduced-motion rules without changing video-learning or extension behavior.
+- Added `docs/DESIGN-SYSTEM.md` and `docs/reports/UI-UX-AUDIT.md`; updated `AGENTS.md` to require both functional and UI/UX verification.
+
+### Verification
+
+- `npm.cmd test`: **43 passed, 0 failed**.
+- `npm.cmd run lint`: **passed**, no lint errors/warnings.
+- `npx.cmd tsc --noEmit --incremental false`: **passed**.
+- `npm.cmd run build`: **passed**, all existing and new routes generated.
+- `git diff --check`: **passed**; only LF/CRLF conversion warnings.
+
+### Honest limitation
+
+Daily News is implemented as a source-aware, review-gated queue, not as live news publication. No current event is fabricated or copied. A maintainer still needs to provide permitted sources and approve each story before publication. Full viewport/browser matrix evidence for the premium UI remains pending final manual capture.

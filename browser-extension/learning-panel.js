@@ -5,13 +5,13 @@
     const host = document.createElement("div");
     host.id = "linguaflow-youtube-panel-host";
     const shadow = host.attachShadow({ mode: "closed" });
-    document.documentElement.appendChild(host);
+    (options.mount ?? document.body ?? document.documentElement).appendChild(host);
     const state = { enabled: true, mode: "bilingual", sourceLanguage: "English", targetLanguage: "Vietnamese", activeTab: "Translation", captions: [], activeIndex: -1, selectedIndex: -1, translation: null, translationState: "idle", connection: "disconnected" };
 
     const style = document.createElement("style");
     style.textContent = `
-      :host { all: initial; position: fixed; z-index: 2147483646; top: 76px; right: 16px; width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 96px); color: #18213d; font: 14px/1.5 system-ui, sans-serif; }
-      .panel { background: #fff; border: 1px solid #dfe4f2; border-radius: 16px; box-shadow: 0 12px 36px #17213b2b; overflow: hidden; max-height: calc(100vh - 96px); display:flex; flex-direction:column; }
+      :host { all: initial; display:block; position:relative; z-index:2147483646; flex:0 0 clamp(360px, 35vw, 440px); width:clamp(360px, 35vw, 440px); max-width:100%; max-height:calc(100vh - 96px); color:#18213d; font:14px/1.5 system-ui, sans-serif; }
+      .panel { background:#fff; border:1px solid #dfe4f2; border-radius:16px; box-shadow:0 12px 36px #17213b2b; overflow:hidden; max-height:calc(100vh - 96px); display:flex; flex-direction:column; }
       header { display:flex; justify-content:space-between; align-items:center; padding:15px 17px; background:#5148c8; color:#fff; }
       header strong { font-size:16px; } header small { display:block; opacity:.8; font-size:11px; }
       button, select { font: inherit; } button { border:0; cursor:pointer; } .icon { background:transparent; color:inherit; font-size:17px; }
@@ -24,7 +24,7 @@
       .selected strong { display:block; margin-bottom:6px; font-size:15px; } .translation { color:#5148c8; margin:5px 0 0; font-size:14px; }
       .tabs { display:flex; gap:5px; overflow-x:auto; padding-bottom:7px; } .tab { white-space:nowrap; border:1px solid #dfe4f2; border-radius:999px; padding:7px 10px; background:#fff; color:#4d5876; font-size:12px; } .tab.active { background:#5148c8; border-color:#5148c8; color:#fff; }
       .tool-copy { color:#66718c; margin:6px 0 0; font-size:13px; } .save { background:#5148c8; color:#fff; border-radius:8px; padding:8px 11px; margin-top:9px; } .save:disabled { opacity:.5; cursor:not-allowed; }
-      @media (max-width: 700px) { :host { top: 58px; right: 8px; width: calc(100vw - 16px); } }
+      @media (max-width: 1100px) { :host { width:100%; max-width:none; flex-basis:100%; } .panel { max-height:none; } .transcript { max-height:34vh; } }
     `;
     shadow.append(style);
     const root = document.createElement("div");
@@ -67,9 +67,29 @@
     }
     function setTranslation(captionId, text, error) { state.translationState = error ? "error" : "ready"; state.translation = error ? null : { captionId, text }; render(); }
     render();
-    return { update, requestTranslation, setTranslation, show: () => { host.style.display = "block"; }, hide: () => { host.style.display = "none"; }, destroy: () => host.remove() };
+    return { update, requestTranslation, setTranslation, show: () => { host.style.display = "block"; }, hide: () => { host.style.display = "none"; }, destroy: () => { host.remove(); options.onDestroy?.(); } };
   }
 
-  global.LinguaFlowLearningPanel = { createLearningPanel };
-  if (typeof module !== "undefined") module.exports = { createLearningPanel };
+  function createSubtitleOverlay(options = {}) {
+    const overlay = document.createElement("div");
+    overlay.className = "linguaflow-youtube-subtitles";
+    overlay.setAttribute("aria-live", "polite");
+    const style = document.createElement("style");
+    style.textContent = ".linguaflow-youtube-subtitles{position:absolute;left:5%;right:5%;bottom:72px;z-index:2147483645;pointer-events:none;text-align:center;font:600 20px/1.35 system-ui,sans-serif;text-shadow:0 2px 4px #000,0 0 8px #000;color:#fff}.linguaflow-youtube-subtitles p{margin:3px 0}.linguaflow-youtube-subtitles .translation{color:#b9f3ff;font-size:.86em}.linguaflow-youtube-subtitles.pending .translation{opacity:.72;font-style:italic}@media(max-width:700px){.linguaflow-youtube-subtitles{bottom:58px;font-size:15px}}";
+    const container = options.mount ?? document.querySelector("#movie_player") ?? document.querySelector(".html5-video-player");
+    if (!container) return null;
+    if (getComputedStyle(container).position === "static") container.style.position = "relative";
+    container.append(style, overlay);
+    function escape(value) { return String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character])); }
+    function update(next = {}) {
+      if (next.mode === "off" || !next.original) { overlay.innerHTML = ""; overlay.classList.remove("pending"); return; }
+      const translated = next.translation ? `<p class="translation">${escape(next.translation)}</p>` : next.mode === "translated" || next.mode === "bilingual" ? `<p class="translation">${next.pending ? "Translating locally…" : ""}</p>` : "";
+      overlay.innerHTML = `<p>${escape(next.original)}</p>${translated}`;
+      overlay.classList.toggle("pending", Boolean(next.pending));
+    }
+    return { update, destroy: () => { overlay.remove(); style.remove(); } };
+  }
+
+  global.LinguaFlowLearningPanel = { createLearningPanel, createSubtitleOverlay };
+  if (typeof module !== "undefined") module.exports = { createLearningPanel, createSubtitleOverlay };
 })(typeof globalThis !== "undefined" ? globalThis : window);

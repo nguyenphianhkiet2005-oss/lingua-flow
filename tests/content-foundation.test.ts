@@ -1,0 +1,106 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { assessDualMastery, createDualMasteryPrototypeLesson } from "../src/lib/content/dual-mastery.ts";
+import { getPublishedLessons, validateLessonForPublication } from "../src/lib/content/copyright-guard.ts";
+import { createContentRegistry, publishReviewedLesson } from "../src/lib/content/registry.ts";
+import { mergeProgressAfterConfirmation, previewProgressSync } from "../src/lib/content/sync-boundary.ts";
+import { academyCourses, comingSoonCurricula, getAllDraftLessons, learningSystems } from "../src/lib/academy/catalog.ts";
+import { dailyNewsDrafts, getPublishedNews } from "../src/lib/news/daily-news.ts";
+
+test("prototype lesson keeps language and subject objectives separate", () => {
+  const lesson = createDualMasteryPrototypeLesson();
+  assert.equal(lesson.reviewStatus, "pending_review");
+  assert.equal(lesson.languageObjectives.length, 1);
+  assert.equal(lesson.subjectObjectives.length, 1);
+  assert.equal(validateLessonForPublication(lesson).publishable, false);
+  assert.deepEqual(getPublishedLessons([lesson]), []);
+});
+
+test("content JSON Schema is valid JSON and declares the publication contract", () => {
+  const schema = JSON.parse(fs.readFileSync("docs/schemas/content-model.schema.json", "utf8")) as { required: string[]; $defs: Record<string, unknown> };
+  assert.ok(schema.required.includes("contentPassport"));
+  assert.ok(schema.required.includes("sourceReferences"));
+  assert.ok(schema.$defs.contentPassport);
+  assert.ok(schema.$defs.exercise);
+});
+
+test("Dual Mastery assessment derives separate scores from actual answers", () => {
+  const lesson = createDualMasteryPrototypeLesson();
+  const result = assessDualMastery(lesson, [
+    { exerciseId: "lang-ex-001", answer: "Able to be replaced naturally" },
+    { exerciseId: "subject-ex-001", answer: "wrong" },
+  ]);
+  assert.deepEqual(result.language, { correct: 1, attempted: 1, score: 100, evidence: result.language.evidence });
+  assert.equal(result.subject.correct, 0);
+  assert.equal(result.subject.attempted, 1);
+  assert.equal(result.subject.score, 0);
+  assert.deepEqual(result.answeredExerciseIds, ["lang-ex-001", "subject-ex-001"]);
+});
+
+test("Copyright Guard requires approved rights and human review", () => {
+  const prototype = createDualMasteryPrototypeLesson();
+  const approved = {
+    ...prototype,
+    reviewStatus: "approved" as const,
+    contentPassport: {
+      ...prototype.contentPassport,
+      status: "approved" as const,
+      reviewerId: "maintainer-1",
+      reviewedAt: "2026-12-10T12:00:00.000Z",
+      rightsGranted: "Original content owned by LinguaFlow contributors.",
+    },
+  };
+  assert.equal(validateLessonForPublication(approved).publishable, true);
+  assert.deepEqual(getPublishedLessons([prototype, approved]).map((lesson) => lesson.id), [approved.id]);
+});
+
+test("AI-generated suggestions cannot pass the publication gate", () => {
+  const prototype = createDualMasteryPrototypeLesson();
+  const aiSuggested = {
+    ...prototype,
+    reviewStatus: "approved" as const,
+    contentPassport: {
+      ...prototype.contentPassport,
+      status: "approved" as const,
+      reviewerId: "maintainer-1",
+      reviewedAt: "2026-12-10T12:00:00.000Z",
+      aiGeneratedSuggestion: true,
+    },
+  };
+  const result = validateLessonForPublication(aiSuggested);
+  assert.equal(result.publishable, false);
+  assert.match(result.errors.join(" "), /AI-generated suggestions/);
+});
+
+test("content registry keeps drafts out and publishes only reviewed lessons", () => {
+  const prototype = createDualMasteryPrototypeLesson();
+  const reviewed = { ...prototype, reviewStatus: "approved" as const, contentPassport: { ...prototype.contentPassport, status: "approved" as const, reviewerId: "reviewer", reviewedAt: "2026-12-10T12:00:00.000Z" } };
+  assert.equal(createContentRegistry([prototype])[0]?.gate.publishable, false);
+  const published = publishReviewedLesson(reviewed);
+  assert.equal(published.gate.publishable, true);
+});
+
+test("sync preview requires consent and confirmation before upload", () => {
+  const lesson = createDualMasteryPrototypeLesson();
+  const local = { learnerId: "guest", lessonId: lesson.id, startedAt: "2026-12-10T12:00:00.000Z", updatedAt: "2026-12-10T12:01:00.000Z", completedExerciseIds: ["lang-ex-001"], reviewStatuses: {}, masteryEvidence: [] };
+  const remote = { ...local, updatedAt: "2026-12-10T12:02:00.000Z", completedExerciseIds: ["subject-ex-001"] };
+  assert.equal(previewProgressSync(local, remote, "not_granted").uploadAllowed, false);
+  const merged = mergeProgressAfterConfirmation(local, remote);
+  assert.deepEqual(merged.completedExerciseIds.sort(), ["lang-ex-001", "subject-ex-001"]);
+});
+
+test("academy exposes General English A0-A2 and explicit learning systems", () => {
+  const general = academyCourses.find((course) => course.id === "general-english");
+  assert.deepEqual(general?.levelRange, ["A0", "A1", "A2"]);
+  assert.equal(general?.status, "available");
+  assert.equal(general?.units.reduce((count, unit) => count + unit.lessons.length, 0), 9);
+  assert.deepEqual(learningSystems.map((system) => system.id), ["general_english", "professional_english", "world_knowledge", "daily_news"]);
+});
+
+test("unfinished curricula and news never masquerade as available content", () => {
+  assert.ok(comingSoonCurricula.includes("Healthcare"));
+  assert.equal(getAllDraftLessons().every((lesson) => lesson.contentPassport.status === "pending_review"), true);
+  assert.equal(dailyNewsDrafts[0]?.status, "pending_review");
+  assert.deepEqual(getPublishedNews(), []);
+});

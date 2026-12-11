@@ -7,6 +7,12 @@
   let panel = null;
   let panelVisible = false;
   let subtitleMode = "bilingual";
+  let subtitleOverlay = null;
+  let layoutCleanup = null;
+  let activeTranslationRequestId = null;
+  let queuedTranslationCue = null;
+  let activeTranslationText = "";
+  let translatedCaptionId = null;
   const captionState = globalThis.LinguaFlowCaptionState.createCaptionState();
 
   function send(type, payload) {
@@ -20,11 +26,52 @@
   function destroyPanel() {
     panel?.destroy();
     panel = null;
+    subtitleOverlay?.destroy();
+    subtitleOverlay = null;
+    layoutCleanup?.();
+    layoutCleanup = null;
+    activeTranslationRequestId = null;
+    queuedTranslationCue = null;
+    activeTranslationText = "";
+    translatedCaptionId = null;
+  }
+
+  function prepareLayout() {
+    const columns = document.querySelector("#columns") ?? document.querySelector("ytd-watch-flexy #columns");
+    if (!columns) return { mount: document.body, cleanup: () => undefined };
+    const primary = columns.querySelector("#primary");
+    const secondary = columns.querySelector("#secondary");
+    const previous = { display: columns.style.display, gap: columns.style.gap, alignItems: columns.style.alignItems, primaryFlex: primary?.style.flex, primaryMinWidth: primary?.style.minWidth, secondaryDisplay: secondary?.style.display };
+    columns.style.display = "flex";
+    columns.style.gap = "16px";
+    columns.style.alignItems = "flex-start";
+    if (primary) { primary.style.flex = "1 1 auto"; primary.style.minWidth = "0"; }
+    if (secondary) secondary.style.display = "none";
+    return { mount: columns, cleanup: () => { columns.style.display = previous.display; columns.style.gap = previous.gap; columns.style.alignItems = previous.alignItems; if (primary) { primary.style.flex = previous.primaryFlex; primary.style.minWidth = previous.primaryMinWidth; } if (secondary) secondary.style.display = previous.secondaryDisplay; } };
+  }
+
+  function syncSubtitleOverlay(snapshot) {
+    const cue = snapshot.captions[snapshot.activeIndex];
+    subtitleOverlay?.update({ original: cue?.text ?? "", translation: cue?.id === translatedCaptionId ? activeTranslationText : "", mode: subtitleMode, pending: Boolean(cue && activeTranslationRequestId === cue.id) });
+  }
+
+  function scheduleTranslation(cue) {
+    if (!cue || subtitleMode === "original" || subtitleMode === "off") return;
+    if (activeTranslationRequestId) { queuedTranslationCue = cue; return; }
+    activeTranslationRequestId = cue.id;
+    activeTranslationText = "";
+    translatedCaptionId = null;
+    panel?.update({ translation: null, translationState: "loading" });
+    send("LINGUAFLOW_TRANSLATE_REQUEST", { requestId: cue.id, videoId: videoIdFromLocation(), text: cue.text, sourceLanguage: "English", targetLanguage: "Vietnamese" });
+    syncSubtitleOverlay(captionState.getSnapshot());
   }
 
   function ensurePanel() {
     if (!enabled || !panelVisible || panel || !globalThis.LinguaFlowLearningPanel) return;
+    const layout = prepareLayout();
+    layoutCleanup = layout.cleanup;
     panel = globalThis.LinguaFlowLearningPanel.createLearningPanel({
+      mount: layout.mount,
       onSeek: (index) => {
         const cue = captionState.getSnapshot().captions[index];
         const video = document.querySelector("video");
@@ -32,11 +79,14 @@
         if (cue) panel?.update({ selectedIndex: index });
         send("YOUTUBE_PLAYBACK_STATE", { payload: { videoId: videoIdFromLocation(), event: "panel-seek", currentTime: cue?.startTime ?? null, playbackState: video?.paused ? "paused" : "playing" } });
       },
-      onTranslate: (cue) => send("LINGUAFLOW_TRANSLATE_REQUEST", { requestId: cue.id, videoId: videoIdFromLocation(), text: cue.text, sourceLanguage: "English", targetLanguage: "Vietnamese" }),
+      onTranslate: scheduleTranslation,
       onSave: (cue) => send("LINGUAFLOW_SAVE_SENTENCE", { sentence: cue.text, videoId: videoIdFromLocation(), startTime: cue.startTime }),
-      onClose: () => { panelVisible = false; panel?.hide(); },
+      onClose: () => { panelVisible = false; destroyPanel(); },
+      onSettings: (next) => { subtitleMode = next.mode; syncSubtitleOverlay(captionState.getSnapshot()); },
+      onDestroy: () => { layoutCleanup?.(); layoutCleanup = null; },
     });
     panel.update({ mode: subtitleMode });
+    subtitleOverlay = globalThis.LinguaFlowLearningPanel.createSubtitleOverlay({ mount: document.querySelector("#movie_player") ?? document.querySelector(".html5-video-player") });
   }
 
   function activatePanel() {
@@ -44,6 +94,7 @@
     panelVisible = true;
     ensurePanel();
     panel?.show();
+    if (!subtitleOverlay) subtitleOverlay = globalThis.LinguaFlowLearningPanel.createSubtitleOverlay({ mount: document.querySelector("#movie_player") ?? document.querySelector(".html5-video-player") });
     inspectVisibleCaption();
     return { ok: Boolean(panel) };
   }
@@ -62,11 +113,12 @@
     }
     captionState.setPlayback({ videoId, currentTime, duration: video?.duration, playbackState });
     const snapshot = captionState.getSnapshot();
-    panel?.update({ captions: snapshot.captions, activeIndex: snapshot.activeIndex });
+    const activeCue = snapshot.captions[snapshot.activeIndex];
+    panel?.update({ captions: snapshot.captions, activeIndex: snapshot.activeIndex, selectedIndex: snapshot.activeIndex, translation: activeCue && activeCue.id === translatedCaptionId ? activeTranslationText : null, translationState: activeCue && activeCue.id === activeTranslationRequestId ? "loading" : activeCue && activeCue.id === translatedCaptionId ? "ready" : "idle" });
     if (snapshot.activeIndex >= 0 && panel) {
-      panel.update({ selectedIndex: snapshot.activeIndex });
-      panel.requestTranslation();
+      scheduleTranslation(activeCue);
     }
+    syncSubtitleOverlay(snapshot);
     const statusKey = `${videoId}:${Boolean(text)}:${playbackState}`;
     if (statusKey !== inspectVisibleCaption.lastStatusKey) {
       inspectVisibleCaption.lastStatusKey = statusKey;
@@ -139,7 +191,21 @@
       panel?.update({ connection: message.connected ? "connected" : "disconnected" });
       return;
     }
-    if (message?.type === "LINGUAFLOW_TRANSLATION_RESULT" && message.requestId && panel) panel.setTranslation(message.requestId, message.translation, message.error);
+    if (message?.type === "LINGUAFLOW_TRANSLATION_RESULT" && message.requestId) {
+      if (message.requestId !== activeTranslationRequestId) return;
+      const snapshot = captionState.getSnapshot();
+      const activeCue = snapshot.captions[snapshot.activeIndex];
+      if (activeCue?.id === message.requestId) {
+        activeTranslationText = message.translation || "";
+        translatedCaptionId = message.error ? null : message.requestId;
+        panel?.setTranslation(message.requestId, message.translation, message.error);
+        subtitleOverlay?.update({ original: activeCue.text, translation: message.translation, mode: subtitleMode, pending: false });
+      }
+      activeTranslationRequestId = null;
+      const nextCue = queuedTranslationCue;
+      queuedTranslationCue = null;
+      if (nextCue && nextCue.id !== activeCue?.id) scheduleTranslation(nextCue);
+    }
   });
   window.setInterval(() => {
     if (!enabled) return;
@@ -147,7 +213,12 @@
     if (nextVideoId !== currentVideoId) {
       currentVideoId = nextVideoId;
       captionState.reset(nextVideoId);
+      activeTranslationRequestId = null;
+      queuedTranslationCue = null;
+      activeTranslationText = "";
+      translatedCaptionId = null;
       panel?.update({ captions: [], activeIndex: -1, selectedIndex: -1, translation: null, connection: "connected" });
+      subtitleOverlay?.update({ original: "", translation: "", mode: subtitleMode });
       sendPlaybackState("video-changed");
     }
     bindVideo();

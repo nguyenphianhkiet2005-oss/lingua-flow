@@ -2,10 +2,14 @@ const caption = document.getElementById("caption");
 const status = document.getElementById("status");
 const enabled = document.getElementById("enabled");
 const mode = document.getElementById("mode");
+const install = document.getElementById("install");
 
 function render(result) {
   enabled.checked = result?.enabled !== false;
   mode.value = result?.subtitleMode || "bilingual";
+  const modelStatus = result?.translationStatus === "ready" ? "Local translation ready" : result?.translationStatus === "downloading" ? "Installing local translation pack…" : result?.translationError ? `Translation unavailable: ${result.translationError}` : "Local translation pack not installed";
+  document.getElementById("model").textContent = modelStatus;
+  install.disabled = result?.translationStatus === "downloading";
   const latestStatus = result?.status;
   status.textContent = !enabled.checked ? "Disabled" : latestStatus?.available ? `Visible captions available · ${latestStatus.playbackState}` : "No visible caption currently rendered";
   const record = result?.latestCaption;
@@ -27,4 +31,12 @@ document.getElementById("open").addEventListener("click", () => {
 });
 document.getElementById("website").addEventListener("click", () => chrome.runtime.sendMessage({ type: "OPEN_LINGUAFLOW" }));
 document.getElementById("refresh").addEventListener("click", refresh);
+install.addEventListener("click", () => {
+  install.disabled = true;
+  document.getElementById("model").textContent = "Installing local translation pack…";
+  chrome.runtime.sendMessage({ type: "INSTALL_TRANSLATION" }, (result) => {
+    if (chrome.runtime.lastError || !result?.ok) document.getElementById("model").textContent = result?.error || chrome.runtime.lastError?.message || "Local translation installation failed.";
+    refresh();
+  });
+});
 refresh();

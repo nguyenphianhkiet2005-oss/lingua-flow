@@ -1,5 +1,7 @@
 # LinguaFlow Technical Specification
 
+> **Legacy reference.** The authoritative product direction is [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md). This document remains useful for existing video-learning implementation details.
+
 **Status:** Proposed target architecture grounded in the current repository audit  
 **Date:** 2026-12-09  
 **Repository:** D:/LinguaFlow  

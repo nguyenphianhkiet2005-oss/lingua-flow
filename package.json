@@ -4,8 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "test": "node --experimental-strip-types --test tests/subtitles.test.ts tests/media-source.test.ts tests/data-transfer.test.ts tests/scheduling.test.ts tests/metrics.test.ts tests/local-tutor.test.ts tests/language-packs.test.ts tests/extension-caption.test.ts tests/extension-runtime.test.ts",
+    "test": "node --experimental-strip-types --test tests/subtitles.test.ts tests/media-source.test.ts tests/data-transfer.test.ts tests/scheduling.test.ts tests/metrics.test.ts tests/local-tutor.test.ts tests/language-packs.test.ts tests/extension-caption.test.ts tests/extension-runtime.test.ts tests/content-foundation.test.ts",
     "build": "next build",
+    "build:extension": "node scripts/build-extension-runtime.mjs",
     "start": "next start",
     "lint": "eslint",
     "benchmark:translation": "node scripts/benchmark-translation.mjs",

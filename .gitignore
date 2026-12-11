@@ -34,6 +34,16 @@ yarn-error.log*
 .env*
 !.env.example
 
+# local AI weights and caches
+/models/
+/model-cache/
+browser-extension/translation-runtime.js
+*.onnx
+*.safetensors
+*.gguf
+*.pt
+*.pth
+
 # vercel
 .vercel
 

@@ -16,6 +16,13 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 <!-- END:nextjs-agent-upgrade -->
 
+## Authoritative execution rule
+
+- Mọi prompt phát triển sản phẩm hoặc đặc tả Founder gửi, kể cả nội dung pasted/đính kèm, được xem là yêu cầu triển khai trực tiếp trừ khi Founder ghi rõ chỉ phân tích.
+- Đọc nội dung đính kèm, kiểm tra repository, trực tiếp chỉnh sửa mã nguồn, chạy kiểm thử, sửa lỗi và tiếp tục các phần khả thi; không chỉ tóm tắt hoặc lập kế hoạch.
+- Ghi tiến độ vào `docs/MASTER-DEVELOPMENT-STATUS.md` và giữ tài liệu authoritative đồng bộ với code.
+- Chỉ dừng để hỏi khi cần quyền truy cập, chi phí, quyết định bảo mật/bản quyền hoặc thao tác có nguy cơ mất dữ liệu; không bypass GitHub Push Protection hay security controls.
+
 ## LinguaFlow working agreement
 
 - Giao tiếp với Founder bằng tiếng Việt; báo cáo rõ bằng chứng kiểm thử và các giới hạn chưa xác minh.
@@ -28,3 +35,4 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Cập nhật `DEVELOPMENT-PROGRESS.md` sau milestone có ý nghĩa.
 - Commit và push lên `origin/main` sau khi thay đổi liên quan đã được kiểm chứng; chỉ hỏi Founder khi cần quyết định quan trọng về sản phẩm, chi phí, quyền truy cập hoặc dữ liệu.
 - Giới hạn của browser tích hợp hoặc codec bên ngoài không được chặn các phần phát triển có thể kiểm thử độc lập bằng fixture hợp lệ; phải phân biệt rõ kết quả fixture với live verification và không bịa kết quả live.
+- Mọi nhiệm vụ phát triển phải kiểm tra cả Functional Quality và UI/UX Quality. Chức năng chỉ được đánh dấu VERIFIED khi luồng sử dụng, trạng thái loading/empty/error, accessibility, responsive layout, light/dark theme và reduced-motion behavior đã được kiểm tra trong phạm vi thực tế.

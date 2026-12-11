@@ -3,8 +3,8 @@
   "name": "LinguaFlow YouTube Caption Bridge",
   "version": "0.2.0",
   "description": "Reads only captions visibly rendered by YouTube and forwards them to an open local LinguaFlow lesson.",
-  "permissions": ["storage"],
-  "host_permissions": ["https://www.youtube.com/watch*", "http://localhost:3000/learn*"],
+  "permissions": ["storage", "offscreen"],
+  "host_permissions": ["https://www.youtube.com/watch*", "https://*.huggingface.co/*", "http://localhost:3000/learn*"],
   "background": { "service_worker": "background.js" },
   "action": { "default_title": "LinguaFlow Caption Bridge", "default_popup": "popup.html" },
   "content_scripts": [

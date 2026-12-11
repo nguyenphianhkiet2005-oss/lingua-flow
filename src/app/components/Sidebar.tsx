@@ -10,6 +10,9 @@ import {
   RotateCcw,
   Settings,
   Sparkles,
+  GraduationCap,
+  CalendarDays,
+  Brain,
   Moon,
   Sun,
 } from "lucide-react";
@@ -20,6 +23,9 @@ import usePersistentState from "../lib/usePersistentState";
 
 const items = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/academy", label: "Academy", icon: GraduationCap },
+  { href: "/daily", label: "Daily Knowledge", icon: CalendarDays },
+  { href: "/teacher", label: "Personal Teacher", icon: Brain },
   { href: "/learn", label: "Learn", icon: PlaySquare },
   { href: "/vocabulary", label: "Vocabulary", icon: Library },
   { href: "/review", label: "Review", icon: RotateCcw },

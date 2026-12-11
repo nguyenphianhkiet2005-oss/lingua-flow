@@ -1,6 +1,6 @@
 # Contributing to LinguaFlow
 
-LinguaFlow is a local-first, multilingual video-learning project. Keep the guest workflow usable without Supabase, an account, or paid API credentials.
+LinguaFlow is a local-first, multilingual Dual Mastery project. Keep the guest workflow usable without Supabase, an account, or paid API credentials. Do not publish lesson drafts until the Content Passport and Copyright Guard requirements pass.
 
 ## Development
 
@@ -26,6 +26,13 @@ git diff --check
 - Do not expose server-only keys in browser code.
 - Preserve local data during migrations and provide an export/recovery path.
 - Clearly label unavailable integrations and do not claim unverified language or video support.
+- Keep language objectives separate from subject objectives and derive progress from actual responses.
+- Include source, rights, license, attribution, and review metadata for educational content.
+- Never treat AI-generated text as factual verification or legal clearance.
+
+## Licensing direction
+
+The proposed direction is AGPL-3.0 for original application code and CC BY 4.0 for original educational content. This is not a relicensing action: contributors must preserve third-party licenses and ownership until the repository-wide audit and Founder approval are complete.
 
 ## Pull requests
 

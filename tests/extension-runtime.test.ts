@@ -47,16 +47,30 @@ test("panel close hides and activation can show the same panel again", () => {
   const content = fs.readFileSync("browser-extension/youtube-content.js", "utf8");
   assert.match(panel, /hide: \(\) =>/);
   assert.match(panel, /show: \(\) =>/);
-  assert.match(content, /panel\?\.hide\(\)/);
+  assert.match(content, /destroyPanel\(\)/);
   assert.match(content, /panel\?\.show\(\)/);
 });
 
 test("learning panel uses desktop learning width and translation pipeline has warm dedupe controls", () => {
   const panel = fs.readFileSync("browser-extension/learning-panel.js", "utf8");
   const translation = fs.readFileSync("src/lib/ai/local-translation.ts", "utf8");
-  assert.match(panel, /width: min\(440px/);
-  assert.match(panel, /max-height: calc\(100vh - 96px\)/);
+  assert.match(panel, /flex:0 0 clamp\(360px, 35vw, 440px\)/);
+  assert.match(panel, /max-height:calc\(100vh - 96px\)/);
+  assert.match(panel, /createSubtitleOverlay/);
+  assert.match(panel, /bottom:72px/);
+  assert.match(fs.readFileSync("browser-extension/youtube-content.js", "utf8"), /queuedTranslationCue/);
   assert.match(translation, /memoryTranslationCache/);
   assert.match(translation, /inFlightTranslations/);
   assert.match(translation, /inferenceQueue/);
+});
+
+test("extension translation is owned by an offscreen runtime and does not require localhost", () => {
+  const manifest = JSON.parse(fs.readFileSync("browser-extension/manifest.json", "utf8"));
+  const background = fs.readFileSync("browser-extension/background.js", "utf8");
+  const offscreen = fs.readFileSync("browser-extension/offscreen.js", "utf8");
+  assert.ok(manifest.permissions.includes("offscreen"));
+  assert.match(background, /OFFSCREEN_TRANSLATE/);
+  assert.doesNotMatch(background, /relay\(\{ type: message\.type, requestId/);
+  assert.match(offscreen, /pipeline\("translation"/);
+  assert.match(offscreen, /inFlight/);
 });

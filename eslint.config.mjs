@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    "browser-extension/translation-runtime.js",
+    "browser-extension/ort-wasm-simd-threaded.jsep.mjs",
   ]),
 ]);
 

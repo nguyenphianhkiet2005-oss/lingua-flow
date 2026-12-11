@@ -19,7 +19,7 @@ export default function Home() {
         <div className="landing-search"><Search size={15}/><input aria-label="Search lessons" placeholder="Search lessons" /></div>
         <div className="landing-actions">
           <select className="landing-language" aria-label="Interface language" defaultValue="English"><option>English</option><option>Vietnamese</option><option>日本語</option></select>
-          <Link href="/learn" className="primary-button">Try the demo</Link>
+          <Link href="/academy" className="primary-button">Explore Academy</Link>
         </div>
       </nav>
       <section className="landing-hero">
@@ -28,7 +28,7 @@ export default function Home() {
           <h1>Learn Languages Through the Videos You Love.</h1>
           <p>Explore bilingual subtitles, learn vocabulary in context, and try the AI Tutor. Open the learning workspace instantly—no account or email required.</p>
           <div className="hero-actions">
-            <Link className="primary-button large" href="/learn">Open the AI Tutor</Link>
+          <Link className="primary-button large" href="/academy">Start your learning path</Link>
             <a className="secondary-button large" href="#features">Explore Features</a>
           </div>
         </div>
@@ -53,7 +53,7 @@ export default function Home() {
         </div>
       </section>
       <section className="landing-section journey-card" aria-label="Your learning journey">
-        <div><span className="section-kicker">YOUR LEARNING COMPANION</span><h2>Make every small step count.</h2><p>LinguaFlow keeps the moment you discover a phrase connected to the review that helps you remember it.</p><Link className="secondary-button" href="/dashboard">See your progress</Link></div>
+        <div><span className="section-kicker">YOUR LEARNING COMPANION</span><h2>Make every small step count.</h2><p>Choose a level, build language confidence, and connect every idea to real subject understanding.</p><Link className="secondary-button" href="/dashboard">See your progress</Link></div>
         <CatMascot size="medium" mood="celebrate" />
       </section>
       <section className="landing-section" id="features">

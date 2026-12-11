@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://linguaflow.org/schemas/content-model.schema.json",
+  "title": "LinguaFlow Content Model",
+  "type": "object",
+  "required": ["id", "version", "title", "subject", "difficulty", "estimatedMinutes", "languageObjectives", "subjectObjectives", "originalContent", "exercises", "sourceReferences", "contentPassport", "reviewStatus"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "version": { "type": "integer", "minimum": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "subject": { "type": "string", "minLength": 1 },
+    "difficulty": { "enum": ["beginner", "intermediate", "advanced"] },
+    "estimatedMinutes": { "type": "integer", "minimum": 1 },
+    "languageObjectives": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/languageObjective" } },
+    "subjectObjectives": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/subjectObjective" } },
+    "originalContent": { "type": "string", "minLength": 1 },
+    "exercises": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/exercise" } },
+    "sourceReferences": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/sourceReference" } },
+    "contentPassport": { "$ref": "#/$defs/contentPassport" },
+    "reviewStatus": { "enum": ["approved", "pending_review", "rejected", "withdrawn"] }
+  },
+  "$defs": {
+    "languageObjective": { "type": "object", "required": ["id", "language", "skill", "description", "evidence"], "properties": { "id": { "type": "string" }, "language": { "type": "string" }, "skill": { "enum": ["vocabulary", "grammar", "reading", "listening", "speaking", "writing"] }, "description": { "type": "string" }, "evidence": { "type": "string" } } },
+    "subjectObjective": { "type": "object", "required": ["id", "subject", "description", "evidence"], "properties": { "id": { "type": "string" }, "subject": { "type": "string" }, "description": { "type": "string" }, "evidence": { "type": "string" } } },
+    "sourceReference": { "type": "object", "required": ["id", "url", "title", "publisher", "accessedAt", "rightsStatement"], "properties": { "id": { "type": "string" }, "url": { "type": "string", "format": "uri" }, "title": { "type": "string" }, "publisher": { "type": "string" }, "accessedAt": { "type": "string", "format": "date" }, "rightsStatement": { "type": "string" }, "license": { "$ref": "#/$defs/license" } } },
+    "license": { "type": "object", "required": ["spdxId", "name", "url", "attributionRequired", "rightsHolder"], "properties": { "spdxId": { "type": "string" }, "name": { "type": "string" }, "url": { "type": "string", "format": "uri" }, "attributionRequired": { "type": "boolean" }, "attributionText": { "type": "string" }, "rightsHolder": { "type": "string" } } },
+    "contentPassport": { "type": "object", "required": ["id", "contentId", "status", "sourceReferences", "rightsGranted"], "properties": { "id": { "type": "string" }, "contentId": { "type": "string" }, "status": { "enum": ["approved", "pending_review", "rejected", "withdrawn"] }, "sourceReferences": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/sourceReference" } }, "rightsGranted": { "type": "string", "minLength": 1 }, "attributionText": { "type": "string" }, "reviewerId": { "type": "string" }, "reviewedAt": { "type": "string", "format": "date-time" }, "reviewNotes": { "type": "string" }, "aiGeneratedSuggestion": { "type": "boolean" } } },
+    "exercise": { "type": "object", "required": ["id", "domain", "prompt", "type", "answer", "explanation"], "properties": { "id": { "type": "string" }, "domain": { "enum": ["language", "subject"] }, "prompt": { "type": "string" }, "type": { "enum": ["multiple_choice", "short_answer", "true_false"] }, "choices": { "type": "array", "items": { "type": "string" } }, "answer": { "type": "string" }, "explanation": { "type": "string" } } }
+  }
+}
