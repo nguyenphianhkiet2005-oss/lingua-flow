@@ -1,10 +1,16 @@
 import { findPublisherLesson } from "@/lib/media/publisher-lessons";
 import { parseSubtitleText } from "@/lib/media/subtitles";
+import { parseNativeTranscript } from "@/lib/media/native-transcript";
+import { checkAiTutorRateLimit } from "@/lib/ai/rate-limit";
+import type { NextRequest } from "next/server";
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   const videoId = new URL(request.url).searchParams.get("id") ?? "";
+  if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
+    return Response.json({ code: "invalid_video" }, { status: 400 });
+  }
   const lesson = findPublisherLesson(videoId);
-  if (!lesson) return Response.json({ error: "This video is not in the supported catalog." }, { status: 404 });
+  if (!lesson) return loadNativeCaptions(request, videoId);
 
   try {
     const response = await fetch(lesson.captionsUrl, {
@@ -19,8 +25,42 @@ export async function GET(request: Request) {
     }
     const { cues } = parseSubtitleText(text, "vtt");
     if (cues.length === 0) throw new Error("No usable caption cues");
-    return Response.json({ cues });
+    return Response.json({ cues, language: "en" });
   } catch {
-    return Response.json({ error: "Publisher captions are temporarily unavailable." }, { status: 502 });
+    return Response.json({ code: "source_unavailable" }, { status: 502 });
+  }
+}
+
+async function loadNativeCaptions(request: NextRequest, videoId: string) {
+  const key = process.env.SUPADATA_API_KEY?.trim();
+  if (!key) return Response.json({ code: "catalog_only" }, { status: 404 });
+  const rate = checkAiTutorRateLimit(request);
+  if (!rate.allowed) {
+    return Response.json({ code: "busy" }, { status: 429, headers: { "Retry-After": String(rate.retryAfter) } });
+  }
+  const url = new URL("https://api.supadata.ai/v1/transcript");
+  url.searchParams.set("url", `https://www.youtube.com/watch?v=${videoId}`);
+  url.searchParams.set("mode", "native");
+  url.searchParams.set("text", "false");
+
+  try {
+    const response = await fetch(url, {
+      headers: { "x-api-key": key },
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+      cache: "no-store",
+    });
+    if ([204, 206, 403, 404].includes(response.status)) {
+      return Response.json({ code: "no_captions" }, { status: 404 });
+    }
+    if ([402, 429].includes(response.status)) return Response.json({ code: "busy" }, { status: 429 });
+    if (response.status !== 200) throw new Error("Transcript unavailable");
+    const body = await response.text();
+    if (body.length > 2_000_000) throw new Error("Transcript exceeds the import limit");
+    const result = parseNativeTranscript(JSON.parse(body));
+    if (result.cues.length === 0) return Response.json({ code: "no_captions" }, { status: 404 });
+    return Response.json(result, { headers: { "Cache-Control": "private, no-store" } });
+  } catch {
+    return Response.json({ code: "source_unavailable" }, { status: 502 });
   }
 }

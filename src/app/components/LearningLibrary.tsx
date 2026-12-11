@@ -13,6 +13,19 @@ import { findPublisherLesson, nasaMoonLesson } from "../../lib/media/publisher-l
 import type { SubtitleCue } from "../../lib/media/subtitles";
 import { initialLessons, LESSONS_STORAGE_KEY, registerLessonRuntime, type LessonRecord } from "../lib/lessons";
 
+const captionLanguages: Record<string, string> = {
+  en: "English", vi: "Vietnamese", ja: "Japanese", ko: "Korean", es: "Spanish", fr: "French", de: "German",
+  "zh-cn": "Chinese (Simplified)", "zh-hans": "Chinese (Simplified)",
+  "zh-tw": "Chinese (Traditional)", "zh-hant": "Chinese (Traditional)",
+};
+
+const videoErrors: Record<string, string> = {
+  invalid_video: "Đường dẫn chưa có mã video YouTube hợp lệ.",
+  catalog_only: "Bản dùng thử hiện chỉ có phụ đề tự động cho video mẫu.",
+  no_captions: "Chưa tìm thấy phụ đề để tạo bài cho video này. Hãy thử một video công khai khác có phụ đề.",
+  busy: "Dịch vụ phụ đề đang bận hoặc đã hết lượt. Hãy thử lại sau.",
+};
+
 export default function LearningLibrary() {
   const router = useRouter();
   const [settings, setSettings] = usePersistentState(STORAGE_KEYS.settings, initialSettings);
@@ -31,8 +44,7 @@ export default function LearningLibrary() {
     router.push(`/learn/${lesson.id}`);
   }
 
-  function createLesson(sourceType: LessonRecord["sourceType"], title: string, source: string, sourceUrl?: string, captionSourceUrl?: string): LessonRecord {
-    const language = captionSourceUrl ? "English" : settings.sourceLanguage;
+  function createLesson(sourceType: LessonRecord["sourceType"], title: string, source: string, sourceUrl?: string, captionSourceUrl?: string, language = settings.sourceLanguage): LessonRecord {
     const lesson = { id: `lesson-${Date.now()}`, title, source, sourceType, sourceUrl, captionSourceUrl, language, sourceLanguage: language, targetLanguage: settings.targetLanguage, createdAt: new Date().toISOString() };
     setLessons((current) => [lesson, ...current]);
     return lesson;
@@ -50,18 +62,22 @@ export default function LearningLibrary() {
       return;
     }
     const publisher = findPublisherLesson(parsed.videoId);
-    if (!publisher) {
-      setError("Video này chưa có bài học tự động. Bạn có thể thử video mẫu bên dưới.");
-      return;
-    }
     setError("");
     setPreparingLesson(true);
     try {
-      const response = await fetch(`/api/video-lesson?id=${publisher.videoId}`, { signal: AbortSignal.timeout(12000) });
-      if (!response.ok) throw new Error("Unable to prepare publisher captions");
-      const { cues } = await response.json() as { cues: SubtitleCue[] };
-      if (!cues.length) throw new Error("No transcript cues");
-      const lesson = createLesson("youtube", publisher.title, publisher.publisher, url.trim(), publisher.sourceUrl);
+      const response = await fetch(`/api/video-lesson?id=${parsed.videoId}`, { signal: AbortSignal.timeout(12000) });
+      const { cues, code, language } = await response.json() as { cues?: SubtitleCue[]; code?: string; language?: string };
+      if (!response.ok && code && Object.hasOwn(videoErrors, code)) {
+        setError(videoErrors[code]);
+        return;
+      }
+      if (!response.ok || !cues?.length) throw new Error("No transcript cues");
+      const tag = language?.toLowerCase() ?? "";
+      const captionLanguage = captionLanguages[tag] ?? captionLanguages[tag.split("-")[0]] ?? language;
+      const lesson = createLesson(
+        "youtube", publisher?.title ?? "Video YouTube", publisher?.publisher ?? "YouTube",
+        `https://www.youtube.com/watch?v=${parsed.videoId}`, publisher?.sourceUrl, captionLanguage,
+      );
       registerLessonRuntime(lesson.id, { cues });
       router.push(`/learn/${lesson.id}`);
     } catch {
@@ -121,11 +137,11 @@ export default function LearningLibrary() {
         </header>
         <section className="learn-import-grid" aria-label="Create a lesson">
           <form className="learn-import-card learn-import-youtube" onSubmit={importYouTube}>
-            <div className="learn-import-icon"><Play size={20} /></div><div><span className="page-eyebrow">YOUTUBE</span><h2>Dán link video để học</h2><p>LinguaFlow tự mở bài học cho video có sẵn trong thư viện hỗ trợ.</p></div>
+            <div className="learn-import-icon"><Play size={20} /></div><div><span className="page-eyebrow">YOUTUBE</span><h2>Dán link video để học</h2><p>LinguaFlow tìm phụ đề có sẵn rồi mở bài học.</p></div>
             <label className="learn-url-field"><Search size={16} /><input value={youtubeUrl} onChange={(event) => setYoutubeUrl(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." aria-label="YouTube video URL" /></label>
             <button className="primary-button" type="submit" disabled={preparingLesson}><Play size={15} /> {preparingLesson ? "Đang chuẩn bị bài…" : "Bắt đầu học"}</button>
             <button className="secondary-button" type="button" disabled={preparingLesson} onClick={() => void prepareYouTubeLesson(`https://youtu.be/${nasaMoonLesson.videoId}`)}>Học thử với video NASA</button>
-            {preparingLesson && <p role="status">Đang tải phụ đề của nhà xuất bản.</p>}
+            {preparingLesson && <p role="status">Đang tìm phụ đề cho video.</p>}
           </form>
           <div className="learn-import-card">
             <div className="learn-import-icon cyan"><Upload size={20} /></div><div><span className="page-eyebrow">FROM YOUR DEVICE</span><h2>Import local media</h2><p>Choose a video, then add subtitles inside the lesson. To study a transcript by itself, start with an SRT or VTT file.</p></div>

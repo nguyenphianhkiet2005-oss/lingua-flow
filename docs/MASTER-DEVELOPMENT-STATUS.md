@@ -54,3 +54,5 @@ Daily intake reads the USGS magnitude 4.5+ event feed at 11:23 UTC. Each run sto
 The Learning Library distinguishes adding subtitles to a video from opening a transcript-only lesson. Its local file pickers can be reached by keyboard, and empty or unreadable subtitles show an error before any lesson is created.
 
 The beginner YouTube flow automatically prepares a lesson for catalog videos with publisher-supplied captions. The first catalog entry connects the NASA Goddard Moon video to its official English VTT. Unsupported videos show a clear message before creating an empty lesson.
+
+Other public YouTube videos can use Supadata native captions after the owner adds `SUPADATA_API_KEY` as a server-side Production variable and redeploys. During the beta, use a free account with no billing enabled. Requests send only the normalized video URL, and the lookup loads existing captions without starting AI transcription jobs.

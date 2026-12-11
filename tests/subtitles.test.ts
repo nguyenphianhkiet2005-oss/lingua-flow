@@ -2,6 +2,19 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { parseSubtitleFileName, parseSubtitleText, serializeSubtitleCues } from "../src/lib/media/subtitles.ts";
 import { validateLanguageRoles } from "../src/lib/domain/validation.ts";
+import { parseNativeTranscript } from "../src/lib/media/native-transcript.ts";
+
+test("normalizes eligible native transcript segments and rejects malformed timing", () => {
+  const { cues, language } = parseNativeTranscript({ lang: "en", content: [
+    { text: "Later", offset: 5000, duration: 1000 },
+    { text: "First  sentence", offset: 900, duration: 1000 },
+    { text: "Invalid", offset: 50, duration: -20 },
+  ] });
+  assert.equal(language, "en");
+  assert.deepEqual(cues.map(({ cueIndex, startMs, endMs, normalizedText }) =>
+    [cueIndex, startMs, endMs, normalizedText]), [[0, 900, 1900, "First sentence"], [1, 5000, 6000, "Later"]]);
+  assert.deepEqual(parseNativeTranscript({ content: "plain text" }), { cues: [] });
+});
 
 test("parses multiline SRT cues with Unicode text", () => {
   const result = parseSubtitleText(
