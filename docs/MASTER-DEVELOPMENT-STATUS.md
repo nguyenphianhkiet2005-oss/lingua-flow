@@ -52,3 +52,5 @@ The public Daily News section now renders only records that pass the publication
 Daily intake reads the USGS magnitude 4.5+ event feed at 11:23 UTC. Each run stores an unpublished review queue as a GitHub Actions artifact for 14 days. Reviewers can download the queue, verify facts and rights, and move selected drafts into the catalog through the existing publication gate.
 
 The Learning Library distinguishes adding subtitles to a video from opening a transcript-only lesson. Its local file pickers can be reached by keyboard, and empty or unreadable subtitles show an error before any lesson is created.
+
+The beginner YouTube flow automatically prepares a lesson for catalog videos with publisher-supplied captions. The first catalog entry connects the NASA Goddard Moon video to its official English VTT. Unsupported videos show a clear message before creating an empty lesson.

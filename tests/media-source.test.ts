@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { findPublisherLesson, nasaMoonLesson } from "../src/lib/media/publisher-lessons.ts";
 import { MAX_LOCAL_VIDEO_BYTES, parseYouTubeUrl, validateLocalVideoFile } from "../src/lib/media/source.ts";
 
 test("accepts supported YouTube URL shapes and produces an embed URL", () => {
@@ -31,4 +32,11 @@ test("rejects unsupported, empty, and oversized video files", () => {
   assert.match(validateLocalVideoFile(new File([], "empty.mp4")) ?? "", /empty/);
   assert.match(validateLocalVideoFile(new File(["video"], "large.mp4"), 2) ?? "", /too large/);
   assert.equal(MAX_LOCAL_VIDEO_BYTES, 512 * 1024 * 1024);
+});
+test("only prepares publisher captions for an exact catalog match", () => {
+  const supported = parseYouTubeUrl("https://youtu.be/vUQAc0RYjzc?t=12");
+  assert.ok(supported);
+  assert.equal(findPublisherLesson(supported.videoId), nasaMoonLesson);
+  assert.equal(new URL(nasaMoonLesson.captionsUrl).hostname, "svs.gsfc.nasa.gov");
+  assert.equal(findPublisherLesson("yrE0fEEChu4"), undefined);
 });

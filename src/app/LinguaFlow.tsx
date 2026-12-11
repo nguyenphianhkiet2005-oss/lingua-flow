@@ -32,6 +32,7 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
   const [focusMode, setFocusMode] = useState(false);
   const [lesson] = useState<LessonRecord | null>(() => lessonId ? readLessons().find((item) => item.id === lessonId) ?? null : null);
   const [lessonRuntime, setLessonRuntime] = useState(() => lessonId ? getLessonRuntime(lessonId) : undefined);
+  const [loadedRuntimeId, setLoadedRuntimeId] = useState<string>();
   const hydrated = useSyncExternalStore(() => () => undefined, () => true, () => false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const sourceLanguage = lesson?.sourceLanguage ?? settings.sourceLanguage;
@@ -56,11 +57,17 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
     let cancelled = false;
     void hydrateLessonRuntime(lessonId).then((runtime) => {
       if (!cancelled && runtime) setLessonRuntime(runtime);
-    }).catch(() => undefined);
+    }).catch(() => undefined).finally(() => {
+      if (!cancelled) setLoadedRuntimeId(lessonId);
+    });
     return () => { cancelled = true; };
   }, [isDemoLesson, lessonId]);
 
   if (!hydrated) return <div className="learn-workspace learn-workspace-loading" aria-busy="true">Loading lesson…</div>;
+
+  if (lessonId && !isDemoLesson && !lessonRuntime && loadedRuntimeId !== lessonId) {
+    return <div className="learn-workspace learn-workspace-loading" aria-busy="true">Loading subtitles…</div>;
+  }
 
   function recordLearningSession() {
     const sessionId = `session-${lessonId ?? "consistency"}-${new Date().toISOString().slice(0, 10)}`;
@@ -106,7 +113,7 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
         <Link href="/learn" className="learn-back-link">← My Lessons</Link>
         <div className="learn-workspace-heading"><strong>{lesson?.title ?? "The Power of Consistency"}</strong><small>{lesson?.source ?? "LinguaFlow Demo"} · {sourceLanguage} → {targetLanguage}</small></div>
         <div className="learn-workspace-actions">
-          {lesson?.sourceUrl && <details className="learn-source-menu"><summary>Source</summary><a href={lesson.sourceUrl} target="_blank" rel="noreferrer">Open on YouTube</a></details>}
+          {lesson?.sourceUrl && <details className="learn-source-menu"><summary>Source</summary><a href={lesson.sourceUrl} target="_blank" rel="noreferrer">Open on YouTube</a>{lesson.captionSourceUrl && <a href={lesson.captionSourceUrl} target="_blank" rel="noreferrer">Caption source</a>}</details>}
           <button type="button" className="focus-mode-button" onClick={() => setFocusMode((value) => !value)} aria-pressed={focusMode}>{focusMode ? "Exit focus mode" : "Focus mode"}</button>
         </div>
       </header>
