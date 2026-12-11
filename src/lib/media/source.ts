@@ -11,13 +11,24 @@ export type LocalVideoSource = {
 
 const localMediaExtensions = new Set(["mp4", "webm", "ogg", "mov", "m4v", "mp3", "wav", "m4a", "aac"]);
 export const MAX_LOCAL_VIDEO_BYTES = 512 * 1024 * 1024;
+const youtubeHosts = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com"]);
+
+export function parseYouTubePlaylistUrl(value: string): string | null {
+  try {
+    const url = new URL(value.trim());
+    if (!["https:", "http:"].includes(url.protocol) || !youtubeHosts.has(url.hostname) || url.pathname !== "/playlist") return null;
+    const playlistId = url.searchParams.get("list") ?? "";
+    return /^[A-Za-z0-9_-]{2,80}$/.test(playlistId) ? playlistId : null;
+  } catch {
+    return null;
+  }
+}
 
 export function parseYouTubeUrl(value: string): YouTubeSource | null {
   try {
     const url = new URL(value.trim());
     if (url.protocol !== "http:" && url.protocol !== "https:") return null;
     const hostname = url.hostname.toLowerCase();
-    const youtubeHosts = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com"]);
     let videoId = "";
     const pathParts = url.pathname.split("/").filter(Boolean);
     if (hostname === "youtu.be") {

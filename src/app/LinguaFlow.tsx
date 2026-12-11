@@ -38,6 +38,9 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
   const sourceLanguage = lesson?.sourceLanguage ?? settings.sourceLanguage;
   const targetLanguage = lesson?.targetLanguage ?? settings.targetLanguage;
   const explanationLanguage = settings.explanationLanguage;
+  const subtitleMode = {
+    Bilingual: "Both", "Original only": "Original", "Translation only": "Translated",
+  }[settings.subtitleMode as "Bilingual" | "Original only" | "Translation only"] ?? settings.subtitleMode;
   const isDemoLesson = !lessonId || lesson?.sourceType === "sample";
   const realCue = selectedCue ?? lessonRuntime?.cues?.[0] ?? null;
   const demoIndex = Math.max(0, demoCues.findIndex((cue) => progress >= cue.start && progress < cue.end));
@@ -138,6 +141,18 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
             <select aria-label="Original language" value={sourceLanguage} onChange={(event) => setSettings((current) => ({ ...current, sourceLanguage: event.target.value, learningLanguage: event.target.value }))}>{languages.map((language) => <option key={language}>{language}</option>)}</select>
             <select aria-label="Translation language" value={targetLanguage} onChange={(event) => setSettings((current) => ({ ...current, targetLanguage: event.target.value, explanationLanguage: event.target.value }))}>{languages.map((language) => <option key={language}>{language}</option>)}</select>
           </div>
+          {!isDemoLesson && (
+            <label>
+              Chế độ phụ đề
+              <select value={subtitleMode} onChange={(event) => setSettings((current) => ({ ...current, subtitleMode: event.target.value as typeof current.subtitleMode }))}>
+                <option value="Both">Song ngữ</option>
+                <option value="Original">Bản gốc</option>
+                <option value="Translated">Bản dịch</option>
+                <option value="Off">Tắt phụ đề</option>
+                <option value="Adaptive">Đánh dấu từ chưa học</option>
+              </select>
+            </label>
+          )}
           {selectedSentence ? <>
             <button type="button" className="secondary-button" onClick={toggleSavedSentence}>{sentenceSaved ? "Saved sentence" : "Save sentence"}</button>
             <AiTutorPanel key={`${lessonId ?? "demo"}-${realCue?.id ?? demoIndex}-${selectedSentence}`} lessonId={lessonId} sentenceId={realCue?.id ?? `demo-${demoIndex}`} sentence={selectedSentence} surroundingTranscript={lessonRuntime?.cues?.map((cue) => cue.text) ?? demoCues.map((cue) => cue.text)} targetLanguage={targetLanguage} sourceLanguage={sourceLanguage} explanationLanguage={explanationLanguage} sourceName={lesson?.title ?? "The Power of Consistency"} sourceCueId={realCue?.id} />

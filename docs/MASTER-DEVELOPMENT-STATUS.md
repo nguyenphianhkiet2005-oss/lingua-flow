@@ -68,3 +68,5 @@ The production video smoke check verifies the NASA transcript and detects whethe
 The publisher catalog includes three NASA Goddard videos with official captions. Each video can be opened from Learn or by pasting its YouTube URL. Production checks verify all three transcripts.
 
 Lesson preparation now waits for timed cues and builds a transcript overview before opening a new YouTube workspace. Audio generation is available behind `SUPADATA_API_KEY` and an operator-approved comma-separated `LINGUAFLOW_AI_AUDIO_VIDEO_IDS` allowlist. It uses provider mode `generate`, which consumes credits, and supports asynchronous jobs. Production audio generation remains disabled pending operator authorization and a live test.
+
+Learn recognizes a playlist URL and lets the learner choose one video from the official YouTube player before requesting a lesson. Individual lessons now show the selected cue beneath the video with a direct translation action, and the subtitle display mode is available in the lesson workspace.

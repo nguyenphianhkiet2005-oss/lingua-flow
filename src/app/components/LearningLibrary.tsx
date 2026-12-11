@@ -7,7 +7,8 @@ import AppShell from "./AppShell";
 import CatMascot from "./CatMascot";
 import { initialSettings, languages, STORAGE_KEYS } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
-import { parseYouTubeUrl, validateLocalVideoFile } from "../../lib/media/source";
+import { parseYouTubePlaylistUrl, parseYouTubeUrl, validateLocalVideoFile } from "../../lib/media/source";
+import YouTubePlaylistPicker from "./YouTubePlaylistPicker";
 import { parseSubtitleFileName, parseSubtitleText } from "../../lib/media/subtitles";
 import { findPublisherLesson, publisherLessons } from "../../lib/media/publisher-lessons";
 import type { SubtitleCue } from "../../lib/media/subtitles";
@@ -34,6 +35,7 @@ export default function LearningLibrary() {
   const [settings, setSettings] = usePersistentState(STORAGE_KEYS.settings, initialSettings);
   const [lessons, setLessons] = usePersistentState<LessonRecord[]>(LESSONS_STORAGE_KEY, initialLessons);
   const [youtubeUrl, setYoutubeUrl] = useState("");
+  const [playlistId, setPlaylistId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [readingSubtitles, setReadingSubtitles] = useState(false);
@@ -56,6 +58,12 @@ export default function LearningLibrary() {
 
   function importYouTube(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const playlist = parseYouTubePlaylistUrl(youtubeUrl);
+    setPlaylistId(playlist);
+    if (playlist) {
+      setError("");
+      return;
+    }
     void prepareYouTubeLesson(youtubeUrl);
   }
 
@@ -214,6 +222,8 @@ export default function LearningLibrary() {
             {readingSubtitles && <p role="status">Reading subtitles…</p>}
           </div>
         </section>
+        {playlistId && <YouTubePlaylistPicker key={playlistId} playlistId={playlistId} preparing={preparingLesson}
+          onSelect={(videoId) => void prepareYouTubeLesson(`https://www.youtube.com/watch?v=${videoId}`)} />}
         {error && <p className="form-message" role="alert">{error}</p>}
         <section className="learn-library-section" aria-labelledby="continue-learning-title">
           <div className="learn-library-section-heading"><div><span className="page-eyebrow">KEEP GOING</span><h2 id="continue-learning-title">Continue Learning</h2></div><BookOpen size={20} /></div>

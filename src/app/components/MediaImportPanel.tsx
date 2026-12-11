@@ -355,6 +355,10 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
     void videoRef.current?.play().catch(() => undefined);
   }
 
+  const currentCue = activeCue === null ? undefined : cues[activeCue];
+  const translationOnly = subtitleMode === "Translated" || subtitleMode === "Translation only";
+  const showTranslation = translationOnly || subtitleMode === "Bilingual" || subtitleMode === "Both";
+
   return (
     <section className="content-card media-import-card" aria-labelledby="media-import-title">
       <div className="card-heading">
@@ -428,6 +432,17 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
         </>
       )}
       {youtube && <div className="imported-video-frame" ref={youtubeFrame} />}
+      {(localVideo || youtube) && currentCue && subtitleMode !== "Off" && (
+        <div className="content-card" aria-label="Phụ đề đang chọn">
+          {!translationOnly && <p><strong>{currentCue.text}</strong></p>}
+          {showTranslation && (translatedCues[currentCue.id]
+            ? <p className="transcript-translation">{translatedCues[currentCue.id]}</p>
+            : <button type="button" className="text-button" disabled={translatingCue !== null}
+                onClick={() => void translateCue(currentCue)}>
+                {translatingCue === currentCue.id ? "Đang dịch…" : "Dịch câu này"}
+              </button>)}
+        </div>
+      )}
       {youtube && cues.length > 0 && youtubeControlsUnavailable && <p className="media-player-status" role="status">YouTube seeking is unavailable. You can still select a sentence to study.</p>}
       {youtube && <p className="extension-caption-status" role="status">{extensionStatus === "captions" ? "Extension: visible captions connected" : extensionStatus === "connected" ? "Extension connected; waiting for a visible caption" : extensionStatus === "disabled" ? "Caption bridge disabled" : extensionStatus === "unavailable" ? "No visible caption is currently rendered" : "Optional caption bridge not connected"}</p>}
       {realLesson && (localVideo || youtube) && !cues.length && <div className="learn-subtitle-empty"><strong>No subtitles available for this video.</strong><span>Import an SRT or VTT file to start learning.</span></div>}

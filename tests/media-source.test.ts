@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { findPublisherLesson, nasaMoonLesson } from "../src/lib/media/publisher-lessons.ts";
-import { MAX_LOCAL_VIDEO_BYTES, parseYouTubeUrl, validateLocalVideoFile } from "../src/lib/media/source.ts";
+import { MAX_LOCAL_VIDEO_BYTES, parseYouTubePlaylistUrl, parseYouTubeUrl, validateLocalVideoFile } from "../src/lib/media/source.ts";
+
+test("recognizes a playlist while preserving watch links within a playlist", () => {
+  const list = "PLG49S3nxzAnl4QDVqK-hOnoqcSKEIDDuv";
+  assert.equal(parseYouTubePlaylistUrl(`https://youtube.com/playlist?list=${list}&si=abc`), list);
+  assert.equal(parseYouTubePlaylistUrl(`https://example.com/playlist?list=${list}`), null);
+  const watch = `https://youtube.com/watch?v=95NEPMw5ghc&list=${list}`;
+  assert.equal(parseYouTubePlaylistUrl(watch), null);
+  assert.equal(parseYouTubeUrl(watch)?.videoId, "95NEPMw5ghc");
+});
 
 test("accepts supported YouTube URL shapes and produces an embed URL", () => {
   for (const value of [
