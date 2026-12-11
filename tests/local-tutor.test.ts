@@ -17,7 +17,8 @@ test("local analysis uses the selected sentence and lesson context", () => {
   assert.equal(result.capabilities?.vocabulary, "supported");
   assert.equal(result.capabilities?.grammar, "supported");
   assert.equal(result.vocabulary.some((item) => item.term === "hello"), true);
-  assert.equal(result.questions[0]?.choices[0], "Hello from subtitles.");
+  assert.match(result.questions[0]?.question ?? "", /____ from subtitles/);
+  assert.equal(result.questions[0].choices[result.questions[0].correctAnswer], "Hello");
   assert.match(result.translation, /Vietnamese/);
 });
 
@@ -30,7 +31,8 @@ test("local analysis never substitutes demo sentence content", () => {
     explanationLanguage: "English",
   });
 
-  assert.equal(result.questions[0]?.choices[0], "Choose a sentence.");
+  assert.match(result.questions[0]?.question ?? "", /____ a sentence/);
+  assert.equal(result.questions[0].choices[result.questions[0].correctAnswer], "Choose");
   assert.equal(result.vocabulary.some((item) => item.example.includes("Choose a sentence.")), true);
   assert.equal(result.vocabulary.some((item) => item.example.includes("Every great journey")), false);
 });

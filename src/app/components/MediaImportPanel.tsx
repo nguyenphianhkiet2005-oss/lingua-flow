@@ -181,7 +181,6 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
         if (current.some((item) => item.text === cue.text && Math.abs(item.startMs - cue.startMs) < 800)) return current;
         const next = [...current, { ...cue, cueIndex: current.length }].sort((left, right) => left.startMs - right.startMs).map((item, index) => ({ ...item, cueIndex: index }));
         if (lessonId) registerLessonRuntime(lessonId, { localVideo: localVideo ?? undefined, cues: next, translatedCues });
-        onCueSelect?.(cue);
         onActiveCueChange?.(cue);
         return next;
       });
@@ -361,13 +360,9 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
 
   return (
     <section className="content-card media-import-card" aria-labelledby="media-import-title">
-      <div className="card-heading">
-        <div>
-          <span className="page-eyebrow">YOUR CONTENT</span>
-          <h2 id="media-import-title">{realLesson ? "Your lesson media" : "Import a video and subtitles"}</h2>
-        </div>
-        <span className="page-eyebrow">GUEST MODE</span>
-      </div>
+      <h2 className="sr-only" id="media-import-title">Video và phụ đề</h2>
+      <details className="learn-media-options" open={localVideo || youtube ? undefined : true}>
+      <summary>Tùy chọn video và phụ đề</summary>
       <div className="form-grid">
         <label>{realLesson ? "Replace video" : "Local video"}
           <input type="file" accept="video/*,audio/*,.mp4,.webm,.ogg,.mov,.m4v,.mp3,.wav,.m4a,.aac" onChange={(event) => {
@@ -391,6 +386,7 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
         </label>
         <button className="secondary-button" type="submit">Load supported embed</button>
       </form>}
+      </details>
       {error && <p className="form-message" role="alert">{error}</p>}
       {localVideo && (
         <>
@@ -433,7 +429,7 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
       )}
       {youtube && <div className="imported-video-frame" ref={youtubeFrame} />}
       {(localVideo || youtube) && currentCue && subtitleMode !== "Off" && (
-        <div className="content-card" aria-label="Phụ đề đang chọn">
+        <div className="study-caption" aria-label="Phụ đề đang phát">
           {!translationOnly && <p><strong>{currentCue.text}</strong></p>}
           {showTranslation && (translatedCues[currentCue.id]
             ? <p className="transcript-translation">{translatedCues[currentCue.id]}</p>
@@ -441,10 +437,11 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
                 onClick={() => void translateCue(currentCue)}>
                 {translatingCue === currentCue.id ? "Đang dịch…" : "Dịch câu này"}
               </button>)}
+          <button type="button" className="secondary-button" onClick={() => onCueSelect?.(currentCue)}>Học câu này</button>
         </div>
       )}
       {youtube && cues.length > 0 && youtubeControlsUnavailable && <p className="media-player-status" role="status">YouTube seeking is unavailable. You can still select a sentence to study.</p>}
-      {youtube && <p className="extension-caption-status" role="status">{extensionStatus === "captions" ? "Extension: visible captions connected" : extensionStatus === "connected" ? "Extension connected; waiting for a visible caption" : extensionStatus === "disabled" ? "Caption bridge disabled" : extensionStatus === "unavailable" ? "No visible caption is currently rendered" : "Optional caption bridge not connected"}</p>}
+      {youtube && extensionStatus !== "disconnected" && <p className="extension-caption-status" role="status">{extensionStatus === "captions" ? "Extension: visible captions connected" : extensionStatus === "connected" ? "Extension connected; waiting for a visible caption" : extensionStatus === "disabled" ? "Caption bridge disabled" : "No visible caption is currently rendered"}</p>}
       {realLesson && (localVideo || youtube) && !cues.length && <div className="learn-subtitle-empty"><strong>No subtitles available for this video.</strong><span>Import an SRT or VTT file to start learning.</span></div>}
       {youtube && !cues.length && !realLesson && <p className="settings-help">The embed may be unavailable for private, restricted, or non-embeddable videos. Subtitle data must be imported separately.</p>}
       {warnings.length > 0 && <ul className="form-message" role="status">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}

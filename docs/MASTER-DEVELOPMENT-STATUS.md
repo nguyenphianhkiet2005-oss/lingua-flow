@@ -72,3 +72,5 @@ Lesson preparation now waits for timed cues and builds a transcript overview bef
 Learn recognizes a playlist URL and lets the learner choose one video from the official YouTube player before requesting a lesson. Individual lessons now show the selected cue beneath the video with a direct translation action, and the subtitle display mode is available in the lesson workspace.
 
 The study guide now builds contextual vocabulary and graded cloze exercises from real English transcript cues, including already-saved lessons. Lesson-wide generated explanations remain separate from the extractive guide.
+
+The lesson workspace puts playback and the current subtitle first, with media controls folded away. Playback cues no longer replace the sentence selected in the tutor. The six sentence tools are labeled in Vietnamese, translation opens directly, and sentence practice uses cloze questions from actual words.

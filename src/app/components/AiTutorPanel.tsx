@@ -10,18 +10,18 @@ import {
   type AiTutorResponse,
 } from "@/types/ai-tutor";
 import { createLocalTutorResponse } from "@/lib/ai/local-tutor";
-import { getLanguagePack } from "@/lib/ai/language-packs";
+import { getLanguagePack, readLanguagePackState } from "@/lib/ai/language-packs";
 import { markTranslationPackDownloading, translateLocalSentence } from "@/lib/ai/local-translation";
 
 const workspaceActions: AiTutorAction[] = ["translate", "vocabulary", "grammar", "structure", "expression", "practice"];
 const actionLabels: Record<AiTutorAction, string> = {
-  translate: "Translate",
-  explain: "Explain",
-  vocabulary: "Vocabulary",
-  grammar: "Grammar",
-  structure: "Sentence Structure",
-  expression: "Expression",
-  practice: "Practice",
+  translate: "Dịch",
+  explain: "Giải thích",
+  vocabulary: "Từ vựng",
+  grammar: "Ngữ pháp",
+  structure: "Cấu trúc câu",
+  expression: "Cách diễn đạt",
+  practice: "Luyện tập",
 };
 
 type AiTutorPanelProps = {
@@ -45,6 +45,7 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
   const [submittedAnswers, setSubmittedAnswers] = useState<number[]>([]);
   const [translationProgress, setTranslationProgress] = useState<number | null>(null);
   const [translationError, setTranslationError] = useState("");
+  const [selectedWord, setSelectedWord] = useState("");
   const [savedWords, setSavedWords] = usePersistentState(STORAGE_KEYS.vocabulary, initialVocabulary);
   const [, setPracticeResults] = usePersistentState<PracticeResult[]>(STORAGE_KEYS.practiceResults, []);
   const requestVersion = useRef(0);
@@ -52,6 +53,7 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
   function generate(selectedAction: AiTutorAction) {
     const version = ++requestVersion.current;
     setAction(selectedAction);
+    setSelectedWord("");
     setLoading(true);
     setError("");
     setResult(null);
@@ -72,19 +74,27 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
     }, 120);
   }
 
-  async function installAndTranslate() {
+  async function installAndTranslate(word = "") {
     const pack = getLanguagePack("en-vi-optima-mt");
-    if (!pack || sourceLanguage !== pack.sourceLanguage || targetLanguage !== pack.targetLanguage) return;
-    const accepted = window.confirm(`Install the local ${pack.sourceLanguage} → ${pack.targetLanguage} translation pack? It requires about ${pack.requiredDownloadMiB.toFixed(2)} MiB and runs on this device.`);
-    if (!accepted) return;
+    if (loading) return;
+    if (!pack || sourceLanguage !== pack.sourceLanguage || targetLanguage !== pack.targetLanguage) {
+      generate("translate");
+      return;
+    }
     setAction("translate");
+    setSelectedWord(word);
+    setResult(null);
     setLoading(true);
     setTranslationError("");
-    setTranslationProgress(0);
-    await markTranslationPackDownloading(0);
     try {
+      const state = await readLanguagePackState(pack.packId).catch(() => undefined);
+      if (state?.status !== "ready") {
+        if (!window.confirm(`Tải gói dịch Anh–Việt khoảng ${pack.requiredDownloadMiB.toFixed(0)} MiB để dịch trên thiết bị?`)) return;
+        setTranslationProgress(0);
+        await markTranslationPackDownloading(0);
+      }
       const translated = await translateLocalSentence({
-        sentence,
+        sentence: word || sentence,
         sourceLanguage,
         targetLanguage,
         onProgress: (progress) => {
@@ -147,11 +157,20 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
       <div className="ai-tutor-heading">
         <div>
           <span className="eyebrow"><Sparkles size={12} /> AI LEARNING TUTOR</span>
-          <h2 id="ai-tutor-title">Learn this sentence</h2>
+          <h2 id="ai-tutor-title">Học từng câu</h2>
         </div>
         <span className="ai-powered-label">Local mode</span>
       </div>
-      <blockquote className="ai-tutor-sentence">&ldquo;{sentence}&rdquo;</blockquote>
+      <blockquote className="ai-tutor-sentence">
+        {sentence.split(/(\p{L}[\p{L}\p{M}]*(?:['’][\p{L}\p{M}]+)*)/u).map((part, index) =>
+          index % 2 === 0 ? part : (
+            <button key={`${index}-${part}`} className="study-word" type="button" disabled={loading}
+              aria-label={`Dịch từ ${part}`} aria-pressed={selectedWord === part}
+              onClick={() => void installAndTranslate(part)}>{part}</button>
+          )
+        )}
+      </blockquote>
+      <p className="ai-tutor-hint">Bấm vào từ để xem nghĩa, hoặc chọn công cụ để học cả câu.</p>
       <div className="ai-action-grid" aria-label="AI learning actions">
         {workspaceActions.map((item) => (
           <button
@@ -159,13 +178,15 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
             className={action === item ? "active" : ""}
             type="button"
             disabled={loading}
-            onClick={() => void generate(item)}
+            aria-pressed={action === item}
+            onClick={() => item === "translate" ? void installAndTranslate() : generate(item)}
           >
             {actionLabels[item]}
           </button>
         ))}
       </div>
       {error && <p className="ai-tutor-error" role="alert">{error}</p>}
+      {translationError && !actionResult && <p className="ai-tutor-error" role="alert">{translationError}</p>}
       {loading ? (
         <div className="ai-tutor-loading" role="status">
           <LoaderCircle size={18} className="ai-spinner" />
@@ -176,7 +197,7 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
           <p className="ai-tutor-hint">{actionResult.notice}</p>
           {action === "translate" && (
             <section className="tutor-result-card">
-              <span className="eyebrow">NATURAL {targetLanguage.toUpperCase()} TRANSLATION</span>
+              <strong>{selectedWord ? `Nghĩa gợi ý của “${selectedWord}”` : `Bản dịch cả câu · ${targetLanguage}`}</strong>
               <p className="tutor-translation">{actionResult.translation}</p>
               {actionResult.capabilities?.translate !== "supported" && sourceLanguage === "English" && targetLanguage === "Vietnamese" && (
                 <button type="button" className="secondary-button" onClick={() => void installAndTranslate()}>{translationProgress === null ? "Install translation pack · 109.53 MiB" : `Downloading translation pack · ${Math.round(translationProgress)}%`}</button>
@@ -199,6 +220,7 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
           )}
           {action === "vocabulary" && (
             <div className="tutor-result-stack">
+              {actionResult.vocabulary.length === 0 && <p>Chưa trích được từ vựng trong câu này. Hãy chọn một câu tiếng Anh đầy đủ.</p>}
               {actionResult.vocabulary.map((item) => {
                 const isSaved = savedWords.some((word) => word.word.toLowerCase() === item.term.toLowerCase());
                 return (
@@ -247,6 +269,7 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
           )}
           {action === "practice" && (
             <div className="tutor-result-stack">
+              {actionResult.questions.length === 0 && <p>Câu này quá ngắn để tạo bài điền từ. Hãy chọn câu khác.</p>}
               {actionResult.questions.map((item, index) => {
                 const submitted = submittedAnswers.includes(index);
                 const isCorrect = answers[index] === item.correctAnswer;

@@ -4,6 +4,12 @@ import { analyzeSentence } from "./language-engine.ts";
 export function createLocalTutorResponse(request: AiTutorRequest): AiTutorResponse {
   const { sentence, targetLanguage } = request;
   const analysis = analyzeSentence(request);
+  const words = [...sentence.matchAll(/\p{L}{3,}/gu)];
+  const target = words.find((word) => word[0].length >= 5) ?? words[0];
+  const alternatives = target
+    ? [...new Set(words.map((word) => word[0].toLowerCase()))].filter((word) => word !== target[0].toLowerCase()).slice(0, 3)
+    : [];
+  const choices = target ? [target[0], ...alternatives].sort((a, b) => a.localeCompare(b)) : [];
   return {
     mode: "local-deterministic",
     provider: analysis.metadata.engine,
@@ -21,11 +27,11 @@ export function createLocalTutorResponse(request: AiTutorRequest): AiTutorRespon
     grammar: analysis.grammar,
     structure: analysis.structure,
     expression: analysis.expression,
-    questions: [{
-      question: "Which sentence is the selected learning material?",
-      choices: [sentence, "A different sentence.", "No sentence was selected.", "This is unavailable."],
-      correctAnswer: 0,
-      explanation: "This exercise is generated deterministically from the selected sentence.",
-    }],
+    questions: target && choices.length >= 2 ? [{
+      question: `Điền từ còn thiếu: ${sentence.slice(0, target.index)}____${sentence.slice(target.index + target[0].length)}`,
+      choices,
+      correctAnswer: choices.indexOf(target[0]),
+      explanation: `Câu gốc: ${sentence}`,
+    }] : [],
   };
 }

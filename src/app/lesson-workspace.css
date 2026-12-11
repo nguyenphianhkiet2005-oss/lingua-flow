@@ -1,0 +1,62 @@
+.learn-workspace.focus-mode .media-import-card {
+  display: block;
+  min-width: 0;
+}
+
+.learn-workspace .learn-media-options {
+  margin-bottom: 12px;
+  color: var(--lf-muted);
+}
+
+.learn-media-options summary {
+  cursor: pointer;
+  padding-block: 6px;
+}
+
+.focus-mode .learn-media-options {
+  display: none;
+}
+
+.learn-workspace .study-caption {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 14px;
+  margin-block: 10px;
+  border: 1px solid var(--lf-border);
+  border-radius: 12px;
+  background: var(--lf-surface);
+  color: var(--lf-text);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.learn-workspace .study-caption :is(p, strong) {
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.learn-workspace .ai-action-grid button {
+  min-height: 44px;
+  white-space: normal;
+}
+
+.learn-workspace .study-word {
+  display: inline;
+  border-radius: 4px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.learn-workspace .study-word:is(:hover, [aria-pressed="true"]) {
+  color: var(--lf-primary);
+  background: var(--lf-surface);
+}
+
+.learn-workspace :is(summary, button, a):focus-visible {
+  outline: 2px solid var(--lf-primary);
+  outline-offset: 2px;
+}

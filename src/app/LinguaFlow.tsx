@@ -9,6 +9,7 @@ import MediaImportPanel from "./components/MediaImportPanel";
 import VideoStudyGuide from "./components/VideoStudyGuide";
 import { getLessonRuntime, hydrateLessonRuntime, readLessons, type LessonRecord } from "./lib/lessons";
 import type { SubtitleCue } from "@/lib/media/subtitles";
+import "./lesson-workspace.css";
 
 type DemoCue = { time: string; start: number; end: number; text: string; translation: string };
 
@@ -114,24 +115,21 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
   return (
     <div className={`learn-workspace ${focusMode ? "focus-mode" : ""}`}>
       <header className="learn-workspace-header">
-        <Link href="/learn" className="learn-back-link">← My Lessons</Link>
+        <Link href="/learn" className="learn-back-link">← Bài học của tôi</Link>
         <div className="learn-workspace-heading"><strong>{lesson?.title ?? "The Power of Consistency"}</strong><small>{lesson?.source ?? "LinguaFlow Demo"} · {sourceLanguage} → {targetLanguage}</small></div>
         <div className="learn-workspace-actions">
           {lesson?.sourceUrl && <details className="learn-source-menu"><summary>Source</summary><a href={lesson.sourceUrl} target="_blank" rel="noreferrer">Open on YouTube</a>{lesson.captionSourceUrl && <a href={lesson.captionSourceUrl} target="_blank" rel="noreferrer">Caption source</a>}</details>}
-          <button type="button" className="focus-mode-button" onClick={() => setFocusMode((value) => !value)} aria-pressed={focusMode}>{focusMode ? "Exit focus mode" : "Focus mode"}</button>
+          <button type="button" className="focus-mode-button" onClick={() => setFocusMode((value) => !value)} aria-pressed={focusMode}>{focusMode ? "Thoát tập trung" : "Chế độ tập trung"}</button>
         </div>
       </header>
 
       <div className="workspace">
         <section className="learning-column">
-          {isDemoLesson ? <DemoPlayer progress={progress} playing={playing} onToggle={() => { if (!playing) recordLearningSession(); setPlaying((value) => !value); }} onSeek={setProgress} /> : <MediaImportPanel key={`${lessonId}-${lessonRuntime?.localVideo?.objectUrl ?? "pending"}`} realLesson lessonId={lessonId} sourceLanguage={sourceLanguage} targetLanguage={targetLanguage} subtitleMode={settings.subtitleMode} knownVocabulary={learnedVocabulary} onCueSelect={selectCue} onActiveCueChange={selectCue} onPlaybackStart={recordLearningSession} initialLocalVideo={lessonRuntime?.localVideo} initialYouTubeUrl={lesson?.sourceUrl} initialCues={lessonRuntime?.cues} initialTranslatedCues={lessonRuntime?.translatedCues} />}
+          {isDemoLesson ? <DemoPlayer progress={progress} playing={playing} onToggle={() => { if (!playing) recordLearningSession(); setPlaying((value) => !value); }} onSeek={setProgress} /> : <MediaImportPanel key={`${lessonId}-${lessonRuntime?.localVideo?.objectUrl ?? "pending"}`} realLesson lessonId={lessonId} sourceLanguage={sourceLanguage} targetLanguage={targetLanguage} subtitleMode={settings.subtitleMode} knownVocabulary={learnedVocabulary} onCueSelect={selectCue} onPlaybackStart={recordLearningSession} initialLocalVideo={lessonRuntime?.localVideo} initialYouTubeUrl={lesson?.sourceUrl} initialCues={lessonRuntime?.cues} initialTranslatedCues={lessonRuntime?.translatedCues} />}
           {isDemoLesson && <DemoTranscript activeIndex={demoIndex} onSelect={(index) => { setProgress(demoCues[index].start); setPlaying(false); }} />}
         </section>
 
         <aside className="insight-panel learn-learning-panel">
-          {!focusMode && lessonRuntime?.cues ? (
-            <VideoStudyGuide cues={lessonRuntime.cues} language={sourceLanguage} targetLanguage={targetLanguage} fromAudio={lesson?.generatedFromAudio} />
-          ) : null}
           <div className="language-row">
             <select aria-label="Original language" value={sourceLanguage} onChange={(event) => setSettings((current) => ({ ...current, sourceLanguage: event.target.value, learningLanguage: event.target.value }))}>{languages.map((language) => <option key={language}>{language}</option>)}</select>
             <select aria-label="Translation language" value={targetLanguage} onChange={(event) => setSettings((current) => ({ ...current, targetLanguage: event.target.value, explanationLanguage: event.target.value }))}>{languages.map((language) => <option key={language}>{language}</option>)}</select>
@@ -152,6 +150,9 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
             <button type="button" className="secondary-button" onClick={toggleSavedSentence}>{sentenceSaved ? "Saved sentence" : "Save sentence"}</button>
             <AiTutorPanel key={`${lessonId ?? "demo"}-${realCue?.id ?? demoIndex}-${selectedSentence}`} lessonId={lessonId} sentenceId={realCue?.id ?? `demo-${demoIndex}`} sentence={selectedSentence} surroundingTranscript={lessonRuntime?.cues?.map((cue) => cue.text) ?? demoCues.map((cue) => cue.text)} targetLanguage={targetLanguage} sourceLanguage={sourceLanguage} explanationLanguage={explanationLanguage} sourceName={lesson?.title ?? "The Power of Consistency"} sourceCueId={realCue?.id} />
           </> : <div className="learn-selection-empty"><strong>Select a subtitle sentence to learn</strong><span>Import SRT or VTT subtitles to unlock sentence-driven learning tools.</span></div>}
+          {!focusMode && lessonRuntime?.cues ? (
+            <VideoStudyGuide cues={lessonRuntime.cues} language={sourceLanguage} targetLanguage={targetLanguage} fromAudio={lesson?.generatedFromAudio} />
+          ) : null}
         </aside>
       </div>
     </div>
