@@ -18,6 +18,7 @@ export default function LearningLibrary() {
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
+  const [readingSubtitles, setReadingSubtitles] = useState(false);
 
   const visibleLessons = useMemo(() => lessons.filter((lesson) => `${lesson.title} ${lesson.source}`.toLowerCase().includes(query.toLowerCase())), [lessons, query]);
 
@@ -64,11 +65,22 @@ export default function LearningLibrary() {
       setError("Choose an SRT or VTT subtitle file.");
       return;
     }
-    const parsed = parseSubtitleText(await file.text(), format);
-    const lesson = createLesson("local", file.name.replace(/\.[^.]+$/, "") || "Subtitle lesson", "Imported subtitles");
-    registerLessonRuntime(lesson.id, { cues: parsed.cues });
     setError("");
-    router.push(`/learn/${lesson.id}`);
+    setReadingSubtitles(true);
+    try {
+      const parsed = parseSubtitleText(await file.text(), format);
+      if (parsed.cues.length === 0) {
+        setError("This subtitle file has no readable cues. Check that it contains text and valid timestamps.");
+        return;
+      }
+      const lesson = createLesson("local", file.name.replace(/\.[^.]+$/, "") || "Subtitle lesson", "Imported subtitles");
+      registerLessonRuntime(lesson.id, { cues: parsed.cues });
+      router.push(`/learn/${lesson.id}`);
+    } catch {
+      setError("Could not read this subtitle file. Choose the file again and retry.");
+    } finally {
+      setReadingSubtitles(false);
+    }
   }
 
   return (
@@ -90,8 +102,26 @@ export default function LearningLibrary() {
             <button className="primary-button" type="submit"><Play size={15} /> Import video</button>
           </form>
           <div className="learn-import-card">
-            <div className="learn-import-icon cyan"><Upload size={20} /></div><div><span className="page-eyebrow">FROM YOUR DEVICE</span><h2>Import local media</h2><p>Keep video and subtitle files in this browser session.</p></div>
-            <div className="learn-file-actions"><label className="secondary-button"><Upload size={15} /> Local video<input type="file" hidden accept="video/*,.mp4,.webm,.ogg,.mov,.m4v" onChange={(event) => { const file = event.target.files?.[0]; if (file) importLocalVideo(file); event.currentTarget.value = ""; }} /></label><label className="secondary-button"><FileText size={15} /> SRT / VTT<input type="file" hidden accept=".srt,.vtt,text/vtt,application/x-subrip" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importSubtitles(file); event.currentTarget.value = ""; }} /></label></div>
+            <div className="learn-import-icon cyan"><Upload size={20} /></div><div><span className="page-eyebrow">FROM YOUR DEVICE</span><h2>Import local media</h2><p>Choose a video, then add subtitles inside the lesson. To study a transcript by itself, start with an SRT or VTT file.</p></div>
+            <div className="learn-file-actions">
+              <label className="secondary-button focus-within:outline-2">
+                <Upload size={15} aria-hidden="true" /> Local video
+                <input type="file" className="sr-only" accept="video/*,.mp4,.webm,.ogg,.mov,.m4v" disabled={readingSubtitles} onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) importLocalVideo(file);
+                  event.currentTarget.value = "";
+                }} />
+              </label>
+              <label className="secondary-button focus-within:outline-2">
+                <FileText size={15} aria-hidden="true" /> SRT / VTT
+                <input type="file" className="sr-only" accept=".srt,.vtt,text/vtt,application/x-subrip" disabled={readingSubtitles} onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) void importSubtitles(file);
+                  event.currentTarget.value = "";
+                }} />
+              </label>
+            </div>
+            {readingSubtitles && <p role="status">Reading subtitles…</p>}
           </div>
         </section>
         {error && <p className="form-message" role="alert">{error}</p>}

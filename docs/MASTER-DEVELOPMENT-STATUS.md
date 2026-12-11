@@ -50,3 +50,5 @@ The service worker shows a dedicated connection notice with a retry link for sup
 The public Daily News section now renders only records that pass the publication gate. The first historical bilingual draft uses U.S. Geological Survey event data and remains pending review. Continue editorial intake and enrichment while the human-review gate remains in place.
 
 Daily intake reads the USGS magnitude 4.5+ event feed at 11:23 UTC. Each run stores an unpublished review queue as a GitHub Actions artifact for 14 days. Reviewers can download the queue, verify facts and rights, and move selected drafts into the catalog through the existing publication gate.
+
+The Learning Library distinguishes adding subtitles to a video from opening a transcript-only lesson. Its local file pickers can be reached by keyboard, and empty or unreadable subtitles show an error before any lesson is created.
