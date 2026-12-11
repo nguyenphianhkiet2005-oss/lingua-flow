@@ -6,7 +6,7 @@ import { getPublishedLessons, validateLessonForPublication } from "../src/lib/co
 import { createContentRegistry, publishReviewedLesson } from "../src/lib/content/registry.ts";
 import { mergeProgressAfterConfirmation, previewProgressSync } from "../src/lib/content/sync-boundary.ts";
 import { academyCourses, comingSoonCurricula, getAllDraftLessons, learningSystems } from "../src/lib/academy/catalog.ts";
-import { dailyNewsDrafts, getPublishedNews } from "../src/lib/news/daily-news.ts";
+import { dailyNewsDrafts, getPublishedNews, validateNewsDraftForPublication } from "../src/lib/news/daily-news.ts";
 import { applyLocalReviewDecision, inspectLessonForReview } from "../src/lib/content/review-workflow.ts";
 import { diagnosticQuestions, scoreDiagnostic } from "../src/lib/learning/diagnostic.ts";
 
@@ -135,4 +135,11 @@ test("unfinished curricula and news never masquerade as available content", () =
   assert.equal(getAllDraftLessons().every((lesson) => lesson.contentPassport.status === "pending_review"), true);
   assert.equal(dailyNewsDrafts[0]?.status, "pending_review");
   assert.deepEqual(getPublishedNews(), []);
+});
+
+test("Daily News publication requires complete rights, level content, and quizzes", () => {
+  const draft = { ...dailyNewsDrafts[0], status: "approved" as const, sourceUrl: "https://example.com/story", eventDate: "2026-12-10", updatedAt: "2026-12-10" };
+  const result = validateNewsDraftForPublication(draft);
+  assert.equal(result.publishable, false);
+  assert.match(result.errors.join(" "), /rights|level-specific|Vietnamese|quiz/i);
 });

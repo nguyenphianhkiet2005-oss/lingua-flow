@@ -11,7 +11,7 @@
 | 2 Academy | Implemented locally | `/academy`, course and lesson routes, 30 draft lessons, language/subject exercise groups, separate answer-derived scores, local progress. |
 | 3 Learning paths | Foundation implemented | `/teacher` creates a deterministic local weekly plan and `/daily` exposes real draft lessons; review/streak integration still needs a dedicated product pass. |
 | 4 Trusted content | Implemented locally | Registry and publication gate require review, source, rights, attribution, and approval; `/content-review` records local maintainer decisions and blocks unsafe approval. |
-| 5 Daily Knowledge | Prototype implemented | `/daily` is explicit about draft status and links to Academy; source curation and published feed remain incomplete. |
+| 5 Daily Knowledge | Prototype implemented | `/daily` is explicit about draft status; a complete source/rights/date/level/bilingual/quiz publication validator now prevents incomplete news from appearing as published. Source curation and published feed remain incomplete. |
 | 6 Personal Teacher | Implemented locally | Local profile, optional three-question diagnostic, observed-level result, and evidence-limited recommendations; no CEFR certification claim. |
 | 7 Integration/release | Partial | Progress repository, consent-aware sync preview, reports, static guidance, and a production-only same-origin PWA shell cache exist; cloud sync and full offline lesson/media coverage remain unverified. |
 

@@ -20,6 +20,25 @@ export interface DailyNewsDraft {
   whyItMatters: string;
 }
 
+export interface NewsPublicationResult { publishable: boolean; errors: string[]; }
+
+export function validateNewsDraftForPublication(item: DailyNewsDraft): NewsPublicationResult {
+  const errors: string[] = [];
+  try {
+    const source = new URL(item.sourceUrl);
+    if (!['http:', 'https:'].includes(source.protocol)) errors.push("Source URL must use HTTP(S).");
+  } catch { errors.push("A valid source URL is required."); }
+  if (!item.headline.trim() || !item.subject.trim()) errors.push("Headline and subject are required.");
+  if (!item.eventDate || !item.updatedAt) errors.push("Event and update dates are required.");
+  if (!item.rightsNote.trim()) errors.push("Rights information is required.");
+  if (Object.keys(item.englishByLevel).length === 0) errors.push("At least one level-specific English explanation is required.");
+  if (!item.vietnameseExplanation.trim()) errors.push("Vietnamese explanation is required.");
+  if (item.vocabulary.length === 0) errors.push("Vocabulary entries are required.");
+  if (item.quiz.length < 2 || item.quiz.some((question) => !question.question.trim() || !question.answer.trim())) errors.push("A complete bilingual and subject quiz is required.");
+  if (item.status !== "approved") errors.push("News must be human-approved before publication.");
+  return { publishable: errors.length === 0, errors };
+}
+
 /**
  * Draft queue only. No item is published until a maintainer verifies the source,
  * dates, rights, paraphrase, and answer key. Empty content is intentional: the
@@ -46,5 +65,5 @@ export const dailyNewsDrafts: DailyNewsDraft[] = [
 ];
 
 export function getPublishedNews(): DailyNewsDraft[] {
-  return dailyNewsDrafts.filter((item) => item.status === "approved" && item.sourceUrl.length > 0 && item.eventDate.length > 0);
+  return dailyNewsDrafts.filter((item) => validateNewsDraftForPublication(item).publishable);
 }
