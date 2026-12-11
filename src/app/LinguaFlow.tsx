@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { initialHistory, initialSavedSentences, initialSettings, initialVocabulary, languages, STORAGE_KEYS, type LearningSession, type SavedSentence, type VocabularyItem } from "./lib/demoData";
 import usePersistentState from "./lib/usePersistentState";
 import AiTutorPanel from "./components/AiTutorPanel";
-import MediaImportPanel from "./components/MediaImportPanel";
+import MediaImportPanel, { type LessonPlaybackControls } from "./components/MediaImportPanel";
 import VideoStudyGuide from "./components/VideoStudyGuide";
 import { getLessonRuntime, hydrateLessonRuntime, readLessons, type LessonRecord } from "./lib/lessons";
 import type { SubtitleCue } from "@/lib/media/subtitles";
@@ -35,6 +35,9 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
   const [sourceOverride, setSourceOverride] = useState<string>();
   const [targetOverride, setTargetOverride] = useState<string>();
   const [focusMode, setFocusMode] = useState(false);
+  const [studyPane, setStudyPane] = useState<"sentence" | "practice">("sentence");
+  const playbackControls = useRef<LessonPlaybackControls>(null);
+  const studyPanel = useRef<HTMLElement>(null);
   const [lesson] = useState<LessonRecord | null>(() => lessonId ? readLessons().find((item) => item.id === lessonId) ?? null : null);
   const [lessonRuntime, setLessonRuntime] = useState(() => lessonId ? getLessonRuntime(lessonId) : undefined);
   const [loadedRuntimeId, setLoadedRuntimeId] = useState<string>();
@@ -97,6 +100,15 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
 
   function selectCue(cue: SubtitleCue) {
     setSelectedCue(cue);
+    setStudyPane("sentence");
+  }
+
+  function studyCurrentCue(cue: SubtitleCue) {
+    selectCue(cue);
+    if (window.matchMedia("(max-width: 1030px)").matches) {
+      studyPanel.current?.focus({ preventScroll: true });
+      studyPanel.current?.scrollIntoView({ block: "start" });
+    }
   }
 
   function toggleSavedSentence() {
@@ -131,14 +143,29 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
 
       <div className="workspace">
         <section className="learning-column">
-          {isDemoLesson ? <DemoPlayer progress={progress} playing={playing} onToggle={() => { if (!playing) recordLearningSession(); setPlaying((value) => !value); }} onSeek={setProgress} /> : <MediaImportPanel key={`${lessonId}-${lessonRuntime?.localVideo?.objectUrl ?? "pending"}`} realLesson lessonId={lessonId} sourceLanguage={sourceLanguage} targetLanguage={targetLanguage} subtitleMode={settings.subtitleMode} knownVocabulary={learnedVocabulary} onCueSelect={selectCue} onPlaybackStart={recordLearningSession} initialLocalVideo={lessonRuntime?.localVideo} initialYouTubeUrl={lesson?.sourceUrl} initialCues={lessonRuntime?.cues} initialTranslatedCues={lessonRuntime?.translatedCues} />}
+          {isDemoLesson ? <DemoPlayer progress={progress} playing={playing} onToggle={() => { if (!playing) recordLearningSession(); setPlaying((value) => !value); }} onSeek={setProgress} /> : <MediaImportPanel key={`${lessonId}-${lessonRuntime?.localVideo?.objectUrl ?? "pending"}`} realLesson lessonId={lessonId} sourceLanguage={sourceLanguage} targetLanguage={targetLanguage} subtitleMode={settings.subtitleMode} knownVocabulary={learnedVocabulary} onCueSelect={selectCue} onStudyCue={studyCurrentCue} playbackControls={playbackControls} onPlaybackStart={recordLearningSession} initialLocalVideo={lessonRuntime?.localVideo} initialYouTubeUrl={lesson?.sourceUrl} initialCues={lessonRuntime?.cues} initialTranslatedCues={lessonRuntime?.translatedCues} />}
           {isDemoLesson && <DemoTranscript activeIndex={demoIndex} onSelect={(index) => { setProgress(demoCues[index].start); setPlaying(false); }} />}
         </section>
 
-        <aside className="insight-panel learn-learning-panel" id="lesson-study-tools" aria-label="Công cụ học">
+        <aside className="insight-panel learn-learning-panel" id="lesson-study-tools" ref={studyPanel} tabIndex={-1} aria-label="Công cụ học">
+          {!focusMode && lessonRuntime?.cues && (
+            <div className="study-pane-switch" role="group" aria-label="Chọn nội dung học">
+              <button type="button" aria-pressed={studyPane === "sentence"} onClick={() => setStudyPane("sentence")}>Học câu</button>
+              <button type="button" aria-pressed={studyPane === "practice"} onClick={() => setStudyPane("practice")}>Bài tập theo video</button>
+            </div>
+          )}
+          <div hidden={!focusMode && studyPane === "practice"}>
           {selectedSentence ?
             <AiTutorPanel key={`${lessonId ?? "demo"}-${realCue?.id ?? demoIndex}-${selectedSentence}-${sourceLanguage}-${targetLanguage}`} lessonId={lessonId} sentenceId={realCue?.id ?? `demo-${demoIndex}`} sentence={selectedSentence} surroundingTranscript={lessonRuntime?.cues?.map((cue) => cue.text) ?? demoCues.map((cue) => cue.text)} targetLanguage={targetLanguage} sourceLanguage={sourceLanguage} explanationLanguage={explanationLanguage} sourceName={lesson?.title ?? "The Power of Consistency"} sourceCueId={realCue?.id} sentenceSaved={sentenceSaved} onSaveSentence={toggleSavedSentence} />
             : <div className="learn-selection-empty"><strong>Chọn câu trong transcript</strong><span>Các công cụ dịch, ngữ pháp và luyện tập sẽ mở cho câu đó.</span></div>}
+          </div>
+          {!focusMode && lessonRuntime?.cues ? (
+            <div className="study-practice-pane" hidden={studyPane !== "practice"}>
+              <VideoStudyGuide cues={lessonRuntime.cues} language={sourceLanguage} targetLanguage={targetLanguage}
+                fromAudio={lesson?.generatedFromAudio} onListen={lesson?.sourceUrl || lessonRuntime.localVideo
+                  ? (cue) => playbackControls.current?.listenToCue(cue.id) : undefined} />
+            </div>
+          ) : null}
           <details className="study-settings">
             <summary><SlidersHorizontal size={16} aria-hidden="true" /> Ngôn ngữ và phụ đề</summary>
             <div className="study-settings-fields">
@@ -162,9 +189,6 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
             )}
             </div>
           </details>
-          {!focusMode && lessonRuntime?.cues ? (
-            <VideoStudyGuide cues={lessonRuntime.cues} language={sourceLanguage} targetLanguage={targetLanguage} fromAudio={lesson?.generatedFromAudio} />
-          ) : null}
         </aside>
       </div>
     </div>

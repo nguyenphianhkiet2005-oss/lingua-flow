@@ -76,3 +76,5 @@ The study guide now builds contextual vocabulary and graded cloze exercises from
 The lesson workspace puts playback and the current subtitle first, with media controls folded away. Playback cues no longer replace the sentence selected in the tutor. The six sentence tools are labeled in Vietnamese, translation opens directly, and sentence practice uses cloze questions from actual words.
 
 The playback and study cards now use a responsive studio layout tied to the existing theme tokens. Sentence actions appear first in the study pane with larger controls, direct saving, and folded language settings.
+
+Sentence study and video exercises now switch within one lesson workspace while the player stays mounted. Practice cues seek the existing player in place, and the mobile study button moves focus to the sentence tools without navigating.

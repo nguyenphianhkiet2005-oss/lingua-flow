@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { parseSubtitleFileName, parseSubtitleText, serializeSubtitleCues, type SubtitleCue } from "@/lib/media/subtitles";
 import { parseYouTubeUrl, type LocalVideoSource, type YouTubeSource, validateLocalVideoFile } from "@/lib/media/source";
 import { registerLessonRuntime } from "../lib/lessons";
@@ -11,8 +11,12 @@ import { LOCAL_SPEECH_PACK } from "@/lib/ai/speech-packs";
 import { createStableId } from "@/lib/domain/ids";
 import { loadYouTubePlayerApi, YOUTUBE_PLAYING, type YouTubePlayer } from "@/lib/media/youtube-player";
 
+export type LessonPlaybackControls = { listenToCue: (id: string) => void };
+
 type MediaImportPanelProps = {
   onCueSelect?: (cue: SubtitleCue) => void;
+  onStudyCue?: (cue: SubtitleCue) => void;
+  playbackControls?: Ref<LessonPlaybackControls>;
   onActiveCueChange?: (cue: SubtitleCue) => void;
   onPlaybackStart?: () => void;
   realLesson?: boolean;
@@ -27,7 +31,7 @@ type MediaImportPanelProps = {
   knownVocabulary?: string[];
 };
 
-export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPlaybackStart, realLesson = false, lessonId, sourceLanguage = "English", targetLanguage = "Vietnamese", subtitleMode = "Original", initialLocalVideo, initialYouTubeUrl, initialCues, initialTranslatedCues, knownVocabulary = [] }: MediaImportPanelProps) {
+export default function MediaImportPanel({ onCueSelect, onStudyCue, playbackControls, onActiveCueChange, onPlaybackStart, realLesson = false, lessonId, sourceLanguage = "English", targetLanguage = "Vietnamese", subtitleMode = "Original", initialLocalVideo, initialYouTubeUrl, initialCues, initialTranslatedCues, knownVocabulary = [] }: MediaImportPanelProps) {
   const [localVideo, setLocalVideo] = useState<LocalVideoSource | null>(() => initialLocalVideo ?? null);
   const [youtube, setYoutube] = useState<YouTubeSource | null>(() => initialYouTubeUrl ? parseYouTubeUrl(initialYouTubeUrl) : null);
   const [youtubeInput, setYoutubeInput] = useState("");
@@ -310,9 +314,9 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
     setYoutube(source);
   }
 
-  function seekToCue(cue: SubtitleCue, index: number) {
+  function seekToCue(cue: SubtitleCue, index: number, selectForStudy = true) {
     setActiveCue(index);
-    onCueSelect?.(cue);
+    if (selectForStudy) onCueSelect?.(cue);
     if (videoRef.current) {
       videoRef.current.currentTime = cue.startMs / 1000;
       void videoRef.current.play().catch(() => undefined);
@@ -322,6 +326,16 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
       else pendingYouTubeSeek.current = seconds;
     }
   }
+
+  useImperativeHandle(playbackControls, () => ({
+    listenToCue(id) {
+      const index = cues.findIndex((cue) => cue.id === id);
+      if (index >= 0) {
+        seekToCue(cues[index], index, false);
+        youtubePlayer.current?.playVideo();
+      }
+    },
+  }));
 
   function updateActiveCue(seconds = videoRef.current?.currentTime ?? 0) {
     setCurrentTime(seconds);
@@ -437,7 +451,7 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
                 onClick={() => void translateCue(currentCue)}>
                 {translatingCue === currentCue.id ? "Đang dịch…" : "Dịch câu này"}
               </button>)}
-          <a href="#lesson-study-tools" className="secondary-button" onClick={() => onCueSelect?.(currentCue)}>Học câu này</a>
+          <button type="button" className="secondary-button" onClick={() => (onStudyCue ?? onCueSelect)?.(currentCue)}>Học câu này</button>
         </div>
       )}
       {youtube && cues.length > 0 && youtubeControlsUnavailable && <p className="media-player-status" role="status">YouTube seeking is unavailable. You can still select a sentence to study.</p>}
