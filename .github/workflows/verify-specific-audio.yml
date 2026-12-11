@@ -1,0 +1,35 @@
+name: Verify approved video preparation
+on:
+  push:
+    branches: [research/verify-audio-95nepmw5ghc]
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Prepare the configured video once
+        run: |
+          node --input-type=module <<'JS'
+          import { setTimeout as delay } from 'node:timers/promises';
+          const base = 'https://lingua-flow-3h5h.vercel.app/api/video-lesson';
+          const id = '95NEPMw5ghc';
+          const head = await fetch(base, { method: 'HEAD', signal: AbortSignal.timeout(10000) });
+          const mode = head.headers.get('x-linguaflow-caption-mode');
+          console.log('Caption provider:', mode);
+          const probe = await fetch(base + '?job=invalid-verification-token', { method: 'POST', signal: AbortSignal.timeout(10000) });
+          const status = (await probe.json()).code;
+          console.log('Audio configuration:', status);
+          if (mode !== 'youtube-native' || status !== 'audio_expired') process.exit(1);
+          let response = await fetch(base + '?id=' + id, { method: 'POST', signal: AbortSignal.timeout(115000) });
+          let result = await response.json();
+          const end = Date.now() + 180000;
+          while (response.status === 202 && result.job && Date.now() < end) {
+            await delay(5000);
+            response = await fetch(base + '?job=' + encodeURIComponent(result.job), { method: 'POST', signal: AbortSignal.timeout(10000) });
+            result = await response.json();
+          }
+          const valid = Array.isArray(result.cues) && result.cues.length > 0 && result.cues.every(cue => cue.text?.trim() && cue.startMs >= 0 && cue.endMs > cue.startMs);
+          console.log('Video:', id, 'HTTP:', response.status, 'code:', result.code ?? 'none', 'cues:', result.cues?.length ?? 0, 'audio:', result.generatedFromAudio === true);
+          if (!response.ok || !valid || result.generatedFromAudio !== true) process.exitCode = 1;
+          JS
