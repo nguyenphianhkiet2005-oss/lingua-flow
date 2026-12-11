@@ -27,19 +27,22 @@ function cacheId(packId: string, revision: string, sourceLanguage: string, targe
   return `translation:${packId}:${revision}:${sourceLanguage}:${targetLanguage}:${sentence}`;
 }
 
-async function createPipeline(onProgress?: TranslationProgress): Promise<TranslationPipeline> {
+async function createPipeline(onProgress?: TranslationProgress, preferWasm = false): Promise<TranslationPipeline> {
   const pack = getLanguagePack("en-vi-optima-mt");
   if (!pack) throw new Error("The English-Vietnamese translation pack is not registered.");
   const detected = detectLanguagePackRuntime();
   if (detected === "unsupported-device") throw new Error("This device does not expose WebAssembly or WebGPU for local translation.");
-  activeRuntime = detected;
   const { pipeline } = await import("@huggingface/transformers");
-  const options = {
-    dtype: "q8" as const,
-    ...(detected === "webgpu" ? { device: "webgpu" as const } : {}),
-    progress_callback: onProgress,
-  };
-  const translator = await pipeline("translation", pack.modelId, options);
+  let runtime: LanguagePackRuntime = preferWasm ? "wasm" : detected;
+  let translator;
+  try {
+    translator = await pipeline("translation", pack.modelId, { dtype: "q8", device: runtime, progress_callback: onProgress });
+  } catch (error) {
+    if (runtime !== "webgpu" || typeof WebAssembly === "undefined") throw error;
+    runtime = "wasm";
+    translator = await pipeline("translation", pack.modelId, { dtype: "q8", device: runtime, progress_callback: onProgress });
+  }
+  activeRuntime = runtime;
   return async (text: string) => {
     const output = await translator(text);
     return Array.isArray(output) ? output as Array<{ translation_text?: string }> : [];
@@ -99,7 +102,19 @@ async function runTranslation(input: {
     throw error;
   });
   const translator = await pipelinePromise;
-  const inference = inferenceQueue.then(() => translator(input.sentence));
+  const inference = inferenceQueue.then(async () => {
+    const current = await (pipelinePromise ?? Promise.resolve(translator));
+    try {
+      return await current(input.sentence);
+    } catch (error) {
+      if (activeRuntime !== "webgpu" || typeof WebAssembly === "undefined") throw error;
+      pipelinePromise = createPipeline(input.onProgress, true).catch((failure) => {
+        pipelinePromise = null;
+        throw failure;
+      });
+      return (await pipelinePromise)(input.sentence);
+    }
+  });
   inferenceQueue = inference.then(() => undefined, () => undefined);
   const [result] = await inference;
   const translation = result?.translation_text?.trim();
