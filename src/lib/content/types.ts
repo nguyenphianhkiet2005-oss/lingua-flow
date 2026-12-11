@@ -55,12 +55,17 @@ export interface ContentPassport {
 
 export interface Exercise {
   id: string;
+  objectiveIds?: string[];
   domain: ObjectiveDomain;
   prompt: string;
   type: "multiple_choice" | "short_answer" | "true_false";
   choices?: string[];
   answer: string;
+  acceptedAnswers?: string[];
   explanation: string;
+  distractorExplanations?: Record<string, string>;
+  required?: boolean;
+  difficulty?: CEFRLevel;
 }
 
 export interface VocabularyEntry {
@@ -78,6 +83,9 @@ export interface Lesson {
   difficulty: ContentDifficulty;
   level?: CEFRLevel;
   system?: LearningSystem;
+  courseId?: string;
+  unitId?: string;
+  prerequisites?: string[];
   estimatedMinutes: number;
   languageObjectives: LanguageObjective[];
   subjectObjectives: SubjectObjective[];
@@ -133,6 +141,9 @@ export interface MasteryEvidence {
   attempted: number;
   observedAt: string;
   notes?: string;
+  attemptId?: string;
+  confidence?: "insufficient" | "limited" | "moderate" | "strong";
+  evidenceCoverage?: number;
 }
 
 export interface LearnerProgress {

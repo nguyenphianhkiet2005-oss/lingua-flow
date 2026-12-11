@@ -11,6 +11,7 @@ import { dailyNewsDrafts, getPublishedNews, validateNewsDraftForPublication } fr
 import { applyLocalReviewDecision, inspectLessonForReview } from "../src/lib/content/review-workflow.ts";
 import { diagnosticQuestions, scoreDiagnostic } from "../src/lib/learning/diagnostic.ts";
 import { createLessonAttempt, recordAttemptAnswer, submitLessonAttempt } from "../src/lib/academy/attempts.ts";
+import { validateCatalogContent } from "../src/lib/academy/validate-content.ts";
 
 test("prototype lesson keeps language and subject objectives separate", () => {
   const lesson = createDualMasteryPrototypeLesson();
@@ -244,4 +245,23 @@ test("lesson attempts preserve history and reject incomplete submission", () => 
   assert.equal(submitted.status, "submitted");
   assert.equal(retry.status, "in_progress");
   assert.notEqual(submitted.id, retry.id);
+});
+
+test("assessment reports objective evidence and honest not-assessed state", () => {
+  const lesson = createDualMasteryPrototypeLesson();
+  const blank = assessDualMastery(lesson, []);
+  assert.equal(blank.language.score, undefined);
+  assert.equal(blank.confidence, "insufficient");
+  assert.match(blank.warnings.join(" "), /Not assessed/);
+  const result = assessDualMastery(lesson, [{ exerciseId: "lang-ex-001", answer: "Able to be replaced naturally" }]);
+  assert.equal(result.language.evidence[0]?.objectiveId, "lang-vocab-001");
+  assert.equal(result.subject.evidence.length, 0);
+});
+
+test("catalog validation catches broken objective and course relationships", () => {
+  const lesson = createDualMasteryPrototypeLesson();
+  const course = { id: "course", version: 1, title: "Course", description: "", subject: "Science", language: "English", units: [{ id: "unit", version: 1, title: "Unit", courseId: "wrong", lessons: [lesson] }], levelRange: ["A1"] as ("A1")[] };
+  const result = validateCatalogContent([course], [lesson]);
+  assert.equal(result.valid, false);
+  assert.match(result.errors.join(" "), /Broken unit relationship/);
 });

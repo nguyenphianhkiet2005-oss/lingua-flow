@@ -3,6 +3,14 @@
 **Updated:** 2026-12-10 (catalog, route-boundary, and diagnostic remediation pass)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## CTO blueprint integration pass (2026-12-10)
+
+- Content contracts now support objective-linked exercises, accepted answers, required activities, difficulty, course/unit references, prerequisites, and richer mastery evidence.
+- \`dual-mastery.ts\` now reports \`Not assessed\` as an undefined score when no valid answer exists, deduplicates responses, ignores unknown exercise IDs, links evidence only to referenced objectives, reports completion/evidence coverage/confidence, and marks subject mastery not applicable when no subject objectives exist.
+- Catalog exercises are linked to the lesson's language or subject objective and General English excludes subject exercises.
+- Added catalog validation for duplicate IDs, broken course/unit relationships, invalid levels, missing objectives, invalid exercise references, missing explanations, and invalid answers.
+- Lesson attempt lifecycle and local preview are implemented; unified IndexedDB authority, legacy migration, full Teacher planning, and premium UI/UX remain partial and are not marked complete.
+
 ## Milestone status
 
 | Phase | Status | Evidence / boundary |
