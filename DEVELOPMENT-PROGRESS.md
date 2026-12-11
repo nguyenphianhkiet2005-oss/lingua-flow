@@ -267,3 +267,8 @@ Daily News is implemented as a source-aware, review-gated queue, not as live new
 - `npm.cmd run build:extension`: **passed**.
 - `git diff --check`: **passed** with normal line-ending warnings only.
 - Browser: `/preview`, `/teacher`, and a draft lesson rendered on localhost:3000. Founder Preview navigation and filters were exercised; preview had no horizontal overflow at 360, 768, and 1440px in the browser check. Dark mode toggle changed to Light mode. Offline remains blocked in integrated automation and is not claimed complete.
+
+## Offline connection notice
+
+- Supported routes show a dedicated offline notice with a retry link when navigation fails. User-specific pages and API responses are excluded from the service worker cache. Previously fetched public static assets can be served from that cache during a network failure.
+- The service worker regression test exercises install, disconnection, asset reuse, sensitive-request exclusions, and recovery. Production Chrome verification remains pending.

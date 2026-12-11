@@ -14,6 +14,11 @@ This file records commands actually run for the current milestone. Results must 
 
 The content foundation suite covers schema shape, publication rejection/approval, Dual Mastery scoring, registry filtering, and consent-aware progress sync. Academy browser flows and responsive states must be reported only after they are exercised.
 
+## Offline notice verification
+
+- `npm.cmd test` passed 59/59, including simulated worker install, offline navigation, cached static assets, API and credential exclusions, and recovery. TypeScript passed.
+- Turbopack could not create a junction in the restricted workspace. The webpack fallback could not resolve Google Fonts. Local Chrome did not start its debugging endpoint, so a new production build and live offline browser check remain unverified.
+
 ## Browser smoke verification
 
 Correction pass: \`npm.cmd test\` passed 56/56, including lesson attempt lifecycle and incomplete submission regression coverage. \`npm.cmd run build:extension\` also passed. Full multi-viewport visual and live authorization-backed review evidence remains limited to the browser states actually exercised.

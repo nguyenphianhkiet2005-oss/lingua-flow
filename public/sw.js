@@ -1,16 +1,17 @@
 importScripts("/sw-policy.js");
 
-const CACHE_NAME = "linguaflow-shell-v2";
-const SHELL = ["/", "/manifest.webmanifest"];
-const { isAllowedNavigation, isCacheableRequest, isPublicResponse, cachePrefix } = self.LinguaFlowSWPolicy;
+const CACHE_NAME = "linguaflow-shell-v3";
+const OFFLINE_PAGE = "/offline.html";
+const { isOfflineNavigation, isCacheableRequest, isPublicResponse, cachePrefix } = self.LinguaFlowSWPolicy;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then(async (cache) => {
-    for (const path of SHELL) {
-      const request = new Request(path, { credentials: "omit" });
-      const response = await fetch(request);
-      if (response.ok && isPublicResponse(response)) await cache.put(request, response);
+    const request = new Request(OFFLINE_PAGE, { credentials: "omit", cache: "reload" });
+    const response = await fetch(request);
+    if (!response.ok || response.redirected || !isPublicResponse(response)) {
+      throw new Error("The offline page could not be installed.");
     }
+    await cache.put(request, response);
   }).then(() => self.skipWaiting()));
 });
 
@@ -20,16 +21,24 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const request = event.request;
-  const navigationFallback = request.mode === "navigate" && isAllowedNavigation(new URL(request.url));
-  if (!isCacheableRequest(request) && !navigationFallback) return;
-  event.respondWith(fetch(request).then((response) => {
-    if (isCacheableRequest(request) && response.ok && isPublicResponse(response)) {
+  if (isOfflineNavigation(request)) {
+    event.respondWith(fetch(request).catch(async () => {
+      const cache = await caches.open(CACHE_NAME);
+      return (await cache.match(OFFLINE_PAGE)) ?? Response.error();
+    }));
+    return;
+  }
+  if (!isCacheableRequest(request)) return;
+  const network = fetch(request);
+  event.waitUntil(network.then(async (response) => {
+    if (response.ok && !response.redirected && isPublicResponse(response)) {
       const copy = response.clone();
-      void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+      const cache = await caches.open(CACHE_NAME);
+      await cache.put(request, copy);
     }
-    return response;
-  }).catch(async () => {
-    if (request.mode !== "navigate") throw new Error("Network unavailable for a non-navigation asset.");
-    return (await caches.match(request)) || (await caches.match("/"));
+  }).catch(() => {}));
+  event.respondWith(network.catch(async () => {
+    const cache = await caches.open(CACHE_NAME);
+    return (await cache.match(request)) ?? Response.error();
   }));
 });

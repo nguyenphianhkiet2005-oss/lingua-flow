@@ -18,13 +18,20 @@
     return !/(?:private|no-store|no-cache)/i.test(cacheControl) && !response.headers.has("set-cookie");
   }
 
+  function isOfflineNavigation(request) {
+    const url = new URL(request.url);
+    return request.method === "GET" && request.mode === "navigate" &&
+      url.origin === scope.location.origin && isAllowedNavigation(url) &&
+      !blockedExtensions.test(url.pathname) && !blockedQueryKeys.test(url.search);
+  }
+
   function isCacheableRequest(request) {
     const url = new URL(request.url);
     if (request.method !== "GET" || url.origin !== scope.location.origin || hasCredentials(request, url)) return false;
     if (blockedPrefixes.some((prefix) => url.pathname.startsWith(prefix)) || blockedExtensions.test(url.pathname)) return false;
-    if (request.mode === "navigate") return isAllowedNavigation(url) && request.credentials === "omit";
+    if (request.mode === "navigate") return false;
     return assetPrefixes.some((prefix) => url.pathname.startsWith(prefix)) || url.pathname === "/favicon.ico" || url.pathname === "/manifest.webmanifest";
   }
 
-  scope.LinguaFlowSWPolicy = { isAllowedNavigation, isCacheableRequest, isPublicResponse, cachePrefix: "linguaflow-" };
+  scope.LinguaFlowSWPolicy = { isOfflineNavigation, isCacheableRequest, isPublicResponse, cachePrefix: "linguaflow-" };
 })(self);

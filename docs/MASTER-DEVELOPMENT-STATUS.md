@@ -45,4 +45,4 @@ P0 cache and review workflow remediation is implemented and covered by tests. P1
 
 ## Next safe implementation task
 
-Run a clean production-browser offline verification, then continue with reviewed, rights-cleared Daily News source intake and editorial enrichment of the 57 draft lessons. Keep all drafts unpublished until human review.
+The service worker now shows a dedicated connection notice with a retry link for supported routes and can reuse previously cached public static assets. The worker-level test simulates a disconnection and recovery. Complete the production Chrome offline check before claiming browser verification, then continue with rights-cleared Daily News intake and editorial enrichment. Draft publication remains gated on human review.

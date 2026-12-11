@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { createContext, runInContext } from "node:vm";
 import { assessDualMastery, createDualMasteryPrototypeLesson } from "../src/lib/content/dual-mastery.ts";
 import { getPublishedLessons, validateLessonForPublication } from "../src/lib/content/copyright-guard.ts";
 import { createContentRegistry, publishReviewedLesson } from "../src/lib/content/registry.ts";
@@ -162,14 +163,77 @@ test("PWA shell is production-only and excludes user data from the cache", () =>
   assert.equal(manifest.display, "standalone");
   assert.match(policy, /request\.method !== "GET"/);
   assert.match(policy, /credentials === "include"|authorization|cookie/i);
-  assert.match(policy, /request\.credentials === "omit"/);
+  assert.match(policy, /request\.mode === "navigate"\) return false/);
   assert.match(policy, /no-store|private/i);
   assert.doesNotMatch(worker, /cache\.addAll/);
   assert.match(worker, /credentials: "omit"/);
   assert.doesNotMatch(worker, /SHELL = \["\/", "\/dashboard"/);
-  assert.match(worker, /request\.mode !== "navigate"/);
+  assert.match(worker, /isOfflineNavigation\(request\)/);
+  assert.match(worker, /cache\.match\(OFFLINE_PAGE\)/);
   assert.doesNotMatch(worker, /localStorage|indexedDB|model/i);
   assert.match(register, /NODE_ENV !== "production"/);
+});
+
+test("service worker serves an offline notice and only reuses public assets", async () => {
+  const origin = "https://linguaflow.example";
+  const handlers = new Map<string, (event: Record<string, unknown>) => void>();
+  const entries = new Map<string, Response>();
+  const key = (input: string | Request) => typeof input === "string" ? new URL(input, origin).href : input.url;
+  let offline = false;
+  const context = createContext({
+    URL, Response,
+    Request: class extends Request {
+      constructor(path: string, init: RequestInit) {
+        super(new URL(path, origin), init);
+      }
+    },
+    self: {
+      location: { origin },
+      skipWaiting: () => {},
+      addEventListener: (name: string, listener: (event: Record<string, unknown>) => void) => handlers.set(name, listener),
+    },
+    caches: {
+      open: async () => ({
+        put: async (input: Request, response: Response) => { entries.set(key(input), response); },
+        match: async (input: string | Request) => entries.get(key(input))?.clone(),
+      }),
+    },
+    fetch: async (request: Request) => {
+      if (offline) throw new TypeError("Network unavailable");
+      return new Response(new URL(request.url).pathname === "/offline.html"
+        ? fs.readFileSync("public/offline.html", "utf8")
+        : "online response");
+    },
+    importScripts: () => runInContext(fs.readFileSync("public/sw-policy.js", "utf8"), context),
+  });
+  runInContext(fs.readFileSync("public/sw.js", "utf8"), context);
+  function dispatch(name: string, request?: Partial<Request>) {
+    let response: Promise<Response> | undefined;
+    const lifetime: Promise<unknown>[] = [];
+    handlers.get(name)?.({ request, waitUntil: (promise: Promise<unknown>) => lifetime.push(promise),
+      respondWith: (promise: Promise<Response>) => { response = promise; } });
+    return { response, done: Promise.all(lifetime) };
+  }
+  const navigation = (path: string): Partial<Request> => ({
+    url: new URL(path, origin).href, method: "GET", mode: "navigate", credentials: "include",
+  });
+  await dispatch("install").done;
+  const dashboard = navigation("/dashboard");
+  assert.equal(await (await dispatch("fetch", dashboard).response)?.text(), "online response");
+  const script = new Request(origin + "/_next/static/app.js");
+  const onlineAsset = dispatch("fetch", script);
+  assert.equal(await (await onlineAsset.response)?.text(), "online response");
+  await onlineAsset.done;
+
+  offline = true;
+  assert.match((await (await dispatch("fetch", dashboard).response)?.text()) ?? "", /Connection unavailable/);
+  assert.equal(await (await dispatch("fetch", script).response)?.text(), "online response");
+  assert.equal(dispatch("fetch", navigation("/api/ai-tutor")).response, undefined);
+  assert.equal(dispatch("fetch", navigation("/dashboard?access_token=example")).response, undefined);
+  assert.equal(dispatch("fetch", new Request(origin + "/_next/static/app.js", { credentials: "include" })).response, undefined);
+  assert.deepEqual([...entries.keys()], [origin + "/offline.html", script.url]);
+  offline = false;
+  assert.equal(await (await dispatch("fetch", dashboard).response)?.text(), "online response");
 });
 
 test("sync preview requires consent and confirmation before upload", () => {
