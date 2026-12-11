@@ -28,6 +28,21 @@ jobs:
             await page.waitForURL('**/learn/lesson-*');
             const tutor = page.locator('.ai-tutor');
             await tutor.getByRole('heading', { name: 'Học từng câu' }).waitFor();
+            const layout = page.locator('.learn-workspace .workspace');
+            for (const [width, columns] of [[390, 1], [1440, 2]]) {
+              await page.setViewportSize({ width, height: 900 });
+              for (const colorScheme of ['light', 'dark']) {
+                await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+                await page.waitForFunction((theme) => document.querySelector('.theme-root')?.getAttribute('data-theme') === theme, colorScheme);
+                const count = await layout.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+                assert.equal(count, columns, 'Unexpected column count');
+                assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+                assert(await tutor.locator('.ai-action-grid button').first().evaluate(el => el.getBoundingClientRect().height >= 44));
+                console.log('Layout passed:', width, colorScheme, columns + ' columns');
+              }
+            }
+            await tutor.getByRole('button', { name: 'Lưu câu' }).click();
+            await tutor.getByRole('button', { name: 'Đã lưu' }).waitFor();
             for (const tool of ['Từ vựng', 'Ngữ pháp', 'Cấu trúc câu', 'Cách diễn đạt', 'Luyện tập']) {
               await tutor.getByRole('button', { name: tool, exact: true }).click();
               await tutor.locator('.ai-tutor-result').waitFor();
