@@ -204,7 +204,10 @@ The next highest-value phase is browser restart/quota testing for generated medi
 ## Curriculum systems and premium UX foundation (2026-12-10)
 
 - Extended content contracts with CEFR `A0`–`C2`, four learning systems (`General English`, `Professional English`, `World Knowledge`, `Daily News`), course availability, and career tags.
-- Added an actual General English A0–A2 course with nine original draft lessons across three level units. Existing Technology/Cybersecurity, Business, and Science courses remain available and are labeled with their system and level range.
+- Expanded the Founder Preview catalog to 57 original draft records. General English now spans A0–C2, with five draft lessons each at A0, A1, and A2; Technology/Cybersecurity, Business, and Science inventories remain available. All remain pending review and are not published.
+- Replaced subject-based lesson URL heuristics with catalog course/lesson relationship helpers, and added route regression coverage for direct General English B1–C2, Finance, and Healthcare lesson links.
+- Added a Next.js 16 `src/proxy.ts` local-host boundary for draft preview surfaces; non-local requests receive a no-store 404 rather than exposing pending content.
+- Added an honest lesson language-toolkit surface that renders structured editorial fields when present and explicitly reports when grammar, pronunciation, vocabulary, or real-world application enrichment is still pending.
 - Added explicit Coming Soon curriculum metadata for IT, Cybersecurity, AI, Business, Finance, Healthcare, Science, History, Law, Engineering, Travel, Academic English, Psychology, Culture, Daily Life, and Career Development. No empty course is presented as ready.
 - Added a Daily News draft queue contract with source URL, event/update dates, rights note, level text, Vietnamese explanation, vocabulary, grammar, Dual Mastery quiz, and Why Does It Matter fields. The current queue intentionally has no published news until verification and human review.
 - Expanded Personal Teacher preferences to level, occupation, interests, goal, subject, and daily minutes; recommendations filter real local lessons and remain transparent rather than claiming unsupported mastery.

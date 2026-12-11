@@ -28,7 +28,7 @@ The product is free, ad-free, privacy-first, and usable without an account. No p
 
 The learner experience is organized into four connected systems:
 
-- **General English:** A0–A2 foundation for learners who are starting from zero or rebuilding confidence.
+- **General English:** A0–C2 progression for learners who are starting from zero or building advanced confidence.
 - **Professional English:** B1–C2 career, academic, and specialist communication.
 - **World Knowledge:** subject learning through English across technology, cybersecurity, AI, business, finance, healthcare, science, history, law, engineering, psychology, culture, and related fields.
 - **Daily News:** source-aware editorial learning with event date, update date, level-specific English, Vietnamese explanation, vocabulary, grammar, Dual Mastery quiz, and Why Does It Matter.
@@ -67,7 +67,7 @@ Regression coverage, privacy/security/copyright audits, export/import, static-de
 
 ## 4. Current implementation boundary
 
-The Academy, Founder Preview, Daily Knowledge, Personal Teacher, content registry, publication gate, local progress repository, and sync preview are implemented as local-first foundations. The current 51-lesson set is draft content and intentionally does not appear in a published catalog. Maintainer review UI, full adaptive scheduling, verified external source curation, and cloud sync are not claimed complete. Founder Preview is a local study path and does not approve content.
+The Academy, Founder Preview, Daily Knowledge, Personal Teacher, content registry, publication gate, local progress repository, and sync preview are implemented as local-first foundations. The current 57-record set is draft content and intentionally does not appear in a published catalog. Maintainer review UI, full adaptive scheduling, verified external source curation, and cloud sync are not claimed complete. Founder Preview is a local study path and does not approve content. Direct preview lesson routes are protected by the Next.js 16 `proxy` boundary on non-local hosts and resolve lessons only through their catalog course relationship.
 
 The existing [LINGUAFLOW-TECHNICAL-SPECIFICATION.md](./LINGUAFLOW-TECHNICAL-SPECIFICATION.md) and [DEVELOPMENT-ROADMAP.md](./DEVELOPMENT-ROADMAP.md) are legacy references for the earlier video-learning roadmap. They remain in the repository for historical and implementation context.
 

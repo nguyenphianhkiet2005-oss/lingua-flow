@@ -38,7 +38,7 @@ export interface DiagnosticResult {
 const levels: CEFRLevel[] = ["A0", "A1", "A2", "B1", "B2", "C1", "C2"];
 
 // Two independently scored questions per level create a progression signal rather than an average score.
-export const diagnosticQuestions: DiagnosticQuestion[] = [
+const rawDiagnosticQuestions: DiagnosticQuestion[] = [
   { id: "diag-a0-grammar", skill: "grammar", level: "A0", kind: "choice", prompt: "Choose the complete sentence.", choices: ["I am a student.", "I student.", "Am student I."], answer: "I am a student.", explanation: "A basic sentence needs a subject and the verb be." },
   { id: "diag-a0-vocabulary", skill: "vocabulary", level: "A0", kind: "choice", prompt: "Choose the word for a place where you live.", choices: ["home", "blue", "run"], answer: "home", explanation: "Home is the place where a person lives." },
   { id: "diag-a1-grammar", skill: "grammar", level: "A1", kind: "choice", prompt: "She ___ to work by bus every day.", choices: ["go", "goes", "going"], answer: "goes", explanation: "Third-person singular present verbs take -s here." },
@@ -57,6 +57,13 @@ export const diagnosticQuestions: DiagnosticQuestion[] = [
   { id: "diag-writing-guided", skill: "writing", level: "B1", kind: "guided", prompt: "Writing check: describe your learning goal in two English sentences.", choices: [], explanation: "Writing requires a rubric or human review and is not auto-scored." },
   { id: "diag-speaking-guided", skill: "speaking", level: "B1", kind: "guided", prompt: "Speaking check: explain your daily routine aloud for 30 seconds.", choices: [], explanation: "Speaking is not scored without a verified speech assessment path." },
 ];
+
+/** Deterministically rotates options so the correct answer is not always in the same position. */
+export const diagnosticQuestions: DiagnosticQuestion[] = rawDiagnosticQuestions.map((question, index) => {
+  if (question.choices.length < 2) return question;
+  const offset = index % question.choices.length;
+  return { ...question, choices: [...question.choices.slice(offset), ...question.choices.slice(0, offset)] };
+});
 
 function hasAttempt(value: string | undefined): boolean {
   return typeof value === "string" && value.trim().length > 0;

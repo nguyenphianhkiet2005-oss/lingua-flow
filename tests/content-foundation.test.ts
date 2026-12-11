@@ -5,7 +5,7 @@ import { assessDualMastery, createDualMasteryPrototypeLesson } from "../src/lib/
 import { getPublishedLessons, validateLessonForPublication } from "../src/lib/content/copyright-guard.ts";
 import { createContentRegistry, publishReviewedLesson } from "../src/lib/content/registry.ts";
 import { mergeProgressAfterConfirmation, previewProgressSync } from "../src/lib/content/sync-boundary.ts";
-import { academyCourses, comingSoonCurricula, getAllDraftLessons, learningSystems } from "../src/lib/academy/catalog.ts";
+import { academyCourses, comingSoonCurricula, getAllDraftLessons, getCourseIdForLesson, getLessonForCourse, learningSystems } from "../src/lib/academy/catalog.ts";
 import { dailyNewsDrafts, getPublishedNews, validateNewsDraftForPublication } from "../src/lib/news/daily-news.ts";
 import { applyLocalReviewDecision, inspectLessonForReview } from "../src/lib/content/review-workflow.ts";
 import { diagnosticQuestions, scoreDiagnostic } from "../src/lib/learning/diagnostic.ts";
@@ -119,6 +119,13 @@ test("diagnostic assessment reports observed evidence without claiming certifica
   assert.equal(result.answered, 14);
 });
 
+test("diagnostic answer positions are distributed and answer values remain valid", () => {
+  const answeredQuestions = diagnosticQuestions.filter((question) => question.answer);
+  const positions = answeredQuestions.map((question) => question.choices.indexOf(question.answer as string));
+  assert.ok(answeredQuestions.every((question, index) => positions[index] >= 0 && positions[index] < question.choices.length));
+  assert.ok(new Set(positions).size >= 2);
+});
+
 test("diagnostic does not promote a learner past the first failed evidence level", () => {
   const answers = Object.fromEntries(diagnosticQuestions.filter((question) => question.answer).map((question) => [question.id, question.level === "A0" ? question.answer as string : question.choices[1] ?? "invalid"]));
   const result = scoreDiagnostic(answers);
@@ -171,12 +178,27 @@ test("sync preview requires consent and confirmation before upload", () => {
   assert.deepEqual(merged.completedExerciseIds.sort(), ["lang-ex-001", "subject-ex-001"]);
 });
 
-test("academy exposes General English A0-A2 and explicit learning systems", () => {
+test("academy exposes the expanded General English catalog and explicit learning systems", () => {
   const general = academyCourses.find((course) => course.id === "general-english");
-  assert.deepEqual(general?.levelRange, ["A0", "A1", "A2"]);
+  assert.deepEqual(general?.levelRange, ["A0", "A1", "A2", "B1", "B2", "C1", "C2"]);
   assert.equal(general?.status, "available");
-  assert.equal(general?.units.reduce((count, unit) => count + unit.lessons.length, 0), 9);
+  const byLevel = new Map(general?.units.map((unit) => [unit.id.slice(-2).toUpperCase(), unit.lessons.length]));
+  assert.equal(byLevel.get("A0"), 5);
+  assert.equal(byLevel.get("A1"), 5);
+  assert.equal(byLevel.get("A2"), 5);
+  assert.ok((general?.units.reduce((count, unit) => count + unit.lessons.length, 0) ?? 0) >= 23);
   assert.deepEqual(learningSystems.map((system) => system.id), ["general_english", "professional_english", "world_knowledge", "daily_news"]);
+});
+
+test("every draft lesson resolves through its catalog course relationship", () => {
+  const lessons = getAllDraftLessons();
+  assert.ok(lessons.length >= 30);
+  for (const lesson of lessons) {
+    const courseId = getCourseIdForLesson(lesson.id);
+    assert.ok(courseId, `missing course for ${lesson.id}`);
+    assert.equal(getLessonForCourse(courseId as string, lesson.id)?.id, lesson.id);
+  }
+  assert.equal(getLessonForCourse("general-english", "draft-computer-systems"), undefined);
 });
 
 test("unfinished curricula and news never masquerade as available content", () => {

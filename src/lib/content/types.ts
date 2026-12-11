@@ -63,6 +63,13 @@ export interface Exercise {
   explanation: string;
 }
 
+export interface VocabularyEntry {
+  term: string;
+  translation: string;
+  pronunciation: string;
+  example: string;
+}
+
 export interface Lesson {
   id: string;
   version: number;
@@ -75,6 +82,14 @@ export interface Lesson {
   languageObjectives: LanguageObjective[];
   subjectObjectives: SubjectObjective[];
   originalContent: string;
+  vietnameseExplanation?: string;
+  vocabularyEntries?: VocabularyEntry[];
+  pronunciationGuide?: string;
+  grammarNotes?: string;
+  sentenceStructure?: string;
+  practicalExamples?: string[];
+  realWorldApplication?: string;
+  reviewActivities?: string[];
   exercises: Exercise[];
   sourceReferences: SourceReference[];
   contentPassport: ContentPassport;
