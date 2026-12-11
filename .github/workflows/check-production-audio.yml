@@ -1,0 +1,22 @@
+name: Check production audio configuration
+on:
+  push:
+    branches: [research/check-production-audio]
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Inspect public video endpoint without starting any audio jobs
+        run: |
+          node --input-type=module <<'JS'
+          const base = 'https://lingua-flow-3h5h.vercel.app/api/video-lesson';
+          const head = await fetch(base, { method: 'HEAD', signal: AbortSignal.timeout(10000) });
+          const mode = head.headers.get('x-linguaflow-caption-mode');
+          const probe = await fetch(base + '?job=invalid-verification-token', { method: 'POST', signal: AbortSignal.timeout(10000) });
+          const { code } = await probe.json();
+          console.log('Production caption mode:', head.status, mode);
+          console.log('Production audio configuration:', probe.status, code);
+          if (head.status !== 204 || !['catalog', 'youtube-native'].includes(mode) || !['audio_disabled', 'audio_expired'].includes(code)) process.exitCode = 1;
+          JS
