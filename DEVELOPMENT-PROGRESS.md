@@ -9,7 +9,7 @@ Updated: 2026-12-10
 - Added activity-based dashboard momentum: XP, achievements, and streak are derived from non-sample review/session records only.
 - Added a production-only PWA manifest and same-origin shell service worker. It does not cache user data, media, or model weights; complete offline lesson/media coverage remains unverified.
 - Strengthened Daily News publication validation so status/source/date alone cannot publish an incomplete item; rights, level-specific English, Vietnamese explanation, vocabulary, and quiz fields are required.
-- Latest verified commits: `6a00da3`, `511ca2f`, `614e4d4`, `b420bdc`, `c0d387f`, `aba656a`; `main` is synchronized with `origin/main`.
+- Latest verified commit: `f2237d4`; `main` is synchronized with `origin/main`.
 
 ## Open-source foundation Phase 1 (2026-12-10)
 
