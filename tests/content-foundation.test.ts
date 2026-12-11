@@ -84,31 +84,60 @@ test("content registry keeps drafts out and publishes only reviewed lessons", ()
 });
 
 test("local review workflow blocks approval when publication requirements are missing", () => {
-  const lesson = createDualMasteryPrototypeLesson();
+  const prototype = createDualMasteryPrototypeLesson();
+  const lesson = { ...prototype, contentPassport: { ...prototype.contentPassport, rightsGranted: "" } };
   assert.equal(inspectLessonForReview(lesson).publishable, false);
   assert.throws(() => applyLocalReviewDecision(lesson, {
     lessonId: lesson.id,
+    previousStatus: lesson.reviewStatus,
     decision: "approved",
     reviewerId: "maintainer",
+    reviewContext: "founder_preview",
     notes: "Attempted before rights review.",
     reviewedAt: new Date().toISOString(),
   }), /cannot be approved/);
 });
 
+test("local review workflow applies a valid explicit approval after metadata is complete", () => {
+  const lesson = createDualMasteryPrototypeLesson();
+  const reviewable = { ...lesson, contentPassport: { ...lesson.contentPassport, rightsGranted: "Original content owned by LinguaFlow contributors." } };
+  const result = applyLocalReviewDecision(reviewable, { lessonId: reviewable.id, previousStatus: "pending_review", decision: "approved", reviewerId: "maintainer", reviewContext: "founder_preview", notes: "Human review confirmed original rights and objectives.", reviewedAt: "2026-12-10T12:00:00.000Z" });
+  assert.equal(result.reviewStatus, "approved");
+});
+
+test("local review workflow rejects stale and invalid transitions", () => {
+  const lesson = createDualMasteryPrototypeLesson();
+  const base = { lessonId: lesson.id, previousStatus: lesson.reviewStatus, reviewerId: "maintainer", reviewContext: "founder_preview" as const, notes: "Reviewed.", reviewedAt: "2026-12-10T12:00:00.000Z" };
+  assert.throws(() => applyLocalReviewDecision(lesson, { ...base, decision: "pending_review" }), /Invalid review transition/);
+  assert.throws(() => applyLocalReviewDecision(lesson, { ...base, previousStatus: "rejected", decision: "rejected" }), /stale/);
+});
+
 test("diagnostic assessment reports observed evidence without claiming certification", () => {
-  const result = scoreDiagnostic(Object.fromEntries(diagnosticQuestions.map((question) => [question.id, question.answer])));
-  assert.equal(result.observedLevel, "B1");
-  assert.equal(result.confidence, "limited");
-  assert.equal(result.answered, 3);
+  const result = scoreDiagnostic(Object.fromEntries(diagnosticQuestions.filter((question) => question.answer).map((question) => [question.id, question.answer as string])));
+  assert.equal(result.suggestedLearningLevel, "B2");
+  assert.equal(result.confidence, "moderate");
+  assert.equal(result.answered, 7);
+});
+
+test("diagnostic does not assign A0 or a CEFR level to an untested learner", () => {
+  const result = scoreDiagnostic({});
+  assert.equal(result.suggestedLearningLevel, undefined);
+  assert.equal(result.confidence, "insufficient");
+  assert.equal(result.answered, 0);
 });
 
 test("PWA shell is production-only and excludes user data from the cache", () => {
   const manifest = JSON.parse(fs.readFileSync("public/manifest.webmanifest", "utf8")) as { start_url: string; display: string };
   const worker = fs.readFileSync("public/sw.js", "utf8");
+  const policy = fs.readFileSync("public/sw-policy.js", "utf8");
   const register = fs.readFileSync("src/app/components/ServiceWorkerRegister.tsx", "utf8");
   assert.equal(manifest.start_url, "/dashboard");
   assert.equal(manifest.display, "standalone");
-  assert.match(worker, /request\.method !== "GET"/);
+  assert.match(policy, /request\.method !== "GET"/);
+  assert.match(policy, /credentials === "include"|authorization|cookie/i);
+  assert.match(policy, /no-store|private/i);
+  assert.doesNotMatch(worker, /cache\.addAll/);
+  assert.match(worker, /request\.mode !== "navigate"/);
   assert.doesNotMatch(worker, /localStorage|indexedDB|model/i);
   assert.match(register, /NODE_ENV !== "production"/);
 });

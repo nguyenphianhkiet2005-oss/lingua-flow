@@ -222,3 +222,18 @@ The next highest-value phase is browser restart/quota testing for generated medi
 ### Honest limitation
 
 Daily News is implemented as a source-aware, review-gated queue, not as live news publication. No current event is fabricated or copied. A maintainer still needs to provide permitted sources and approve each story before publication. Full viewport/browser matrix evidence for the premium UI remains pending final manual capture.
+
+## Audit remediation (2026-12-10)
+
+- Replaced broad PWA response caching with an explicit public-shell allowlist in `public/sw.js` and `public/sw-policy.js`. API/auth/private responses, media, model weights, credential-bearing URLs, and non-navigation offline responses are excluded; cleanup is namespace-scoped.
+- Separated local content review into pre-review validation, explicit human decision, and post-review publication validation in `src/lib/content/review-workflow.ts`. Reviewer labels are not treated as authorization and invalid/stale transitions are blocked.
+- Replaced the three-question teacher check with a stratified A0-C2 bank covering grammar, vocabulary, and reading, plus honest guided listening/writing/speaking prompts. Untested learners have insufficient evidence rather than an invented A0 result.
+- Added Daily News source intake, structured rights metadata, date consistency checks, reviewer/version fields, content completeness checks, and a non-publishing discovery pipeline in `src/lib/news/daily-news.ts`.
+- Added [docs/reports/REQUIREMENT-TRACEABILITY.md](docs/reports/REQUIREMENT-TRACEABILITY.md); it records implementation, automated evidence, browser evidence, status, and remaining work without marking unverified work complete.
+
+### Remediation verification
+
+- `npm.cmd test`: **50 passed, 0 failed**.
+- `npm.cmd run lint`: **passed**.
+- `npx.cmd tsc --noEmit --incremental false`: **passed**.
+- Production build and offline browser verification remain to be run after this remediation change.

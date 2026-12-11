@@ -11,8 +11,8 @@
 | 2 Academy | Implemented locally | `/academy`, course and lesson routes, 30 draft lessons, language/subject exercise groups, separate answer-derived scores, local progress. |
 | 3 Learning paths | Foundation implemented | `/teacher` creates a deterministic local weekly plan and `/daily` exposes real draft lessons; review/streak integration still needs a dedicated product pass. |
 | 4 Trusted content | Implemented locally | Registry and publication gate require review, source, rights, attribution, and approval; `/content-review` records local maintainer decisions and blocks unsafe approval. |
-| 5 Daily Knowledge | Prototype implemented | `/daily` is explicit about draft status; a complete source/rights/date/level/bilingual/quiz publication validator now prevents incomplete news from appearing as published. Source curation and published feed remain incomplete. |
-| 6 Personal Teacher | Implemented locally | Local profile, optional three-question diagnostic, observed-level result, and evidence-limited recommendations; no CEFR certification claim. |
+| 5 Daily Knowledge | Editorial foundation implemented | `/daily` is explicit about draft status; source intake, structured rights, date consistency, level content, grammar/context/Why Does It Matter, bilingual quiz and reviewer publication validation prevent incomplete news from appearing as published. Source curation and published feed remain incomplete. |
+| 6 Personal Teacher | Evidence-based local prototype | Local profile, stratified A0-C2 grammar/vocabulary/reading bank, guided listening/writing/speaking prompts, observed evidence, confidence and conservative suggested level; no CEFR certification claim. |
 | 7 Integration/release | Partial | Progress repository, consent-aware sync preview, reports, static guidance, and a production-only same-origin PWA shell cache exist; cloud sync and full offline lesson/media coverage remain unverified. |
 
 ## Curriculum and UI/UX update
@@ -20,8 +20,8 @@
 - General English A0–A2: **implemented as nine original draft lessons** across A0, A1, and A2 units.
 - Professional English, World Knowledge, and Daily News: **system metadata and review-gated surfaces implemented**; only the existing specialist courses are currently available.
 - Specialist areas: **15 explicit Coming Soon labels**; no empty placeholder course is linked as available.
-- Personal Teacher: **level, occupation, interests, goal, subject, daily minutes, and optional diagnostic answers** are locally persisted and used for transparent filtering; the diagnostic reports limited-confidence observed evidence only.
-- Maintainer review: **local review queue, gate error display, reviewer notes, reject/withdraw decisions, and approval blocking** are implemented without publishing unverified content.
+- Personal Teacher: **level, occupation, interests, goal, subject, daily minutes, and optional diagnostic answers** are locally persisted and used for transparent filtering; the diagnostic reports observed evidence, confidence, weak skills and a suggested level only when enough scored evidence exists. Untested learners are not assigned A0.
+- Maintainer review: **separate pre-review validation, explicit human decision, publication validation, reviewer notes, reject/withdraw decisions, transition checks, and approval blocking** are implemented without publishing unverified content. A local reviewer label is not an authorization claim.
 - Design system: **documented and extended** with system cards, CEFR chips, editorial empty state, and reduced-motion rules.
 - Browser UI evidence: Academy and Teacher rendered after the production restart; Academy had 0 horizontal overflow at 360, 390, 768, 1024, and 1440 viewport widths; theme toggle and keyboard focus were exercised. Full cross-route screenshot capture remains pending.
 
@@ -29,6 +29,10 @@
 
 The final command results are recorded in [reports/TEST-REPORT.md](./reports/TEST-REPORT.md). Browser verification is limited to the routes and viewport states actually exercised in the current session; no live YouTube claim is made without evidence.
 
+## Audit remediation boundary
+
+P0 cache and review workflow remediation is implemented and covered by tests. P1 diagnostic and Daily News editorial foundations are implemented locally but remain bounded prototypes. The detailed requirement matrix is in [reports/REQUIREMENT-TRACEABILITY.md](./reports/REQUIREMENT-TRACEABILITY.md). No milestone is marked complete where browser, rights, or human-review evidence is missing.
+
 ## Next safe implementation task
 
-Build a maintainer-only content review surface backed by the existing deterministic publication gate, then add focused progress/review integration tests. Keep draft lessons unpublished until that workflow is reviewed.
+Run a clean production-browser offline verification, then continue with reviewed, rights-cleared Daily News source intake and controlled listening/writing/speaking assessment fixtures. Keep all drafts unpublished until human review.

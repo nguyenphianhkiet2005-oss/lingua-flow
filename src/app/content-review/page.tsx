@@ -22,7 +22,7 @@ export default function ContentReviewPage() {
 
   function saveDecision(decision: LocalReviewRecord["decision"]) {
     if (!selected) return;
-    const record: LocalReviewRecord = { lessonId: selected.id, decision, reviewerId, notes, reviewedAt: new Date().toISOString() };
+    const record: LocalReviewRecord = { lessonId: selected.id, previousStatus: selected.reviewStatus, decision, reviewerId, reviewContext: "founder_preview", notes, reviewedAt: new Date().toISOString() };
     try {
       applyLocalReviewDecision(selected, record);
       setReviews((current) => ({ ...current, [selected.id]: record }));
