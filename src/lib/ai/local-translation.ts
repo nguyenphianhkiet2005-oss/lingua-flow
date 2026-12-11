@@ -33,7 +33,9 @@ async function createPipeline(onProgress?: TranslationProgress, preferWasm = fal
   const detected = detectLanguagePackRuntime();
   if (detected === "unsupported-device") throw new Error("This device does not expose WebAssembly or WebGPU for local translation.");
   const { pipeline } = await import("@huggingface/transformers");
-  let runtime: LanguagePackRuntime = preferWasm ? "wasm" : detected;
+  const gpu = (navigator as Navigator & { gpu?: { requestAdapter: () => Promise<unknown> } }).gpu;
+  const adapter = !preferWasm && detected === "webgpu" ? await gpu?.requestAdapter().catch(() => null) : null;
+  let runtime: LanguagePackRuntime = adapter ? "webgpu" : "wasm";
   let translator;
   try {
     translator = await pipeline("translation", pack.modelId, { dtype: "q8", device: runtime, progress_callback: onProgress });
