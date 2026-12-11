@@ -77,6 +77,19 @@
 @media (max-width: 560px) { .academy-grid, .daily-grid, .academy-pillars, .teacher-principles { grid-template-columns: 1fr; }.academy-header { display: grid; gap: 14px; }.choice-grid { grid-template-columns: 1fr; margin-left: 0; }.exercise-item input { width: 100%; margin-left: 0; }.answer-feedback { margin-left: 0; }.daily-toolbar { flex-wrap: wrap; }.daily-toolbar span { margin-left: 0; width: 100%; }.academy-lesson-row { grid-template-columns: 32px minmax(0, 1fr) auto; }.page-header { padding-inline: 12px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }
 
+.review-layout { display: grid; grid-template-columns: minmax(280px, .8fr) minmax(0, 1.2fr); gap: 18px; align-items: start; }
+.review-queue h2, .review-detail h2 { margin: 7px 0 8px; color: var(--lf-text); font-size: 18px; }
+.text-button { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: var(--lf-primary); cursor: pointer; font-size: 11px; font-weight: 750; }
+.review-list { display: grid; margin-top: 14px; }
+.review-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 0; border-top: 1px solid var(--lf-border); background: transparent; padding: 13px 0; color: var(--lf-text); cursor: pointer; text-align: left; }
+.review-row strong, .review-row small { display: block; }.review-row strong { font-size: 12px; }.review-row small { margin-top: 4px; color: var(--lf-muted); font-size: 10px; }.review-row.selected { color: var(--lf-primary); }
+.review-status { border-radius: 999px; padding: 4px 7px; color: var(--lf-muted); font-size: 9px; font-weight: 800; text-transform: uppercase; }.review-status.approved { background: #dcfce7; color: #166534; }.review-status.rejected { background: #fee2e2; color: #991b1b; }.review-status.withdrawn { background: var(--lf-surface-soft); }
+.gate-summary { display: flex; gap: 9px; align-items: flex-start; margin: 18px 0; border-radius: 12px; padding: 13px; }.gate-summary.pass { background: #ecfdf5; color: #047857; }.gate-summary.blocked { background: #fff7ed; color: #c2410c; }.gate-summary strong, .gate-summary span { display: block; }.gate-summary strong { color: var(--lf-text); font-size: 12px; }.gate-summary span { margin-top: 3px; color: var(--lf-muted); font-size: 11px; }
+.gate-errors { display: grid; gap: 8px; margin-bottom: 18px; }.gate-errors div { display: flex; gap: 7px; color: #c2410c; font-size: 11px; line-height: 1.45; }.gate-errors div.warning { color: var(--lf-muted); }
+.review-field { display: grid; gap: 6px; margin-top: 12px; color: var(--lf-text); font-size: 11px; font-weight: 700; }.review-field input, .review-field textarea { width: 100%; border: 1px solid var(--lf-border); border-radius: 9px; background: var(--lf-surface); color: var(--lf-text); padding: 10px; font-size: 12px; }.review-field textarea { min-height: 88px; resize: vertical; }.review-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }.review-actions button { display: inline-flex; align-items: center; gap: 5px; }.review-actions button:disabled { cursor: not-allowed; opacity: .5; }.review-saved { margin-top: 14px; color: var(--lf-muted); font-size: 11px; }
+
+@media (max-width: 900px) { .review-layout { grid-template-columns: 1fr; } }
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

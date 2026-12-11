@@ -7,6 +7,7 @@ import { createContentRegistry, publishReviewedLesson } from "../src/lib/content
 import { mergeProgressAfterConfirmation, previewProgressSync } from "../src/lib/content/sync-boundary.ts";
 import { academyCourses, comingSoonCurricula, getAllDraftLessons, learningSystems } from "../src/lib/academy/catalog.ts";
 import { dailyNewsDrafts, getPublishedNews } from "../src/lib/news/daily-news.ts";
+import { applyLocalReviewDecision, inspectLessonForReview } from "../src/lib/content/review-workflow.ts";
 
 test("prototype lesson keeps language and subject objectives separate", () => {
   const lesson = createDualMasteryPrototypeLesson();
@@ -79,6 +80,18 @@ test("content registry keeps drafts out and publishes only reviewed lessons", ()
   assert.equal(createContentRegistry([prototype])[0]?.gate.publishable, false);
   const published = publishReviewedLesson(reviewed);
   assert.equal(published.gate.publishable, true);
+});
+
+test("local review workflow blocks approval when publication requirements are missing", () => {
+  const lesson = createDualMasteryPrototypeLesson();
+  assert.equal(inspectLessonForReview(lesson).publishable, false);
+  assert.throws(() => applyLocalReviewDecision(lesson, {
+    lessonId: lesson.id,
+    decision: "approved",
+    reviewerId: "maintainer",
+    notes: "Attempted before rights review.",
+    reviewedAt: new Date().toISOString(),
+  }), /cannot be approved/);
 });
 
 test("sync preview requires consent and confirmation before upload", () => {
