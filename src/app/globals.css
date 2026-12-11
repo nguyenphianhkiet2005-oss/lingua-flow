@@ -90,6 +90,8 @@
 
 @media (max-width: 900px) { .review-layout { grid-template-columns: 1fr; } }
 
+.diagnostic-card { margin-top: 18px; }.diagnostic-card h2 { margin: 7px 0 8px; color: var(--lf-text); font-size: 18px; }.diagnostic-list { display: grid; gap: 14px; margin: 18px 0; }.diagnostic-list fieldset { display: grid; gap: 8px; border: 0; border-top: 1px solid var(--lf-border); padding: 12px 0 0; }.diagnostic-list legend { padding: 0; color: var(--lf-text); font-size: 12px; font-weight: 750; }.diagnostic-list label { display: flex; gap: 7px; align-items: center; color: var(--lf-muted); font-size: 11px; }.diagnostic-result { display: grid; gap: 4px; margin-top: 14px; border-radius: 10px; background: color-mix(in srgb, var(--lf-primary) 8%, var(--lf-surface)); padding: 12px; }.diagnostic-result strong { color: var(--lf-text); font-size: 12px; }.diagnostic-result span { color: var(--lf-muted); font-size: 11px; }
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

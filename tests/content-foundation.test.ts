@@ -8,6 +8,7 @@ import { mergeProgressAfterConfirmation, previewProgressSync } from "../src/lib/
 import { academyCourses, comingSoonCurricula, getAllDraftLessons, learningSystems } from "../src/lib/academy/catalog.ts";
 import { dailyNewsDrafts, getPublishedNews } from "../src/lib/news/daily-news.ts";
 import { applyLocalReviewDecision, inspectLessonForReview } from "../src/lib/content/review-workflow.ts";
+import { diagnosticQuestions, scoreDiagnostic } from "../src/lib/learning/diagnostic.ts";
 
 test("prototype lesson keeps language and subject objectives separate", () => {
   const lesson = createDualMasteryPrototypeLesson();
@@ -92,6 +93,13 @@ test("local review workflow blocks approval when publication requirements are mi
     notes: "Attempted before rights review.",
     reviewedAt: new Date().toISOString(),
   }), /cannot be approved/);
+});
+
+test("diagnostic assessment reports observed evidence without claiming certification", () => {
+  const result = scoreDiagnostic(Object.fromEntries(diagnosticQuestions.map((question) => [question.id, question.answer])));
+  assert.equal(result.observedLevel, "B1");
+  assert.equal(result.confidence, "limited");
+  assert.equal(result.answered, 3);
 });
 
 test("sync preview requires consent and confirmation before upload", () => {

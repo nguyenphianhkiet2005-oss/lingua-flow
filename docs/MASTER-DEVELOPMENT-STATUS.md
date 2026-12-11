@@ -12,7 +12,7 @@
 | 3 Learning paths | Foundation implemented | `/teacher` creates a deterministic local weekly plan and `/daily` exposes real draft lessons; review/streak integration still needs a dedicated product pass. |
 | 4 Trusted content | Implemented locally | Registry and publication gate require review, source, rights, attribution, and approval; `/content-review` records local maintainer decisions and blocks unsafe approval. |
 | 5 Daily Knowledge | Prototype implemented | `/daily` is explicit about draft status and links to Academy; source curation and published feed remain incomplete. |
-| 6 Personal Teacher | Prototype implemented | Local goal/subject/minute preferences and plan; adaptive recommendations are intentionally conservative and evidence-limited. |
+| 6 Personal Teacher | Implemented locally | Local profile, optional three-question diagnostic, observed-level result, and evidence-limited recommendations; no CEFR certification claim. |
 | 7 Integration/release | Partial | Progress repository, consent-aware sync preview, reports, and static guidance exist; no cloud sync or public deployment was performed. |
 
 ## Curriculum and UI/UX update
@@ -20,7 +20,7 @@
 - General English A0–A2: **implemented as nine original draft lessons** across A0, A1, and A2 units.
 - Professional English, World Knowledge, and Daily News: **system metadata and review-gated surfaces implemented**; only the existing specialist courses are currently available.
 - Specialist areas: **15 explicit Coming Soon labels**; no empty placeholder course is linked as available.
-- Personal Teacher: **level, occupation, interests, goal, subject, and daily minutes** are locally persisted and used for transparent filtering.
+- Personal Teacher: **level, occupation, interests, goal, subject, daily minutes, and optional diagnostic answers** are locally persisted and used for transparent filtering; the diagnostic reports limited-confidence observed evidence only.
 - Maintainer review: **local review queue, gate error display, reviewer notes, reject/withdraw decisions, and approval blocking** are implemented without publishing unverified content.
 - Design system: **documented and extended** with system cards, CEFR chips, editorial empty state, and reduced-motion rules.
 - Browser UI evidence: Academy and Teacher rendered after the production restart; Academy had 0 horizontal overflow at 360, 390, 768, 1024, and 1440 viewport widths; theme toggle and keyboard focus were exercised. Full cross-route screenshot capture remains pending.
