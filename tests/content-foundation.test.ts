@@ -114,9 +114,26 @@ test("local review workflow rejects stale and invalid transitions", () => {
 
 test("diagnostic assessment reports observed evidence without claiming certification", () => {
   const result = scoreDiagnostic(Object.fromEntries(diagnosticQuestions.filter((question) => question.answer).map((question) => [question.id, question.answer as string])));
-  assert.equal(result.suggestedLearningLevel, "B2");
+  assert.equal(result.suggestedLearningLevel, "C2");
   assert.equal(result.confidence, "moderate");
-  assert.equal(result.answered, 7);
+  assert.equal(result.answered, 14);
+});
+
+test("diagnostic does not promote a learner past the first failed evidence level", () => {
+  const answers = Object.fromEntries(diagnosticQuestions.filter((question) => question.answer).map((question) => [question.id, question.level === "A0" ? question.answer as string : question.choices[1] ?? "invalid"]));
+  const result = scoreDiagnostic(answers);
+  assert.equal(result.suggestedLearningLevel, "A0");
+  assert.deepEqual(result.weakSkills.length > 0, true);
+});
+
+test("diagnostic keeps all-wrong, blank, invalid, and inconsistent evidence conservative", () => {
+  const allWrong = Object.fromEntries(diagnosticQuestions.filter((question) => question.answer).map((question) => [question.id, "not an answer"]));
+  const result = scoreDiagnostic({ ...allWrong, "unknown-question": "unexpected" });
+  assert.equal(result.suggestedLearningLevel, undefined);
+  assert.equal(result.correct, 0);
+  assert.deepEqual(result.invalidAnswerIds, ["unknown-question"]);
+  assert.equal(result.confidence, "limited");
+  assert.equal(scoreDiagnostic({}).suggestedLearningLevel, undefined);
 });
 
 test("diagnostic does not assign A0 or a CEFR level to an untested learner", () => {
@@ -135,8 +152,11 @@ test("PWA shell is production-only and excludes user data from the cache", () =>
   assert.equal(manifest.display, "standalone");
   assert.match(policy, /request\.method !== "GET"/);
   assert.match(policy, /credentials === "include"|authorization|cookie/i);
+  assert.match(policy, /request\.credentials === "omit"/);
   assert.match(policy, /no-store|private/i);
   assert.doesNotMatch(worker, /cache\.addAll/);
+  assert.match(worker, /credentials: "omit"/);
+  assert.doesNotMatch(worker, /SHELL = \["\/", "\/dashboard"/);
   assert.match(worker, /request\.mode !== "navigate"/);
   assert.doesNotMatch(worker, /localStorage|indexedDB|model/i);
   assert.match(register, /NODE_ENV !== "production"/);

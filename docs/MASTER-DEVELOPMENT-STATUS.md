@@ -8,7 +8,7 @@
 | Phase | Status | Evidence / boundary |
 |---|---|---|
 | 1 Foundation | Implemented locally | Types, JSON Schema, Content Passport, Copyright Guard, Dual Mastery prototype, open-source/security docs, and tests exist. |
-| 2 Academy | Implemented locally | `/academy`, course and lesson routes, 30 draft lessons, language/subject exercise groups, separate answer-derived scores, local progress. |
+| 2 Academy | Implemented locally / previewable | `/academy`, `/preview`, course and lesson routes, 51 draft lessons, language/subject exercise groups, separate answer-derived scores, local progress. Founder Preview bypasses publication visibility without changing review status. |
 | 3 Learning paths | Foundation implemented | `/teacher` creates a deterministic local weekly plan and `/daily` exposes real draft lessons; review/streak integration still needs a dedicated product pass. |
 | 4 Trusted content | Implemented locally | Registry and publication gate require review, source, rights, attribution, and approval; `/content-review` records local maintainer decisions and blocks unsafe approval. |
 | 5 Daily Knowledge | Editorial foundation implemented | `/daily` is explicit about draft status; source intake, structured rights, date consistency, level content, grammar/context/Why Does It Matter, bilingual quiz and reviewer publication validation prevent incomplete news from appearing as published. Source curation and published feed remain incomplete. |
@@ -23,7 +23,7 @@
 - Personal Teacher: **level, occupation, interests, goal, subject, daily minutes, and optional diagnostic answers** are locally persisted and used for transparent filtering; the diagnostic reports observed evidence, confidence, weak skills and a suggested level only when enough scored evidence exists. Untested learners are not assigned A0.
 - Maintainer review: **separate pre-review validation, explicit human decision, publication validation, reviewer notes, reject/withdraw decisions, transition checks, and approval blocking** are implemented without publishing unverified content. A local reviewer label is not an authorization claim.
 - Design system: **documented and extended** with system cards, CEFR chips, editorial empty state, and reduced-motion rules.
-- Browser UI evidence: Academy and Teacher rendered after the production restart; Academy had 0 horizontal overflow at 360, 390, 768, 1024, and 1440 viewport widths; theme toggle and keyboard focus were exercised. Full cross-route screenshot capture remains pending.
+- Browser UI evidence: Academy, Teacher, Founder Preview, and a draft lesson rendered after the production restart. Founder Preview search/filter and draft lesson navigation were exercised. Academy had 0 horizontal overflow at 360, 390, 768, 1024, and 1440 viewport widths; theme toggle and keyboard focus were exercised. Full cross-route screenshot capture remains pending.
 
 ## Verification record
 

@@ -67,7 +67,7 @@ Regression coverage, privacy/security/copyright audits, export/import, static-de
 
 ## 4. Current implementation boundary
 
-The Academy, Daily Knowledge, Personal Teacher, content registry, publication gate, local progress repository, and sync preview are implemented as local-first foundations. The 30-lesson set is draft content and intentionally does not appear in a published catalog. Maintainer review UI, full adaptive scheduling, verified external source curation, and cloud sync are not claimed complete.
+The Academy, Founder Preview, Daily Knowledge, Personal Teacher, content registry, publication gate, local progress repository, and sync preview are implemented as local-first foundations. The current 51-lesson set is draft content and intentionally does not appear in a published catalog. Maintainer review UI, full adaptive scheduling, verified external source curation, and cloud sync are not claimed complete. Founder Preview is a local study path and does not approve content.
 
 The existing [LINGUAFLOW-TECHNICAL-SPECIFICATION.md](./LINGUAFLOW-TECHNICAL-SPECIFICATION.md) and [DEVELOPMENT-ROADMAP.md](./DEVELOPMENT-ROADMAP.md) are legacy references for the earlier video-learning roadmap. They remain in the repository for historical and implementation context.
 

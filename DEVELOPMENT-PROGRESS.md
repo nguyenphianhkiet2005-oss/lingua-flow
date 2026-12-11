@@ -237,3 +237,21 @@ Daily News is implemented as a source-aware, review-gated queue, not as live new
 - `npm.cmd run lint`: **passed**.
 - `npx.cmd tsc --noEmit --incremental false`: **passed**.
 - Production build passed. Browser production verification confirmed an active service worker and a namespace-scoped shell cache. Integrated browser offline navigation and `fetch('/dashboard')` still returned `ERR_INTERNET_DISCONNECTED`, so offline support remains unverified/blocked in this automation environment.
+
+## Product-first remediation (2026-12-11)
+
+- Reworked diagnostic placement to use two independent scored questions at every A0-C2 level and a highest-fully-evidenced progression rule. Full correctness can reach C2; failed or inconsistent evidence never receives an unsupported higher level. Added regression coverage for full correct, full wrong, blank, invalid IDs, and stopped progression.
+- Hardened PWA behavior further: only the public root shell and manifest are pre-cached with `credentials: omit`; dashboard/personalized HTML is not pre-cached or runtime-cached. Navigation fallback may use the public root shell but never writes personalized navigation to cache.
+- Added `/preview` Founder Preview Mode with search, level and subject filters, pending-review labels, and direct access to real draft lessons without changing publication status.
+- Personal Teacher recommendation order now uses profile keywords and unfinished local Academy history, while retaining transparent local-only limitations.
+- Split the requirement matrix into individual M1-M7 and P0/P1 requirement IDs with separate implementation, test, browser evidence, status, and remaining-work fields.
+
+### Product-first verification
+
+- `npm.cmd test`: **52 passed, 0 failed**.
+- `npm.cmd run lint`: **passed**.
+- `npx.cmd tsc --noEmit --incremental false`: **passed**.
+- `npm.cmd run build`: **passed**, including `/preview`.
+- `npm.cmd run build:extension`: **passed**.
+- `git diff --check`: **passed** with normal line-ending warnings only.
+- Browser: `/preview`, `/teacher`, and a draft lesson rendered on localhost:3000. Founder Preview navigation and filters were exercised; preview had no horizontal overflow at 360, 768, and 1440px in the browser check. Dark mode toggle changed to Light mode. Offline remains blocked in integrated automation and is not claimed complete.

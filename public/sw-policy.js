@@ -22,7 +22,7 @@
     const url = new URL(request.url);
     if (request.method !== "GET" || url.origin !== scope.location.origin || hasCredentials(request, url)) return false;
     if (blockedPrefixes.some((prefix) => url.pathname.startsWith(prefix)) || blockedExtensions.test(url.pathname)) return false;
-    if (request.mode === "navigate") return isAllowedNavigation(url);
+    if (request.mode === "navigate") return isAllowedNavigation(url) && request.credentials === "omit";
     return assetPrefixes.some((prefix) => url.pathname.startsWith(prefix)) || url.pathname === "/favicon.ico" || url.pathname === "/manifest.webmanifest";
   }
 

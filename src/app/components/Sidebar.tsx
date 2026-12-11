@@ -15,6 +15,7 @@ import {
   Brain,
   Moon,
   Sun,
+  Eye,
 } from "lucide-react";
 import { useAuthenticatedUser } from "./authenticated-user-provider";
 import CatMascot from "./CatMascot";
@@ -24,6 +25,7 @@ import usePersistentState from "../lib/usePersistentState";
 const items = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/academy", label: "Academy", icon: GraduationCap },
+  { href: "/preview", label: "Founder Preview", icon: Eye },
   { href: "/daily", label: "Daily Knowledge", icon: CalendarDays },
   { href: "/teacher", label: "Personal Teacher", icon: Brain },
   { href: "/learn", label: "Learn", icon: PlaySquare },
