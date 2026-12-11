@@ -10,7 +10,7 @@ import { countCuratedExercises, countCuratedVocabulary, curatedLessonContent, cu
 import { dailyNewsDrafts, getPublishedNews, validateNewsDraftForPublication } from "../src/lib/news/daily-news.ts";
 import { applyLocalReviewDecision, inspectLessonForReview } from "../src/lib/content/review-workflow.ts";
 import { diagnosticQuestions, scoreDiagnostic } from "../src/lib/learning/diagnostic.ts";
-import { createLessonAttempt, recordAttemptAnswer, submitLessonAttempt } from "../src/lib/academy/attempts.ts";
+import { createLessonAttempt, recordAttemptAnswer, submitLessonAttempt, submitUnifiedAttempt } from "../src/lib/academy/attempts.ts";
 import { validateCatalogContent } from "../src/lib/academy/validate-content.ts";
 
 test("prototype lesson keeps language and subject objectives separate", () => {
@@ -34,7 +34,7 @@ test("Dual Mastery assessment derives separate scores from actual answers", () =
   const lesson = createDualMasteryPrototypeLesson();
   const result = assessDualMastery(lesson, [
     { exerciseId: "lang-ex-001", answer: "Able to be replaced naturally" },
-    { exerciseId: "subject-ex-001", answer: "wrong" },
+    { exerciseId: "subject-ex-001", answer: "It stops all weather changes" },
   ]);
   assert.deepEqual(result.language, { correct: 1, attempted: 1, score: 100, evidence: result.language.evidence });
   assert.equal(result.subject.correct, 0);
@@ -264,4 +264,25 @@ test("catalog validation catches broken objective and course relationships", () 
   const result = validateCatalogContent([course], [lesson]);
   assert.equal(result.valid, false);
   assert.match(result.errors.join(" "), /Broken unit relationship/);
+});
+
+
+test("invalid choices cannot count toward completion or evidence", () => {
+  const lesson = createDualMasteryPrototypeLesson();
+  const result = assessDualMastery(lesson, [{ exerciseId: lesson.exercises[0].id, answer: "not a choice" }]);
+  assert.equal(result.completion, 0);
+  assert.equal(result.language.score, undefined);
+  assert.deepEqual(result.answeredExerciseIds, []);
+});
+
+test("unified attempts enforce lesson identity and preserve submitted answers", () => {
+  const lesson = createDualMasteryPrototypeLesson();
+  const first = createLessonAttempt("scoped-attempt", lesson);
+  assert.throws(() => submitUnifiedAttempt({ ...first, completion: 100 }, lesson), /incomplete/);
+  assert.throws(() => submitUnifiedAttempt(first, { ...lesson, version: lesson.version + 1 }), /different lesson/);
+  const complete = lesson.exercises.reduce((attempt, exercise) => recordAttemptAnswer(attempt, exercise, exercise.answer, lesson.exercises.length), first);
+  const submitted = submitUnifiedAttempt(complete, lesson);
+  assert.equal(submitted.assessment?.language.score, 100);
+  assert.equal(submitted.assessment?.subject.score, 100);
+  assert.deepEqual(recordAttemptAnswer(submitted, lesson.exercises[0], "invalid", lesson.exercises.length), submitted);
 });
