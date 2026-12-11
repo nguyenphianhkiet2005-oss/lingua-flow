@@ -60,11 +60,12 @@ export function validateNewsDraftForPublication(item: DailyNewsDraft): NewsPubli
   if (item.vocabulary.length === 0 || item.vocabulary.some((entry) => !entry.term.trim() || !entry.meaning.trim())) errors.push("Vocabulary entries must include terms and meanings.");
   if (!item.context?.trim() || !item.whyItMatters.trim() || item.grammar.length === 0 || item.grammar.some((item) => !item.trim())) errors.push("Context, grammar and Why Does It Matter are required.");
   const domains = new Set(item.quiz.map((question) => question.domain));
-  if (domains.has("language") && domains.has("subject") && item.quiz.length < 2) errors.push("Language and subject quizzes are both required.");
+  if (!domains.has("language") || !domains.has("subject")) errors.push("A Daily News lesson requires both language and subject quiz questions.");
   if (item.quiz.length < 2 || item.quiz.some((question) => !question.question.trim() || !question.answer.trim())) errors.push("A complete bilingual and subject quiz is required.");
   if (item.status !== "approved") errors.push("News must be human-approved before publication.");
   if (item.status === "approved" && (!item.reviewerId?.trim() || !item.reviewedAt || !validDate(item.reviewedAt.slice(0, 10)))) errors.push("Approved news requires a reviewer and review date.");
-  if (item.status === "approved" && (!item.rights || item.rights.sourceUrl !== item.sourceUrl || !item.rights.redistributionAllowed)) errors.push("Approved news requires structured, verified redistribution rights.");
+  if (item.status === "approved" && (!item.version || item.version < 1)) errors.push("Approved news requires a content version.");
+  if (item.status === "approved" && (!item.rights || item.rights.sourceUrl !== item.sourceUrl || !item.rights.redistributionAllowed || !item.rights.adaptationAllowed || (item.rights.attributionRequired && !item.rights.attributionText) || !item.rights.verifiedBy?.trim())) errors.push("Approved news requires structured, verified adaptation, redistribution, and attribution rights.");
   return { publishable: errors.length === 0, errors };
 }
 

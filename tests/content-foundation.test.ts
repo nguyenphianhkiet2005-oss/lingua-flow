@@ -5,10 +5,12 @@ import { assessDualMastery, createDualMasteryPrototypeLesson } from "../src/lib/
 import { getPublishedLessons, validateLessonForPublication } from "../src/lib/content/copyright-guard.ts";
 import { createContentRegistry, publishReviewedLesson } from "../src/lib/content/registry.ts";
 import { mergeProgressAfterConfirmation, previewProgressSync } from "../src/lib/content/sync-boundary.ts";
-import { academyCourses, comingSoonCurricula, getAllDraftLessons, getCourseIdForLesson, getLessonForCourse, learningSystems } from "../src/lib/academy/catalog.ts";
+import { academyCourses, comingSoonCurricula, getAllDraftLessons, getCourseIdForLesson, getLessonForCourse, getPublicCourses, learningSystems } from "../src/lib/academy/catalog.ts";
+import { countCuratedExercises, countCuratedVocabulary, curatedLessonContent, curatedLessonIds } from "../src/lib/academy/lesson-content.ts";
 import { dailyNewsDrafts, getPublishedNews, validateNewsDraftForPublication } from "../src/lib/news/daily-news.ts";
 import { applyLocalReviewDecision, inspectLessonForReview } from "../src/lib/content/review-workflow.ts";
 import { diagnosticQuestions, scoreDiagnostic } from "../src/lib/learning/diagnostic.ts";
+import { createLessonAttempt, recordAttemptAnswer, submitLessonAttempt } from "../src/lib/academy/attempts.ts";
 
 test("prototype lesson keeps language and subject objectives separate", () => {
   const lesson = createDualMasteryPrototypeLesson();
@@ -201,6 +203,21 @@ test("every draft lesson resolves through its catalog course relationship", () =
   assert.equal(getLessonForCourse("general-english", "draft-computer-systems"), undefined);
 });
 
+test("priority curriculum uses independent curated lesson content", () => {
+  assert.ok(curatedLessonIds().length >= 30);
+  assert.equal(countCuratedVocabulary(), curatedLessonIds().length * 8);
+  assert.equal(countCuratedExercises(), curatedLessonIds().length * 8);
+  for (const [id, content] of Object.entries(curatedLessonContent)) {
+    assert.ok(content.vocabularyEntries.length >= 8 && content.vocabularyEntries.length <= 12, `${id} vocabulary range`);
+    assert.equal(content.exercises.length, 8, `${id} custom exercise count`);
+    assert.equal(new Set(content.exercises.map((exercise) => exercise.prompt)).size, 8, `${id} duplicate prompts`);
+    assert.ok(content.grammarNotes && content.sentenceStructure && content.realWorldApplication, `${id} structured fields`);
+  }
+  assert.equal(getAllDraftLessons().filter((lesson) => curatedLessonIds().includes(lesson.id.replace(/^draft-/, ""))).length, curatedLessonIds().length);
+  assert.equal(getAllDraftLessons().filter((lesson) => lesson.subject === "General English").every((lesson) => lesson.subjectObjectives.length === 0), true);
+  assert.equal(getPublicCourses().length, 0);
+});
+
 test("unfinished curricula and news never masquerade as available content", () => {
   assert.ok(comingSoonCurricula.includes("Healthcare"));
   assert.equal(getAllDraftLessons().every((lesson) => lesson.contentPassport.status === "pending_review"), true);
@@ -213,4 +230,18 @@ test("Daily News publication requires complete rights, level content, and quizze
   const result = validateNewsDraftForPublication(draft);
   assert.equal(result.publishable, false);
   assert.match(result.errors.join(" "), /rights|level-specific|Vietnamese|quiz/i);
+});
+
+test("lesson attempts preserve history and reject incomplete submission", () => {
+  const lesson = createDualMasteryPrototypeLesson();
+  const first = createLessonAttempt("attempt-1");
+  const partial = recordAttemptAnswer(first, lesson.exercises[0], lesson.exercises[0].answer, lesson.exercises.length);
+  assert.equal(partial.status, "in_progress");
+  assert.throws(() => submitLessonAttempt(partial, lesson.exercises), /incomplete/);
+  const complete = lesson.exercises.reduce((attempt, exercise) => recordAttemptAnswer(attempt, exercise, exercise.answer, lesson.exercises.length), partial);
+  const submitted = submitLessonAttempt(complete, lesson.exercises);
+  const retry = createLessonAttempt("attempt-2");
+  assert.equal(submitted.status, "submitted");
+  assert.equal(retry.status, "in_progress");
+  assert.notEqual(submitted.id, retry.id);
 });

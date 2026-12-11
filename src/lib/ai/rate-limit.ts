@@ -15,11 +15,15 @@ const hourMs = 60 * minuteMs;
 const maxTrackedAddresses = 10_000;
 
 function getClientAddress(request: NextRequest) {
-  const trustedAddress = request.headers.get("x-real-ip")?.trim();
-  if (trustedAddress) return trustedAddress.slice(0, 100);
-
-  const forwardedAddress = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwardedAddress?.slice(0, 100) || "unknown";
+  // Proxy-supplied IP headers are only meaningful after an operator has
+  // explicitly configured a trusted proxy. Never treat Origin as identity.
+  if (process.env.LINGUAFLOW_TRUSTED_PROXY === "true") {
+    const trustedAddress = request.headers.get("x-real-ip")?.trim();
+    if (trustedAddress) return trustedAddress.slice(0, 100);
+    const forwardedAddress = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+    if (forwardedAddress) return forwardedAddress.slice(0, 100);
+  }
+  return "untrusted-client";
 }
 
 export function checkAiTutorRateLimit(request: NextRequest, now = Date.now()) {

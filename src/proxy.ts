@@ -7,14 +7,14 @@ function isLocalHost(request: NextRequest) {
   return LOCAL_HOSTS.has(request.nextUrl.hostname);
 }
 
-/** Draft learning content is intentionally available only on the local Founder Preview boundary. */
+/** Public routes remain reachable; pending curriculum is filtered by the catalog and lesson route. */
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  const isDraftSurface = pathname === "/preview" || pathname.startsWith("/content-review") || pathname.startsWith("/academy") || pathname.startsWith("/daily");
-  if (isDraftSurface && !isLocalHost(request)) {
+  const isLocalPreviewSurface = pathname === "/preview" || pathname.startsWith("/content-review");
+  if (isLocalPreviewSurface && !isLocalHost(request)) {
     return new NextResponse("Local preview content is not available on this host.", { status: 404, headers: { "cache-control": "no-store" } });
   }
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/preview/:path*", "/content-review/:path*", "/academy/:path*", "/daily/:path*"] };
+export const config = { matcher: ["/preview/:path*", "/content-review/:path*"] };

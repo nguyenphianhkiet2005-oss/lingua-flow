@@ -1,4 +1,5 @@
-import type { CEFRLevel, Course, Exercise, Lesson, LearningSystem } from "../content/types.ts";
+import type { CEFRLevel, Course, Lesson, LearningSystem } from "../content/types.ts";
+import { getCuratedLessonContent } from "./lesson-content.ts";
 
 export type Topic = { id: string; title: string; subject: string; passage: string; vocabulary: string; concept: string; level?: CEFRLevel; system?: LearningSystem };
 
@@ -35,22 +36,13 @@ const topics: Topic[] = [
   ["scientific-reasoning", "Scientific Reasoning", "Science", "Scientific reasoning uses questions, evidence, models, and tests to evaluate explanations.", "A hypothesis is a testable proposed explanation.", "Good reasoning distinguishes evidence from interpretation."],
 ].map(([id, title, subject, passage, vocabulary, concept]) => ({ id, title, subject, passage, vocabulary, concept } as Topic));
 
-function exercises(topic: Topic): Exercise[] {
-  return [
-    { id: `${topic.id}-language-main`, domain: "language", prompt: `In the passage, what does the key term mean?`, type: "short_answer", answer: topic.vocabulary, explanation: topic.vocabulary },
-    { id: `${topic.id}-language-true`, domain: "language", prompt: "True or false: the passage states a specific concept rather than unrelated advertising.", type: "true_false", choices: ["True", "False"], answer: "True", explanation: "The passage presents a concise educational concept." },
-    { id: `${topic.id}-language-fill`, domain: "language", prompt: `Complete: The lesson explains ${topic.title.toLowerCase()} through evidence and ________.`, type: "short_answer", answer: "context", explanation: "Context helps connect the term to its use." },
-    { id: `${topic.id}-language-choice`, domain: "language", prompt: "Which skill supports understanding this passage?", type: "multiple_choice", choices: ["Identifying key terms", "Ignoring the subject", "Removing all evidence"], answer: "Identifying key terms", explanation: "Key terms carry the central meaning." },
-    { id: `${topic.id}-subject-concept`, domain: "subject", prompt: "Which concept is emphasized?", type: "multiple_choice", choices: [topic.concept, "The topic has no connected parts.", "A conclusion without evidence."], answer: topic.concept, explanation: topic.concept },
-    { id: `${topic.id}-subject-true`, domain: "subject", prompt: "True or false: a careful learner should distinguish evidence from assumption.", type: "true_false", choices: ["True", "False"], answer: "True", explanation: "The lesson encourages evidence-based reasoning." },
-    { id: `${topic.id}-subject-apply`, domain: "subject", prompt: "What is a practical first step when applying this lesson?", type: "multiple_choice", choices: ["State the concept and check relevant evidence", "Make an unsupported claim", "Avoid defining terms"], answer: "State the concept and check relevant evidence", explanation: "Application begins with a clear concept and evidence." },
-    { id: `${topic.id}-subject-order`, domain: "subject", prompt: "Choose the best order for learning: evidence, concept, application.", type: "short_answer", answer: "evidence concept application", explanation: "Evidence informs a concept, which can then guide application." },
-  ];
-}
-
 export function createDraftLesson(topic: Topic): Lesson {
-  const source = { id: `${topic.id}-source`, url: `https://linguaflow.local/drafts/${topic.id}`, title: `LinguaFlow original draft: ${topic.title}`, publisher: "LinguaFlow contributors", accessedAt: "2026-12-10", rightsStatement: "Original draft; maintainer review required before publication." };
-  return { id: `draft-${topic.id}`, version: 1, title: topic.title, subject: topic.subject, difficulty: "beginner", level: topic.level ?? "A1", system: topic.system ?? "world_knowledge", estimatedMinutes: 10, languageObjectives: [{ id: `${topic.id}-lang-objective`, language: "English", skill: "reading", description: `Understand and use key English vocabulary about ${topic.title}.`, evidence: "Complete language exercises." }], subjectObjectives: [{ id: `${topic.id}-subject-objective`, subject: topic.subject, description: `Explain one core idea from ${topic.title}.`, evidence: "Complete subject exercises and application prompt." }], originalContent: topic.passage, exercises: exercises(topic), sourceReferences: [source], contentPassport: { id: `${topic.id}-passport`, contentId: `draft-${topic.id}`, status: "pending_review", sourceReferences: [source], rightsGranted: "Original draft; not approved for publication.", aiGeneratedSuggestion: false }, reviewStatus: "pending_review" };
+  const source = { id: `${topic.id}-source`, url: "https://github.com/nguyenphianhkiet2005-oss/lingua-flow", title: `LinguaFlow original draft: ${topic.title}`, publisher: "LinguaFlow contributors", accessedAt: "2026-12-10", rightsStatement: "Original draft authored for this repository; maintainer review and rights confirmation required before publication." };
+  const content = getCuratedLessonContent(topic.id);
+  const level = topic.level ?? "A1";
+  const difficulty = level === "A0" || level === "A1" ? "beginner" : level === "A2" || level === "B1" ? "intermediate" : "advanced";
+  const exercises = topic.subject === "General English" ? (content?.exercises.filter((exercise) => exercise.domain === "language") ?? []) : (content?.exercises ?? []);
+  return { id: `draft-${topic.id}`, version: 1, title: topic.title, subject: topic.subject, difficulty, level, system: topic.system ?? "world_knowledge", estimatedMinutes: content ? 18 : 10, languageObjectives: [{ id: `${topic.id}-lang-objective`, language: "English", skill: "reading", description: content ? `Read, discuss, and apply the language in ${topic.title}.` : `Understand and use key English vocabulary about ${topic.title}.`, evidence: content ? "Complete the lesson-specific language exercises and application." : "Complete the available lesson exercises." }], subjectObjectives: topic.subject === "General English" ? [] : [{ id: `${topic.id}-subject-objective`, subject: topic.subject, description: content ? `Explain and apply one core idea from ${topic.title}.` : `Explain one core idea from ${topic.title}.`, evidence: "Complete subject exercises and application prompt." }], originalContent: topic.passage, vietnameseExplanation: content?.vietnameseExplanation, vocabularyEntries: content?.vocabularyEntries, pronunciationGuide: content?.pronunciationGuide, grammarNotes: content?.grammarNotes, sentenceStructure: content?.sentenceStructure, practicalExamples: content?.practicalExamples, realWorldApplication: content?.realWorldApplication, reviewActivities: content?.reviewActivities, exercises, sourceReferences: [source], contentPassport: { id: `${topic.id}-passport`, contentId: `draft-${topic.id}`, status: "pending_review", sourceReferences: [source], rightsGranted: "Original draft; maintainer review required.", aiGeneratedSuggestion: false }, reviewStatus: "pending_review" };
 }
 
 const generalTopics: Topic[] = [
@@ -108,6 +100,10 @@ export const academyCourses: Course[] = [
 ];
 
 export function getCourse(courseId: string): Course | undefined { return academyCourses.find((course) => course.id === courseId); }
+export function getPublicCourses(): Course[] {
+  return academyCourses.map((course) => ({ ...course, units: course.units.map((unit) => ({ ...unit, lessons: unit.lessons.filter((lesson) => lesson.reviewStatus === "approved" && lesson.contentPassport.status === "approved") })).filter((unit) => unit.lessons.length > 0) })).filter((course) => course.units.length > 0);
+}
+export function getPublicCourse(courseId: string): Course | undefined { return getPublicCourses().find((course) => course.id === courseId); }
 export function getLesson(lessonId: string): Lesson | undefined { return lessons.find((lesson) => lesson.id === lessonId); }
 export function getLessonForCourse(courseId: string, lessonId: string): Lesson | undefined {
   return getCourse(courseId)?.units.flatMap((unit) => unit.lessons).find((lesson) => lesson.id === lessonId);
@@ -116,4 +112,5 @@ export function getCourseForLesson(lessonId: string): Course | undefined {
   return academyCourses.find((course) => course.units.some((unit) => unit.lessons.some((lesson) => lesson.id === lessonId)));
 }
 export function getCourseIdForLesson(lessonId: string): string | undefined { return getCourseForLesson(lessonId)?.id; }
+export function getPublicLessonForCourse(courseId: string, lessonId: string): Lesson | undefined { return getPublicCourse(courseId)?.units.flatMap((unit) => unit.lessons).find((lesson) => lesson.id === lessonId); }
 export function getAllDraftLessons(): Lesson[] { return lessons; }

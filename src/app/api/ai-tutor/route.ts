@@ -167,6 +167,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Remote mode is an explicitly disabled, server-only integration. Origin is
+  // a browser hint, not authentication. Require a separately configured
+  // internal token and a trusted proxy flag before any paid provider call.
+  const internalToken = process.env.LINGUAFLOW_AI_INTERNAL_TOKEN;
+  const trustedProxy = process.env.LINGUAFLOW_TRUSTED_PROXY === "true";
+  if (!trustedProxy || !internalToken || request.headers.get("authorization") !== "Bearer " + internalToken) {
+    return NextResponse.json({ error: "Remote AI requires an authenticated trusted server integration and is unavailable in this deployment." }, { status: 403 });
+  }
+
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
     return NextResponse.json(

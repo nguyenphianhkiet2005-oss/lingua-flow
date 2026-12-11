@@ -2,6 +2,15 @@
 
 Updated: 2026-12-10
 
+## Technical correction pass (2026-12-10)
+
+- Lesson completion now uses versioned local attempt records with explicit lifecycle states. Incomplete attempts remain resumable; retry creates a new attempt while preserving historical submissions.
+- Added attempt lifecycle helpers and regression coverage for incomplete submission rejection and retry isolation.
+- Daily News publication validation now requires both language and subject quiz domains, structured adaptation/redistribution rights, attribution, reviewer identity, review date, and content version.
+- Remote AI remains disabled by default and, if explicitly enabled, requires a trusted proxy and internal bearer token; Origin is not authentication.
+- Sync preview rejects cross-lesson records and invalid timestamps before merge.
+- Current working tree includes 38 independently curated draft lessons, 304 vocabulary entries, and 304 lesson-specific exercises. All remain pending review.
+
 ## Master product execution follow-up (2026-12-10)
 
 - Added `/content-review`, a local-only maintainer workflow that displays publication-gate failures, records reviewer notes and reject/withdraw decisions, and disables approval while rights/source/reviewer requirements are incomplete.

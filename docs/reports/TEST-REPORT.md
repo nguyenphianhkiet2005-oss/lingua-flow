@@ -16,6 +16,8 @@ The content foundation suite covers schema shape, publication rejection/approval
 
 ## Browser smoke verification
 
+Correction pass: \`npm.cmd test\` passed 56/56, including lesson attempt lifecycle and incomplete submission regression coverage. \`npm.cmd run build:extension\` also passed. Full multi-viewport visual and live authorization-backed review evidence remains limited to the browser states actually exercised.
+
 - Production server was started on `http://localhost:3000` after the final build.
 - `/preview` rendered 57 pending-review lesson cards and catalog-derived links.
 - Direct General English B1, Finance, and Healthcare lesson routes rendered the correct lesson and course context.

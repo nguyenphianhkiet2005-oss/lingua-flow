@@ -17,7 +17,7 @@
 
 ## Curriculum and UI/UX update
 
-- The catalog now contains **57 original draft records**, all `pending_review`. General English spans A0–C2, with five draft lessons each at A0, A1, and A2; Technology/Cybersecurity, Business, and Science inventories also meet the current draft inventory target. This is an inventory milestone, not a claim that every lesson has full editorial enrichment or human approval.
+- The catalog now contains **57 original draft records**, all `pending_review`; **38 are curated** in the independent lesson-content registry. General English A0, A1, A2, Technology/Cybersecurity, Business, and Science each have five curated lessons, with eight additional B1–C2 General English lessons. Each curated record has eight vocabulary entries and eight unique, lesson-specific exercises. This is not a human approval claim.
 
 - General English A0–C2: **represented by level-specific draft records**; A0, A1, and A2 each have five records, while B1–C2 are available as advanced drafts.
 - Professional English, World Knowledge, and Daily News: **system metadata and review-gated surfaces implemented**; only the existing specialist courses are currently available.
@@ -25,7 +25,7 @@
 - Personal Teacher: **level, occupation, interests, goal, subject, daily minutes, and optional diagnostic answers** are locally persisted and used for transparent filtering; the diagnostic reports observed evidence, confidence, weak skills and a suggested level only when enough scored evidence exists. Untested learners are not assigned A0.
 - Maintainer review: **separate pre-review validation, explicit human decision, publication validation, reviewer notes, reject/withdraw decisions, transition checks, and approval blocking** are implemented without publishing unverified content. A local reviewer label is not an authorization claim.
 - Design system: **documented and extended** with system cards, CEFR chips, editorial empty state, and reduced-motion rules.
-- Browser UI evidence: Academy, Teacher, Founder Preview, Daily Knowledge, and direct General English, Finance, and Healthcare lesson routes rendered after the production restart. Founder Preview showed 57 draft lessons and catalog-derived links. Lesson pages show an honest pending toolkit state rather than inventing missing grammar/vocabulary data. Academy had 0 horizontal overflow at 360, 390, 768, 1024, and 1440 viewport widths; theme toggle and keyboard focus were exercised. Full cross-route screenshot capture remains pending.
+- Browser UI evidence: public Academy rendered only the published empty state; Founder Preview showed 57 draft lessons with explicit `?preview=1` links; a curated A0 lesson rendered Vietnamese explanation, eight vocabulary entries, grammar, structure, pronunciation, application, and eight custom exercises. Direct draft access without the preview query rendered an unavailable state. Full cross-route screenshot capture remains pending.
 
 ## Verification record
 

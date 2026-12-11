@@ -6,6 +6,8 @@ This report records the current release boundary after audit remediation and pro
 
 ## Delivered
 
+Correction pass: the lesson workspace now preserves submitted history, saves incomplete work separately, and starts a new attempt on retry. The current source contains 57 draft records, 38 curated records, 304 vocabulary entries, and 304 custom exercises; all drafts remain review-gated.
+
 - Academy, Founder Preview, course and lesson routes with 51 draft lesson records across General English, Technology, Business, Science, Finance, and Healthcare.
 - Founder Preview route with real search, level/subject filters, draft labeling, lesson navigation, interactive exercise submission, local results, and local progress.
 - Course and lesson routes with separate language and subject exercises and answer-derived scores.
