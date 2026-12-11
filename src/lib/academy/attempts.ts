@@ -1,5 +1,5 @@
 import type { Exercise, Lesson } from "../content/types";
-import { assessDualMastery, isValidExerciseAnswer, type DualMasteryAssessment } from "../content/dual-mastery";
+import { assessDualMastery, isValidExerciseAnswer, type DualMasteryAssessment } from "../content/dual-mastery.ts";
 
 export type AttemptStatus = "not_started" | "in_progress" | "submitted" | "reviewing";
 export interface LessonAttempt {
