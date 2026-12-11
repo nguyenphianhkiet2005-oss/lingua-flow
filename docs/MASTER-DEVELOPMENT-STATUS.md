@@ -58,3 +58,5 @@ The beginner YouTube flow automatically prepares a lesson for catalog videos wit
 Other public YouTube videos can use Supadata native captions after the owner adds `SUPADATA_API_KEY` as a server-side Production variable and redeploys. During the beta, use a free account with no billing enabled. Requests send only the normalized video URL, and the lookup loads existing captions without starting AI transcription jobs.
 
 Selecting a YouTube transcript line now seeks the embedded player through the official IFrame API. The script loader adapts the BSD-3-Clause `gajus/youtube-player` loader, and its license is retained under `docs/licenses`.
+
+YouTube playback now highlights transcript cues from the embedded player's clock, updates at player state transitions, and records the first playback in learning history. The clock is sampled only while video is playing, following the approach documented by `feross/yt-player`.

@@ -1,4 +1,5 @@
 export type YouTubePlayer = {
+  getCurrentTime: () => number;
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
   destroy: () => void;
 };
@@ -7,10 +8,13 @@ type YouTubeApi = {
   Player: new (iframe: HTMLIFrameElement, options: {
     events: {
       onReady: (event: { target: YouTubePlayer }) => void;
+      onStateChange: (event: { target: YouTubePlayer; data: number }) => void;
       onError: () => void;
     };
   }) => YouTubePlayer;
 };
+
+export const YOUTUBE_PLAYING = 1;
 
 const scriptUrl = "https://www.youtube.com/iframe_api";
 let pendingApi: Promise<YouTubeApi> | undefined;

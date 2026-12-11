@@ -9,7 +9,7 @@ import { translateLocalSentence } from "@/lib/ai/local-translation";
 import { decodeAudioBlob, transcribeLocalAudio } from "@/lib/ai/local-transcription";
 import { LOCAL_SPEECH_PACK } from "@/lib/ai/speech-packs";
 import { createStableId } from "@/lib/domain/ids";
-import { loadYouTubePlayerApi, type YouTubePlayer } from "@/lib/media/youtube-player";
+import { loadYouTubePlayerApi, YOUTUBE_PLAYING, type YouTubePlayer } from "@/lib/media/youtube-player";
 
 type MediaImportPanelProps = {
   onCueSelect?: (cue: SubtitleCue) => void;
@@ -58,6 +58,7 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
   const extensionTranslationRequest = useRef<string | null>(null);
 
   const updateActiveCueRef = useRef<(seconds?: number) => void>(() => undefined);
+  const playbackStartedRef = useRef(onPlaybackStart);
 
   useEffect(() => {
     if (!followPlayback || activeCue === null) return;
@@ -66,6 +67,7 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
 
   useEffect(() => {
     updateActiveCueRef.current = updateActiveCue;
+    playbackStartedRef.current = onPlaybackStart;
   });
 
   useEffect(() => {
@@ -83,7 +85,13 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
 
     let disposed = false;
     let player: YouTubePlayer | undefined;
+    let playbackTimer: number | undefined;
+    function stopTracking() {
+      window.clearInterval(playbackTimer);
+      playbackTimer = undefined;
+    }
     const unavailable = () => {
+      stopTracking();
       if (!disposed) setYouTubeControlsUnavailable(true);
     };
     const timer = window.setTimeout(unavailable, 18000);
@@ -101,6 +109,21 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
               pendingYouTubeSeek.current = null;
             }
           },
+          onStateChange: ({ target, data }) => {
+            if (disposed) return;
+            stopTracking();
+            const syncTranscript = () => {
+              const seconds = target.getCurrentTime();
+              if (Number.isFinite(seconds)) updateActiveCueRef.current(seconds);
+            };
+            syncTranscript();
+            if (data !== YOUTUBE_PLAYING) return;
+            if (!playbackRecorded.current) {
+              playbackRecorded.current = true;
+              playbackStartedRef.current?.();
+            }
+            playbackTimer = window.setInterval(syncTranscript, 250);
+          },
           onError: unavailable,
         },
       });
@@ -108,6 +131,7 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
     return () => {
       disposed = true;
       window.clearTimeout(timer);
+      stopTracking();
       youtubePlayer.current = null;
       pendingYouTubeSeek.current = null;
       player?.destroy();
