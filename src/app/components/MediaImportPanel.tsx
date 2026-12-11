@@ -457,7 +457,7 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
             <button type="button" className="text-button" onClick={() => setFollowPlayback((value) => !value)}>{followPlayback ? "Pause auto-scroll" : "Follow playback"}</button>
           </div>
           {cues.map((cue, index) => (
-            <div role="button" tabIndex={0} data-cue-index={index} className={activeCue === index ? "transcript-item active" : "transcript-item"} key={cue.id} onClick={() => seekToCue(cue, index)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); seekToCue(cue, index); } }}>
+            <div id={`study-cue-${cue.id}`} role="button" tabIndex={0} data-cue-index={index} className={activeCue === index ? "transcript-item active" : "transcript-item"} key={cue.id} onClick={() => seekToCue(cue, index)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); seekToCue(cue, index); } }}>
               <span>{(cue.startMs / 1000).toFixed(1)}s</span>
               <div>
                 {subtitleMode !== "Translated" && subtitleMode !== "Translation only" && <strong>{subtitleMode === "Adaptive" ? cue.text.split(/(\p{L}[\p{L}\p{N}'’-]*)/u).filter(Boolean).map((part, partIndex) => /^[\p{L}\p{N}]/u.test(part) && !knownVocabulary.includes(part.toLocaleLowerCase()) ? <mark className="adaptive-unknown" key={`${cue.id}-${partIndex}`}>{part}</mark> : <span key={`${cue.id}-${partIndex}`}>{part}</span>) : cue.text}</strong>}

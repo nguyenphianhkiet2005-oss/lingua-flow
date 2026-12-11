@@ -4,6 +4,20 @@ import { parseSubtitleFileName, parseSubtitleText, serializeSubtitleCues } from 
 import { validateLanguageRoles } from "../src/lib/domain/validation.ts";
 import { parseNativeTranscript } from "../src/lib/media/native-transcript.ts";
 import { buildLessonOverview } from "../src/lib/media/lesson-overview.ts";
+import { buildLessonPractice } from "../src/lib/media/lesson-practice.ts";
+
+test("practice uses distinct terms from real transcript sentences", () => {
+  const { cues } = parseNativeTranscript({ content: [
+    { text: "The telescope uses a small mirror.", offset: 1000, duration: 1000 },
+    { text: "The telescope mirror collects light.", offset: 2000, duration: 1000 },
+  ] });
+  const questions = buildLessonPractice(cues, ["telescope", "mirror", "absent"]);
+  assert.deepEqual(questions.map(({ term, question }) => [term, question]), [
+    ["telescope", "The ____ uses a small mirror."],
+    ["mirror", "The telescope ____ collects light."],
+  ]);
+  assert.equal(questions[1].cue.startMs, 2000);
+});
 
 test("lesson overview draws its keywords and excerpt from prepared speech cues", () => {
   const { cues } = parseNativeTranscript({ content: [
