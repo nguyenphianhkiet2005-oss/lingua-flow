@@ -16,7 +16,7 @@ This inventory distinguishes source implementation from verified product behavio
 | Dual Mastery scoring | IMPLEMENTED | Language and subject answer evidence are calculated separately. |
 | Personal Teacher | IMPLEMENTED | Profile and deterministic recommendations persist locally; diagnostic certification is not claimed. |
 | Daily News | BLOCKED | Draft queue and empty state exist; no verified approved news story is shipped. |
-| PWA/offline service worker | NOT_STARTED | Static deployment guidance exists, but no service worker is shipped. |
+| PWA/offline service worker | IMPLEMENTED | Production-only same-origin shell cache and manifest are shipped; offline lesson/media coverage is not claimed. |
 | Cloud sync | DEFERRED | Consent-aware preview exists; production sync, RLS, conflict resolution, and cost review are required. |
 | Premium UI/UX audit | IN_PROGRESS | Shared tokens and responsive Academy/Teacher/Daily styling exist; full cross-route visual audit remains outstanding. |
 

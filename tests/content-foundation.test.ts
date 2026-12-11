@@ -102,6 +102,17 @@ test("diagnostic assessment reports observed evidence without claiming certifica
   assert.equal(result.answered, 3);
 });
 
+test("PWA shell is production-only and excludes user data from the cache", () => {
+  const manifest = JSON.parse(fs.readFileSync("public/manifest.webmanifest", "utf8")) as { start_url: string; display: string };
+  const worker = fs.readFileSync("public/sw.js", "utf8");
+  const register = fs.readFileSync("src/app/components/ServiceWorkerRegister.tsx", "utf8");
+  assert.equal(manifest.start_url, "/dashboard");
+  assert.equal(manifest.display, "standalone");
+  assert.match(worker, /request\.method !== "GET"/);
+  assert.doesNotMatch(worker, /localStorage|indexedDB|model/i);
+  assert.match(register, /NODE_ENV !== "production"/);
+});
+
 test("sync preview requires consent and confirmation before upload", () => {
   const lesson = createDualMasteryPrototypeLesson();
   const local = { learnerId: "guest", lessonId: lesson.id, startedAt: "2026-12-10T12:00:00.000Z", updatedAt: "2026-12-10T12:01:00.000Z", completedExerciseIds: ["lang-ex-001"], reviewStatuses: {}, masteryEvidence: [] };

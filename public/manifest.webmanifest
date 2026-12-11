@@ -1,0 +1,11 @@
+{
+  "name": "LinguaFlow",
+  "short_name": "LinguaFlow",
+  "description": "Local-first language and subject learning.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#f5f6f1",
+  "theme_color": "#4f46e5",
+  "lang": "en",
+  "categories": ["education", "language"]
+}

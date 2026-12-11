@@ -13,7 +13,7 @@
 | 4 Trusted content | Implemented locally | Registry and publication gate require review, source, rights, attribution, and approval; `/content-review` records local maintainer decisions and blocks unsafe approval. |
 | 5 Daily Knowledge | Prototype implemented | `/daily` is explicit about draft status and links to Academy; source curation and published feed remain incomplete. |
 | 6 Personal Teacher | Implemented locally | Local profile, optional three-question diagnostic, observed-level result, and evidence-limited recommendations; no CEFR certification claim. |
-| 7 Integration/release | Partial | Progress repository, consent-aware sync preview, reports, and static guidance exist; no cloud sync or public deployment was performed. |
+| 7 Integration/release | Partial | Progress repository, consent-aware sync preview, reports, static guidance, and a production-only same-origin PWA shell cache exist; cloud sync and full offline lesson/media coverage remain unverified. |
 
 ## Curriculum and UI/UX update
 
