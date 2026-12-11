@@ -36,10 +36,12 @@ jobs:
             assert.equal(await tutor.locator('form.tutor-question').count(), 1);
             await page.locator('button.transcript-item').nth(1).click();
             await tutor.getByRole('button', { name: 'Dịch từ telescope', exact: true }).waitFor();
+            page.on('requestfailed', request => console.log('Request failed:', new URL(request.url()).hostname, request.failure()?.errorText));
             let confirmed = false;
             page.on('dialog', async dialog => { confirmed = true; await dialog.accept(); });
             await tutor.getByRole('button', { name: 'Dịch từ telescope', exact: true }).click();
-            await tutor.getByText('Nghĩa gợi ý của “telescope”').waitFor({ timeout: 210000 });
+            await tutor.locator('.tutor-translation, .ai-tutor-error').first().waitFor({ timeout: 90000 });
+            if (await tutor.locator('.ai-tutor-error').count()) throw new Error(await tutor.locator('.ai-tutor-error').first().innerText());
             const translated = (await tutor.locator('.tutor-translation').innerText()).trim();
             assert(confirmed && translated && translated.toLowerCase() !== 'telescope');
             console.log('Word translation returned Vietnamese text.');
