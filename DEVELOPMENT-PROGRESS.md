@@ -1,6 +1,15 @@
 # LinguaFlow development progress
 
-Updated: 2026-12-09
+Updated: 2026-12-10
+
+## Master product execution follow-up (2026-12-10)
+
+- Added `/content-review`, a local-only maintainer workflow that displays publication-gate failures, records reviewer notes and reject/withdraw decisions, and disables approval while rights/source/reviewer requirements are incomplete.
+- Added an optional Personal Teacher diagnostic with three original questions. It stores answers locally, reports a limited-confidence observed level, and updates recommendations without claiming CEFR certification.
+- Added activity-based dashboard momentum: XP, achievements, and streak are derived from non-sample review/session records only.
+- Added a production-only PWA manifest and same-origin shell service worker. It does not cache user data, media, or model weights; complete offline lesson/media coverage remains unverified.
+- Strengthened Daily News publication validation so status/source/date alone cannot publish an incomplete item; rights, level-specific English, Vietnamese explanation, vocabulary, and quiz fields are required.
+- Latest verified commits: `6a00da3`, `511ca2f`, `614e4d4`, `b420bdc`, `c0d387f`, `aba656a`; `main` is synchronized with `origin/main`.
 
 ## Open-source foundation Phase 1 (2026-12-10)
 
