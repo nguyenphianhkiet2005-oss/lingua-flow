@@ -437,7 +437,7 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
                 onClick={() => void translateCue(currentCue)}>
                 {translatingCue === currentCue.id ? "Đang dịch…" : "Dịch câu này"}
               </button>)}
-          <button type="button" className="secondary-button" onClick={() => onCueSelect?.(currentCue)}>Học câu này</button>
+          <a href="#lesson-study-tools" className="secondary-button" onClick={() => onCueSelect?.(currentCue)}>Học câu này</a>
         </div>
       )}
       {youtube && cues.length > 0 && youtubeControlsUnavailable && <p className="media-player-status" role="status">YouTube seeking is unavailable. You can still select a sentence to study.</p>}
@@ -450,8 +450,8 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
       {cues.length > 0 && subtitleMode !== "Off" && (
         <div className="transcript-panel" aria-label="Imported transcript" ref={transcriptRef}>
           <div className="transcript-panel-heading">
-            <span>{cues.length} subtitle cues</span>
-            <button type="button" className="text-button" onClick={() => setFollowPlayback((value) => !value)}>{followPlayback ? "Pause auto-scroll" : "Follow playback"}</button>
+            <h2>Transcript <small>{cues.length} đoạn</small></h2>
+            <button type="button" className="text-button" aria-pressed={followPlayback} onClick={() => setFollowPlayback((value) => !value)}>{followPlayback ? "Dừng tự cuộn" : "Theo video"}</button>
           </div>
           {cues.map((cue, index) => (
             <button id={`study-cue-${cue.id}`} type="button" data-cue-index={index} className={activeCue === index ? "transcript-item active" : "transcript-item"} key={cue.id} onClick={() => seekToCue(cue, index)}>

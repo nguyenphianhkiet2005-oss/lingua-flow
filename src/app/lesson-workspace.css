@@ -72,3 +72,170 @@
   outline: 2px solid var(--lf-primary);
   outline-offset: 2px;
 }
+
+.learn-page .learn-workspace .learn-workspace-header {
+  margin: 0 clamp(12px, 2vw, 22px) 16px;
+}
+
+.learn-workspace-heading h1 {
+  color: var(--lf-text);
+  font-size: clamp(1.1rem, 2.1vw, 1.55rem);
+  line-height: 1.25;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.learn-workspace-heading small {
+  font-size: .8125rem;
+}
+
+.learn-page .learn-workspace .workspace {
+  gap: clamp(12px, 2vw, 24px);
+  grid-template-columns: minmax(0, 1.45fr) minmax(330px, 1fr);
+}
+
+.learn-page .learn-workspace :is(.media-import-card, .learn-learning-panel) {
+  border: 1px solid var(--lf-border);
+  border-radius: 16px;
+  background: var(--lf-surface);
+  box-shadow: var(--lf-shadow);
+}
+
+.learn-page .learn-workspace .media-import-card {
+  padding: clamp(10px, 1.6vw, 18px);
+}
+
+.learn-page .learn-workspace .ai-tutor {
+  padding: clamp(14px, 2vw, 24px);
+  overflow: visible;
+}
+
+.learn-workspace .ai-tutor-heading h2 {
+  margin: 0;
+  color: var(--lf-text);
+  font-size: 1.25rem;
+}
+
+.learn-workspace .study-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  color: var(--lf-primary);
+  font-size: .875rem;
+  padding: 6px 9px;
+  white-space: nowrap;
+}
+
+.learn-page .learn-workspace .ai-tutor-sentence {
+  margin: 14px 0 0;
+  padding: 14px;
+  border-left-color: var(--lf-primary);
+  background: var(--lf-surface-soft);
+  color: var(--lf-text);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.learn-page .learn-workspace .ai-tutor-sentence + .ai-tutor-hint {
+  margin: 0 0 14px;
+  padding: 8px 0 0;
+  background: transparent;
+  color: var(--lf-muted);
+  font-size: .875rem;
+}
+
+.learn-page .learn-workspace .ai-action-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.learn-page .learn-workspace .ai-action-grid button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 67px;
+  gap: 5px;
+  padding: 6px 4px;
+  border-color: var(--lf-border);
+  border-radius: 10px;
+  background: var(--lf-surface);
+  color: var(--lf-text);
+  font-size: .8125rem;
+  line-height: 1.25;
+}
+
+.learn-page .learn-workspace .ai-action-grid button:is(:hover, [aria-pressed="true"]) {
+  border-color: var(--lf-primary);
+  background: var(--lf-surface-soft);
+  color: var(--lf-primary);
+}
+
+.learn-workspace .ai-tutor-result :is(.tutor-result-card, .tutor-question) {
+  border-color: var(--lf-border);
+  background: var(--lf-surface-soft);
+  color: var(--lf-text);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.learn-workspace .study-settings {
+  margin: 0 clamp(14px, 2vw, 24px) 14px;
+  border-top: 1px solid var(--lf-border);
+}
+
+.study-settings summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--lf-text);
+}
+
+.study-settings-fields {
+  display: grid;
+  gap: 10px;
+}
+
+.study-settings-fields label {
+  display: grid;
+  gap: 4px;
+  color: var(--lf-muted);
+  font-size: .875rem;
+}
+
+.study-settings-fields select {
+  min-height: 42px;
+  border: 1px solid var(--lf-border);
+  border-radius: 8px;
+  padding: 6px 8px;
+  background: var(--lf-surface);
+  color: var(--lf-text);
+}
+
+.learn-workspace .transcript-panel-heading h2 {
+  color: var(--lf-text);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.learn-workspace .transcript-panel-heading small {
+  color: var(--lf-muted);
+  font-weight: 400;
+}
+
+@media (max-width: 1030px) {
+  .learn-page .learn-workspace .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: clamp(12px, 2vw, 22px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .learn-workspace .ai-action-grid button {
+    transition: none;
+  }
+}

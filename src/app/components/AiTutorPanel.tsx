@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { Bookmark, Check, LoaderCircle, Sparkles } from "lucide-react";
+import { BookOpen, Bookmark, Check, ClipboardCheck, Languages, ListTree, LoaderCircle, MessageCircle, TextCursorInput } from "lucide-react";
 import { initialVocabulary, STORAGE_KEYS, type PracticeResult, type VocabularyItem } from "@/app/lib/demoData";
 import usePersistentState from "@/app/lib/usePersistentState";
 import {
@@ -14,6 +14,10 @@ import { getLanguagePack, readLanguagePackState } from "@/lib/ai/language-packs"
 import { markTranslationPackDownloading, translateLocalSentence } from "@/lib/ai/local-translation";
 
 const workspaceActions: AiTutorAction[] = ["translate", "vocabulary", "grammar", "structure", "expression", "practice"];
+const toolIcons = {
+  translate: Languages, explain: MessageCircle, vocabulary: BookOpen, grammar: TextCursorInput,
+  structure: ListTree, expression: MessageCircle, practice: ClipboardCheck,
+};
 const actionLabels: Record<AiTutorAction, string> = {
   translate: "Dịch",
   explain: "Giải thích",
@@ -34,9 +38,11 @@ type AiTutorPanelProps = {
   explanationLanguage?: string;
   sourceName?: string;
   sourceCueId?: string;
+  sentenceSaved?: boolean;
+  onSaveSentence?: () => void;
 };
 
-export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundingTranscript = [], targetLanguage, sourceLanguage, explanationLanguage = targetLanguage, sourceName = "LinguaFlow lesson", sourceCueId }: AiTutorPanelProps) {
+export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundingTranscript = [], targetLanguage, sourceLanguage, explanationLanguage = targetLanguage, sourceName = "LinguaFlow lesson", sourceCueId, sentenceSaved, onSaveSentence }: AiTutorPanelProps) {
   const [action, setAction] = useState<AiTutorAction>("translate");
   const [result, setResult] = useState<AiTutorResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -155,11 +161,12 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
   return (
     <section className="ai-tutor" aria-labelledby="ai-tutor-title">
       <div className="ai-tutor-heading">
-        <div>
-          <span className="eyebrow"><Sparkles size={12} /> AI LEARNING TUTOR</span>
-          <h2 id="ai-tutor-title">Học từng câu</h2>
-        </div>
-        <span className="ai-powered-label">Local mode</span>
+        <h2 id="ai-tutor-title">Học từng câu</h2>
+        {onSaveSentence && <button type="button" className="study-save" aria-pressed={sentenceSaved}
+          onClick={onSaveSentence}>
+          {sentenceSaved ? <Check size={16} aria-hidden="true" /> : <Bookmark size={16} aria-hidden="true" />}
+          {sentenceSaved ? "Đã lưu" : "Lưu câu"}
+        </button>}
       </div>
       <blockquote className="ai-tutor-sentence">
         {sentence.split(/(\p{L}[\p{L}\p{M}]*(?:['’][\p{L}\p{M}]+)*)/u).map((part, index) =>
@@ -171,8 +178,10 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
         )}
       </blockquote>
       <p className="ai-tutor-hint">Bấm vào từ để xem nghĩa, hoặc chọn công cụ để học cả câu.</p>
-      <div className="ai-action-grid" aria-label="AI learning actions">
-        {workspaceActions.map((item) => (
+      <div className="ai-action-grid" role="group" aria-label="Công cụ học câu">
+        {workspaceActions.map((item) => {
+          const Icon = toolIcons[item];
+          return (
           <button
             key={item}
             className={action === item ? "active" : ""}
@@ -181,9 +190,11 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
             aria-pressed={action === item}
             onClick={() => item === "translate" ? void installAndTranslate() : generate(item)}
           >
-            {actionLabels[item]}
+            <Icon size={19} aria-hidden="true" />
+            <span>{actionLabels[item]}</span>
           </button>
-        ))}
+          );
+        })}
       </div>
       {error && <p className="ai-tutor-error" role="alert">{error}</p>}
       {translationError && !actionResult && <p className="ai-tutor-error" role="alert">{translationError}</p>}
@@ -194,7 +205,6 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
         </div>
       ) : actionResult ? (
         <div className="ai-tutor-result" aria-live="polite">
-          <p className="ai-tutor-hint">{actionResult.notice}</p>
           {action === "translate" && (
             <section className="tutor-result-card">
               <strong>{selectedWord ? `Nghĩa gợi ý của “${selectedWord}”` : `Bản dịch cả câu · ${targetLanguage}`}</strong>

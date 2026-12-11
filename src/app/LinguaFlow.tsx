@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { initialHistory, initialSavedSentences, initialSettings, initialVocabulary, languages, STORAGE_KEYS, type LearningSession, type SavedSentence, type VocabularyItem } from "./lib/demoData";
 import usePersistentState from "./lib/usePersistentState";
@@ -121,7 +122,7 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
     <div className={`learn-workspace ${focusMode ? "focus-mode" : ""}`}>
       <header className="learn-workspace-header">
         <Link href="/learn" className="learn-back-link">← Bài học của tôi</Link>
-        <div className="learn-workspace-heading"><strong>{lesson?.title ?? "The Power of Consistency"}</strong><small>{lesson?.source ?? "LinguaFlow Demo"} · {sourceLanguage} → {targetLanguage}</small></div>
+        <div className="learn-workspace-heading"><h1>{lesson?.title ?? "The Power of Consistency"}</h1><small>{lesson?.source ?? "LinguaFlow Demo"} · {sourceLanguage} → {targetLanguage}</small></div>
         <div className="learn-workspace-actions">
           {lesson?.sourceUrl && <details className="learn-source-menu"><summary>Source</summary><a href={lesson.sourceUrl} target="_blank" rel="noreferrer">Open on YouTube</a>{lesson.captionSourceUrl && <a href={lesson.captionSourceUrl} target="_blank" rel="noreferrer">Caption source</a>}</details>}
           <button type="button" className="focus-mode-button" onClick={() => setFocusMode((value) => !value)} aria-pressed={focusMode}>{focusMode ? "Thoát tập trung" : "Chế độ tập trung"}</button>
@@ -134,12 +135,20 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
           {isDemoLesson && <DemoTranscript activeIndex={demoIndex} onSelect={(index) => { setProgress(demoCues[index].start); setPlaying(false); }} />}
         </section>
 
-        <aside className="insight-panel learn-learning-panel">
-          <div className="language-row">
-            <select aria-label="Original language" value={sourceLanguage} onChange={(event) => setSourceOverride(event.target.value)}>{languages.map((language) => <option key={language}>{language}</option>)}</select>
-            <select aria-label="Translation language" value={targetLanguage} onChange={(event) => setTargetOverride(event.target.value)}>{languages.map((language) => <option key={language}>{language}</option>)}</select>
-          </div>
-          {!isDemoLesson && (
+        <aside className="insight-panel learn-learning-panel" id="lesson-study-tools" aria-label="Công cụ học">
+          {selectedSentence ?
+            <AiTutorPanel key={`${lessonId ?? "demo"}-${realCue?.id ?? demoIndex}-${selectedSentence}-${sourceLanguage}-${targetLanguage}`} lessonId={lessonId} sentenceId={realCue?.id ?? `demo-${demoIndex}`} sentence={selectedSentence} surroundingTranscript={lessonRuntime?.cues?.map((cue) => cue.text) ?? demoCues.map((cue) => cue.text)} targetLanguage={targetLanguage} sourceLanguage={sourceLanguage} explanationLanguage={explanationLanguage} sourceName={lesson?.title ?? "The Power of Consistency"} sourceCueId={realCue?.id} sentenceSaved={sentenceSaved} onSaveSentence={toggleSavedSentence} />
+            : <div className="learn-selection-empty"><strong>Chọn câu trong transcript</strong><span>Các công cụ dịch, ngữ pháp và luyện tập sẽ mở cho câu đó.</span></div>}
+          <details className="study-settings">
+            <summary><SlidersHorizontal size={16} aria-hidden="true" /> Ngôn ngữ và phụ đề</summary>
+            <div className="study-settings-fields">
+            <label>Ngôn ngữ gốc
+              <select aria-label="Original language" value={sourceLanguage} onChange={(event) => setSourceOverride(event.target.value)}>{languages.map((language) => <option key={language}>{language}</option>)}</select>
+            </label>
+            <label>Ngôn ngữ bản dịch
+              <select aria-label="Translation language" value={targetLanguage} onChange={(event) => setTargetOverride(event.target.value)}>{languages.map((language) => <option key={language}>{language}</option>)}</select>
+            </label>
+            {!isDemoLesson && (
             <label>
               Chế độ phụ đề
               <select value={subtitleMode} onChange={(event) => setSettings((current) => ({ ...current, subtitleMode: event.target.value as typeof current.subtitleMode }))}>
@@ -150,11 +159,9 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
                 <option value="Adaptive">Đánh dấu từ chưa học</option>
               </select>
             </label>
-          )}
-          {selectedSentence ? <>
-            <button type="button" className="secondary-button" onClick={toggleSavedSentence}>{sentenceSaved ? "Saved sentence" : "Save sentence"}</button>
-            <AiTutorPanel key={`${lessonId ?? "demo"}-${realCue?.id ?? demoIndex}-${selectedSentence}`} lessonId={lessonId} sentenceId={realCue?.id ?? `demo-${demoIndex}`} sentence={selectedSentence} surroundingTranscript={lessonRuntime?.cues?.map((cue) => cue.text) ?? demoCues.map((cue) => cue.text)} targetLanguage={targetLanguage} sourceLanguage={sourceLanguage} explanationLanguage={explanationLanguage} sourceName={lesson?.title ?? "The Power of Consistency"} sourceCueId={realCue?.id} />
-          </> : <div className="learn-selection-empty"><strong>Select a subtitle sentence to learn</strong><span>Import SRT or VTT subtitles to unlock sentence-driven learning tools.</span></div>}
+            )}
+            </div>
+          </details>
           {!focusMode && lessonRuntime?.cues ? (
             <VideoStudyGuide cues={lessonRuntime.cues} language={sourceLanguage} targetLanguage={targetLanguage} fromAudio={lesson?.generatedFromAudio} />
           ) : null}
