@@ -64,3 +64,5 @@ YouTube playback now highlights transcript cues from the embedded player's clock
 Reopening a YouTube video with the same translation language reuses its locally saved transcript across URL variants. A successful caption lookup can repair a previously empty lesson using its existing ID and preserve links to saved sentences.
 
 The production video smoke check verifies the NASA transcript and detects whether general YouTube caption lookup is configured. The configuration probe never calls the caption provider or spends credits. A configured key still requires a real end-to-end video test.
+
+The publisher catalog includes three NASA Goddard videos with official captions. Each video can be opened from Learn or by pasting its YouTube URL. Production checks verify all three transcripts.

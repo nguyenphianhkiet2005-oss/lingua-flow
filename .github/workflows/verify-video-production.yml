@@ -39,15 +39,27 @@ jobs:
           }
 
           assert.ok(mode, "Could not verify the deployed caption service");
-          endpoint.searchParams.set("id", "vUQAc0RYjzc");
-          const response = await fetch(endpoint, { signal: AbortSignal.timeout(15000) });
-          assert.equal(response.status, 200, "Publisher caption endpoint failed");
-          const { cues, language } = await response.json();
-          assert.equal(language, "en");
-          assert.ok(Array.isArray(cues) && cues.length > 0, "Publisher transcript must contain cues");
-          assert.ok(cues.every((cue) => cue.text?.trim() && cue.startMs >= 0 && cue.endMs > cue.startMs));
-          console.log(`Production publisher transcript contains ${cues.length} timed cues.`);
+          for (const id of ["vUQAc0RYjzc", "eigL8om7ulM", "ncd11lvOhZo"]) {
+            endpoint.searchParams.set("id", id);
+            let response;
+            for (let attempt = 0; attempt < 15; attempt++) {
+              response = await fetch(endpoint, { signal: AbortSignal.timeout(15000) });
+              if (response.status !== 404) break;
+              await response.body?.cancel();
+              await delay(5000);
+            }
+            assert.equal(response.status, 200, `Publisher caption endpoint failed for ${id}`);
+            const { cues, language } = await response.json();
+            assert.equal(language, "en");
+            assert.ok(Array.isArray(cues) && cues.length > 0, "Publisher transcript must contain cues");
+            assert.ok(cues.every((cue) => cue.text?.trim() && cue.startMs >= 0 && cue.endMs > cue.startMs));
+            console.log(`Production publisher transcript ${id} contains ${cues.length} timed cues.`);
+          }
           if (mode === "catalog") {
+            endpoint.searchParams.set("id", "yrE0fEEChu4");
+            const unsupported = await fetch(endpoint, { signal: AbortSignal.timeout(6000) });
+            assert.equal(unsupported.status, 404);
+            assert.equal((await unsupported.json()).code, "catalog_only");
             console.log("::warning::The production API key is missing. General YouTube captions are unavailable.");
           } else {
             console.log("Production has a general YouTube provider configured. No provider credits were used by this check.");

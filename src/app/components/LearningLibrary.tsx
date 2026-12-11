@@ -9,7 +9,7 @@ import { initialSettings, languages, STORAGE_KEYS } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
 import { parseYouTubeUrl, validateLocalVideoFile } from "../../lib/media/source";
 import { parseSubtitleFileName, parseSubtitleText } from "../../lib/media/subtitles";
-import { findPublisherLesson, nasaMoonLesson } from "../../lib/media/publisher-lessons";
+import { findPublisherLesson, publisherLessons } from "../../lib/media/publisher-lessons";
 import type { SubtitleCue } from "../../lib/media/subtitles";
 import { getLessonRuntime, hydrateLessonRuntime, initialLessons, LESSONS_STORAGE_KEY, readLessons, registerLessonRuntime, type LessonRecord } from "../lib/lessons";
 
@@ -21,7 +21,7 @@ const captionLanguages: Record<string, string> = {
 
 const videoErrors: Record<string, string> = {
   invalid_video: "Đường dẫn chưa có mã video YouTube hợp lệ.",
-  catalog_only: "Bản dùng thử hiện chỉ có phụ đề tự động cho video mẫu.",
+  catalog_only: "Video này chưa có nguồn phụ đề được kết nối. Bạn có thể thử một video có sẵn bên dưới.",
   no_captions: "Chưa tìm thấy phụ đề để tạo bài cho video này. Hãy thử một video công khai khác có phụ đề.",
   busy: "Dịch vụ phụ đề đang bận hoặc đã hết lượt. Hãy thử lại sau.",
 };
@@ -160,7 +160,16 @@ export default function LearningLibrary() {
             <div className="learn-import-icon"><Play size={20} /></div><div><span className="page-eyebrow">YOUTUBE</span><h2>Dán link video để học</h2><p>LinguaFlow tìm phụ đề có sẵn rồi mở bài học.</p></div>
             <label className="learn-url-field"><Search size={16} /><input value={youtubeUrl} onChange={(event) => setYoutubeUrl(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." aria-label="YouTube video URL" /></label>
             <button className="primary-button" type="submit" disabled={preparingLesson}><Play size={15} /> {preparingLesson ? "Đang chuẩn bị bài…" : "Bắt đầu học"}</button>
-            <button className="secondary-button" type="button" disabled={preparingLesson} onClick={() => void prepareYouTubeLesson(`https://youtu.be/${nasaMoonLesson.videoId}`)}>Học thử với video NASA</button>
+            <details>
+              <summary>Chọn một video để học ngay</summary>
+              <ul>
+                {publisherLessons.map((lesson) => (
+                  <li key={lesson.videoId}>
+                    <button className="text-button" type="button" disabled={preparingLesson} onClick={() => void prepareYouTubeLesson(`https://youtu.be/${lesson.videoId}`)}>{lesson.title}</button>
+                  </li>
+                ))}
+              </ul>
+            </details>
             {preparingLesson && <p role="status">Đang tìm phụ đề cho video.</p>}
           </form>
           <div className="learn-import-card">
