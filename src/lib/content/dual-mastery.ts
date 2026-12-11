@@ -14,7 +14,16 @@ export interface DualMasteryAssessment {
 
 function normalize(value: string) { return value.trim().toLocaleLowerCase().replace(/[.,!?;:]+$/g, ""); }
 function acceptedAnswers(exercise: Exercise) { return [exercise.answer, ...(exercise.acceptedAnswers ?? [])].map(normalize); }
-function isCorrect(exercise: Exercise, answer: string) { return acceptedAnswers(exercise).includes(normalize(answer)); }
+export function isValidExerciseAnswer(exercise: Exercise, answer: string): boolean {
+  if (!normalize(answer)) return false;
+  if (exercise.type === "multiple_choice" || exercise.type === "true_false") {
+    return (exercise.choices ?? []).some((choice) => normalize(choice) === normalize(answer));
+  }
+  return true;
+}
+function isCorrect(exercise: Exercise, answer: string) {
+  return isValidExerciseAnswer(exercise, answer) && acceptedAnswers(exercise).includes(normalize(answer));
+}
 function confidence(attempted: number, coverage: number): DualMasteryAssessment["confidence"] {
   if (!attempted) return "insufficient";
   if (attempted < 2 || coverage < 0.5) return "limited";
@@ -40,7 +49,11 @@ function assessDomain(lesson: Lesson, responses: DualMasteryResponse[], domain: 
 }
 
 export function assessDualMastery(lesson: Lesson, responses: DualMasteryResponse[]): DualMasteryAssessment {
-  const uniqueResponses = responses.filter((response, index) => responses.findIndex((candidate) => candidate.exerciseId === response.exerciseId) === index);
+  const validResponses = responses.filter((response) => {
+    const exercise = lesson.exercises.find((item) => item.id === response.exerciseId);
+    return exercise !== undefined && isValidExerciseAnswer(exercise, response.answer);
+  });
+  const uniqueResponses = validResponses.filter((response, index) => validResponses.findIndex((candidate) => candidate.exerciseId === response.exerciseId) === index);
   const language = assessDomain(lesson, uniqueResponses, "language");
   const subject = assessDomain(lesson, uniqueResponses, "subject");
   const required = lesson.exercises.filter((exercise) => exercise.required !== false);
@@ -50,10 +63,11 @@ export function assessDualMastery(lesson: Lesson, responses: DualMasteryResponse
   const coverage = objectiveCount ? evidenceCount / objectiveCount : 0;
   const warnings: string[] = [];
   if (responses.some((response) => !lesson.exercises.some((exercise) => exercise.id === response.exerciseId))) warnings.push("Unknown exercise responses were ignored.");
-  if (responses.length !== uniqueResponses.length) warnings.push("Duplicate responses were ignored.");
+  if (validResponses.length !== uniqueResponses.length) warnings.push("Duplicate responses were ignored.");
+  if (responses.length !== validResponses.length) warnings.push("Invalid or unknown responses were ignored.");
   if (!uniqueResponses.length) warnings.push("Not assessed: no valid responses.");
   if (lesson.subjectObjectives.length === 0) warnings.push("Subject mastery is not applicable to this lesson.");
-  return { language, subject, answeredExerciseIds: uniqueResponses.map((response) => response.exerciseId), completion, evidenceCoverage: coverage, confidence: confidence(uniqueResponses.length, coverage), warnings };
+  return { language, subject, answeredExerciseIds: uniqueResponses.map((response) => response.exerciseId), completion, evidenceCoverage: coverage, confidence: confidence(uniqueResponses.length, coverage) === "strong" ? "moderate" : confidence(uniqueResponses.length, coverage), warnings };
 }
 
 export function createDualMasteryPrototypeLesson(): Lesson {
