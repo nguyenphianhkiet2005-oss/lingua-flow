@@ -56,3 +56,5 @@ The Learning Library distinguishes adding subtitles to a video from opening a tr
 The beginner YouTube flow automatically prepares a lesson for catalog videos with publisher-supplied captions. The first catalog entry connects the NASA Goddard Moon video to its official English VTT. Unsupported videos show a clear message before creating an empty lesson.
 
 Other public YouTube videos can use Supadata native captions after the owner adds `SUPADATA_API_KEY` as a server-side Production variable and redeploys. During the beta, use a free account with no billing enabled. Requests send only the normalized video URL, and the lookup loads existing captions without starting AI transcription jobs.
+
+Selecting a YouTube transcript line now seeks the embedded player through the official IFrame API. The script loader adapts the BSD-3-Clause `gajus/youtube-player` loader, and its license is retained under `docs/licenses`.

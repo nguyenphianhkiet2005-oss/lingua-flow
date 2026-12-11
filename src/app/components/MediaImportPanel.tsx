@@ -9,6 +9,7 @@ import { translateLocalSentence } from "@/lib/ai/local-translation";
 import { decodeAudioBlob, transcribeLocalAudio } from "@/lib/ai/local-transcription";
 import { LOCAL_SPEECH_PACK } from "@/lib/ai/speech-packs";
 import { createStableId } from "@/lib/domain/ids";
+import { loadYouTubePlayerApi, type YouTubePlayer } from "@/lib/media/youtube-player";
 
 type MediaImportPanelProps = {
   onCueSelect?: (cue: SubtitleCue) => void;
@@ -38,6 +39,10 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const youtubeFrame = useRef<HTMLDivElement>(null);
+  const youtubePlayer = useRef<YouTubePlayer | null>(null);
+  const pendingYouTubeSeek = useRef<number | null>(null);
+  const [youtubeControlsUnavailable, setYouTubeControlsUnavailable] = useState(false);
   const transcriptRef = useRef<HTMLDivElement>(null);
   const playbackRecorded = useRef(false);
   const [followPlayback, setFollowPlayback] = useState(true);
@@ -62,6 +67,53 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
   useEffect(() => {
     updateActiveCueRef.current = updateActiveCue;
   });
+
+  useEffect(() => {
+    const container = youtubeFrame.current;
+    if (!youtube || !container) return;
+    const url = new URL(youtube.embedUrl);
+    url.searchParams.set("enablejsapi", "1");
+    url.searchParams.set("origin", window.location.origin);
+    const iframe = document.createElement("iframe");
+    iframe.title = "Imported YouTube video";
+    iframe.src = url.href;
+    iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
+    iframe.allowFullscreen = true;
+    container.append(iframe);
+
+    let disposed = false;
+    let player: YouTubePlayer | undefined;
+    const unavailable = () => {
+      if (!disposed) setYouTubeControlsUnavailable(true);
+    };
+    const timer = window.setTimeout(unavailable, 18000);
+    void loadYouTubePlayerApi().then((api) => {
+      if (disposed) return;
+      player = new api.Player(iframe, {
+        events: {
+          onReady: ({ target }) => {
+            if (disposed) return;
+            window.clearTimeout(timer);
+            setYouTubeControlsUnavailable(false);
+            youtubePlayer.current = target;
+            if (pendingYouTubeSeek.current !== null) {
+              target.seekTo(pendingYouTubeSeek.current, true);
+              pendingYouTubeSeek.current = null;
+            }
+          },
+          onError: unavailable,
+        },
+      });
+    }).catch(unavailable);
+    return () => {
+      disposed = true;
+      window.clearTimeout(timer);
+      youtubePlayer.current = null;
+      pendingYouTubeSeek.current = null;
+      player?.destroy();
+      iframe.remove();
+    };
+  }, [youtube]);
 
   useEffect(() => {
     function receiveExtensionCue(event: MessageEvent) {
@@ -241,6 +293,10 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
     if (videoRef.current) {
       videoRef.current.currentTime = cue.startMs / 1000;
       void videoRef.current.play().catch(() => undefined);
+    } else if (youtube) {
+      const seconds = cue.startMs / 1000;
+      if (youtubePlayer.current) youtubePlayer.current.seekTo(seconds, true);
+      else pendingYouTubeSeek.current = seconds;
     }
   }
 
@@ -347,7 +403,8 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
           {duration > 0 && <input aria-label="Imported video progress" type="range" min="0" max={duration} step="0.1" value={Math.min(currentTime, duration)} onChange={(event) => seekToTime(Number(event.target.value))} />}
         </>
       )}
-      {youtube && <div className="imported-video-frame"><iframe title="Imported YouTube video" src={youtube.embedUrl} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /></div>}
+      {youtube && <div className="imported-video-frame" ref={youtubeFrame} />}
+      {youtube && cues.length > 0 && youtubeControlsUnavailable && <p className="media-player-status" role="status">YouTube seeking is unavailable. You can still select a sentence to study.</p>}
       {youtube && <p className="extension-caption-status" role="status">{extensionStatus === "captions" ? "Extension: visible captions connected" : extensionStatus === "connected" ? "Extension connected; waiting for a visible caption" : extensionStatus === "disabled" ? "Caption bridge disabled" : extensionStatus === "unavailable" ? "No visible caption is currently rendered" : "Optional caption bridge not connected"}</p>}
       {realLesson && (localVideo || youtube) && !cues.length && <div className="learn-subtitle-empty"><strong>No subtitles available for this video.</strong><span>Import an SRT or VTT file to start learning.</span></div>}
       {youtube && !cues.length && !realLesson && <p className="settings-help">The embed may be unavailable for private, restricted, or non-embeddable videos. Subtitle data must be imported separately.</p>}
