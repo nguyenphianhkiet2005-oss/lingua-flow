@@ -97,7 +97,7 @@ export const initialSettings: LinguaSettings = {
   learningLanguage: "English",
   interfaceLanguage: "English",
   sourceLanguage: "English",
-  targetLanguage: "English",
+  targetLanguage: "Vietnamese",
   explanationLanguage: "Vietnamese",
   subtitleMode: "Both",
   subtitlePosition: "Bottom",

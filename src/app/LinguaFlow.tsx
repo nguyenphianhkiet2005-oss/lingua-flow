@@ -31,14 +31,19 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
   const [savedSentences, setSavedSentences] = usePersistentState<SavedSentence[]>(STORAGE_KEYS.savedSentences, initialSavedSentences);
   const [savedWords] = usePersistentState<VocabularyItem[]>(STORAGE_KEYS.vocabulary, initialVocabulary);
   const [selectedCue, setSelectedCue] = useState<SubtitleCue | null>(null);
+  const [sourceOverride, setSourceOverride] = useState<string>();
+  const [targetOverride, setTargetOverride] = useState<string>();
   const [focusMode, setFocusMode] = useState(false);
   const [lesson] = useState<LessonRecord | null>(() => lessonId ? readLessons().find((item) => item.id === lessonId) ?? null : null);
   const [lessonRuntime, setLessonRuntime] = useState(() => lessonId ? getLessonRuntime(lessonId) : undefined);
   const [loadedRuntimeId, setLoadedRuntimeId] = useState<string>();
   const hydrated = useSyncExternalStore(() => () => undefined, () => true, () => false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const sourceLanguage = lesson?.sourceLanguage ?? settings.sourceLanguage;
-  const targetLanguage = lesson?.targetLanguage ?? settings.targetLanguage;
+  const sourceLanguage = sourceOverride ?? lesson?.sourceLanguage ?? settings.sourceLanguage;
+  const storedTarget = lesson?.targetLanguage ?? settings.targetLanguage;
+  const targetLanguage = targetOverride ?? (storedTarget === sourceLanguage && settings.nativeLanguage !== sourceLanguage
+    ? settings.nativeLanguage
+    : storedTarget);
   const explanationLanguage = settings.explanationLanguage;
   const subtitleMode = {
     Bilingual: "Both", "Original only": "Original", "Translation only": "Translated",
@@ -131,8 +136,8 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
 
         <aside className="insight-panel learn-learning-panel">
           <div className="language-row">
-            <select aria-label="Original language" value={sourceLanguage} onChange={(event) => setSettings((current) => ({ ...current, sourceLanguage: event.target.value, learningLanguage: event.target.value }))}>{languages.map((language) => <option key={language}>{language}</option>)}</select>
-            <select aria-label="Translation language" value={targetLanguage} onChange={(event) => setSettings((current) => ({ ...current, targetLanguage: event.target.value, explanationLanguage: event.target.value }))}>{languages.map((language) => <option key={language}>{language}</option>)}</select>
+            <select aria-label="Original language" value={sourceLanguage} onChange={(event) => setSourceOverride(event.target.value)}>{languages.map((language) => <option key={language}>{language}</option>)}</select>
+            <select aria-label="Translation language" value={targetLanguage} onChange={(event) => setTargetOverride(event.target.value)}>{languages.map((language) => <option key={language}>{language}</option>)}</select>
           </div>
           {!isDemoLesson && (
             <label>
