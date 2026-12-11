@@ -60,3 +60,5 @@ Other public YouTube videos can use Supadata native captions after the owner add
 Selecting a YouTube transcript line now seeks the embedded player through the official IFrame API. The script loader adapts the BSD-3-Clause `gajus/youtube-player` loader, and its license is retained under `docs/licenses`.
 
 YouTube playback now highlights transcript cues from the embedded player's clock, updates at player state transitions, and records the first playback in learning history. The clock is sampled only while video is playing, following the approach documented by `feross/yt-player`.
+
+Reopening a YouTube video with the same translation language reuses its locally saved transcript across URL variants. A successful caption lookup can repair a previously empty lesson using its existing ID and preserve links to saved sentences.

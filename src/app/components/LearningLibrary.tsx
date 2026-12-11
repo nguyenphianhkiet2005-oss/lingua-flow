@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { BookOpen, FileText, Languages, Play, Plus, Search, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import AppShell from "./AppShell";
@@ -11,7 +11,7 @@ import { parseYouTubeUrl, validateLocalVideoFile } from "../../lib/media/source"
 import { parseSubtitleFileName, parseSubtitleText } from "../../lib/media/subtitles";
 import { findPublisherLesson, nasaMoonLesson } from "../../lib/media/publisher-lessons";
 import type { SubtitleCue } from "../../lib/media/subtitles";
-import { initialLessons, LESSONS_STORAGE_KEY, registerLessonRuntime, type LessonRecord } from "../lib/lessons";
+import { getLessonRuntime, hydrateLessonRuntime, initialLessons, LESSONS_STORAGE_KEY, readLessons, registerLessonRuntime, type LessonRecord } from "../lib/lessons";
 
 const captionLanguages: Record<string, string> = {
   en: "English", vi: "Vietnamese", ja: "Japanese", ko: "Korean", es: "Spanish", fr: "French", de: "German",
@@ -35,12 +35,13 @@ export default function LearningLibrary() {
   const [error, setError] = useState("");
   const [readingSubtitles, setReadingSubtitles] = useState(false);
   const [preparingLesson, setPreparingLesson] = useState(false);
+  const preparingLessonRef = useRef(false);
 
   const visibleLessons = useMemo(() => lessons.filter((lesson) => `${lesson.title} ${lesson.source}`.toLowerCase().includes(query.toLowerCase())), [lessons, query]);
 
   function openLesson(lesson: LessonRecord) {
-    const next = lessons.map((item) => item.id === lesson.id ? { ...item, lastOpenedAt: new Date().toISOString() } : item);
-    setLessons(next);
+    const lastOpenedAt = new Date().toISOString();
+    setLessons((current) => current.map((item) => item.id === lesson.id ? { ...item, lastOpenedAt } : item));
     router.push(`/learn/${lesson.id}`);
   }
 
@@ -56,15 +57,27 @@ export default function LearningLibrary() {
   }
 
   async function prepareYouTubeLesson(url: string) {
+    if (preparingLessonRef.current) return;
     const parsed = parseYouTubeUrl(url);
     if (!parsed) {
       setError("Dán một đường dẫn video YouTube hợp lệ.");
       return;
     }
     const publisher = findPublisherLesson(parsed.videoId);
+    preparingLessonRef.current = true;
     setError("");
     setPreparingLesson(true);
     try {
+      const matches = readLessons().filter((lesson) => lesson.sourceType === "youtube" &&
+        (lesson.targetLanguage ?? initialSettings.targetLanguage) === settings.targetLanguage &&
+        lesson.sourceUrl && parseYouTubeUrl(lesson.sourceUrl)?.videoId === parsed.videoId);
+      for (const lesson of matches) {
+        const runtime = getLessonRuntime(lesson.id) ?? await hydrateLessonRuntime(lesson.id).catch(() => undefined);
+        if (runtime?.cues?.length) {
+          openLesson(lesson);
+          return;
+        }
+      }
       const response = await fetch(`/api/video-lesson?id=${parsed.videoId}`, { signal: AbortSignal.timeout(12000) });
       const { cues, code, language } = await response.json() as { cues?: SubtitleCue[]; code?: string; language?: string };
       if (!response.ok && code && Object.hasOwn(videoErrors, code)) {
@@ -74,15 +87,22 @@ export default function LearningLibrary() {
       if (!response.ok || !cues?.length) throw new Error("No transcript cues");
       const tag = language?.toLowerCase() ?? "";
       const captionLanguage = captionLanguages[tag] ?? captionLanguages[tag.split("-")[0]] ?? language;
-      const lesson = createLesson(
+      const existing = matches[0];
+      const lesson = existing ?? createLesson(
         "youtube", publisher?.title ?? "Video YouTube", publisher?.publisher ?? "YouTube",
         `https://www.youtube.com/watch?v=${parsed.videoId}`, publisher?.sourceUrl, captionLanguage,
       );
+      if (existing && captionLanguage) {
+        setLessons((current) => current.map((item) => item.id === existing.id
+          ? { ...item, language: captionLanguage, sourceLanguage: captionLanguage }
+          : item));
+      }
       registerLessonRuntime(lesson.id, { cues });
-      router.push(`/learn/${lesson.id}`);
+      openLesson(lesson);
     } catch {
       setError("Chưa tải được phụ đề từ nguồn gốc. Hãy thử lại sau ít phút.");
     } finally {
+      preparingLessonRef.current = false;
       setPreparingLesson(false);
     }
   }
