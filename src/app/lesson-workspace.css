@@ -41,6 +41,18 @@
   white-space: normal;
 }
 
+.learn-workspace .transcript-item {
+  width: 100%;
+  text-align: left;
+}
+
+.learn-workspace .transcript-cue-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .learn-workspace .study-word {
   display: inline;
   border-radius: 4px;

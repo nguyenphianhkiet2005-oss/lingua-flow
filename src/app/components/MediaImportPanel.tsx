@@ -454,14 +454,13 @@ export default function MediaImportPanel({ onCueSelect, onActiveCueChange, onPla
             <button type="button" className="text-button" onClick={() => setFollowPlayback((value) => !value)}>{followPlayback ? "Pause auto-scroll" : "Follow playback"}</button>
           </div>
           {cues.map((cue, index) => (
-            <div id={`study-cue-${cue.id}`} role="button" tabIndex={0} data-cue-index={index} className={activeCue === index ? "transcript-item active" : "transcript-item"} key={cue.id} onClick={() => seekToCue(cue, index)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); seekToCue(cue, index); } }}>
+            <button id={`study-cue-${cue.id}`} type="button" data-cue-index={index} className={activeCue === index ? "transcript-item active" : "transcript-item"} key={cue.id} onClick={() => seekToCue(cue, index)}>
               <span>{(cue.startMs / 1000).toFixed(1)}s</span>
-              <div>
-                {subtitleMode !== "Translated" && subtitleMode !== "Translation only" && <strong>{subtitleMode === "Adaptive" ? cue.text.split(/(\p{L}[\p{L}\p{N}'’-]*)/u).filter(Boolean).map((part, partIndex) => /^[\p{L}\p{N}]/u.test(part) && !knownVocabulary.includes(part.toLocaleLowerCase()) ? <mark className="adaptive-unknown" key={`${cue.id}-${partIndex}`}>{part}</mark> : <span key={`${cue.id}-${partIndex}`}>{part}</span>) : cue.text}</strong>}
-                {(subtitleMode === "Translated" || subtitleMode === "Translation only" || subtitleMode === "Bilingual" || subtitleMode === "Both") && (translatedCues[cue.id] ? <p className="transcript-translation">{translatedCues[cue.id]}</p> : <span className="text-button" role="button" tabIndex={0} onClick={(event) => { event.stopPropagation(); void translateCue(cue); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); void translateCue(cue); } }}>{translatingCue === cue.id ? "Translating…" : "Translate cue locally"}</span>)}
-                <p>{subtitleMode === "Adaptive" ? (knownVocabulary.length ? "Unknown terms highlighted from saved vocabulary" : "Unknown — save vocabulary to personalize this view") : "Original cue boundary preserved"}</p>
-              </div>
-            </div>
+              <span className="transcript-cue-copy">
+                {(!translationOnly || !translatedCues[cue.id]) && <strong>{subtitleMode === "Adaptive" ? cue.text.split(/(\p{L}[\p{L}\p{N}''-]*)/u).filter(Boolean).map((part, partIndex) => /^[\p{L}\p{N}]/u.test(part) && !knownVocabulary.includes(part.toLocaleLowerCase()) ? <mark className="adaptive-unknown" key={`${cue.id}-${partIndex}`}>{part}</mark> : <span key={`${cue.id}-${partIndex}`}>{part}</span>) : cue.text}</strong>}
+                {showTranslation && translatedCues[cue.id] && <span className="transcript-translation">{translatedCues[cue.id]}</span>}
+              </span>
+            </button>
           ))}
         </div>
       )}

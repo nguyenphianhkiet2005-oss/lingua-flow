@@ -34,8 +34,8 @@ jobs:
               console.log('Tool rendered:', tool);
             }
             assert.equal(await tutor.locator('form.tutor-question').count(), 1);
-            await page.locator('.transcript-item').nth(1).click();
-            assert.match(await tutor.locator('blockquote').innerText(), /telescope/);
+            await page.locator('button.transcript-item').nth(1).click();
+            await tutor.getByRole('button', { name: 'Dịch từ telescope', exact: true }).waitFor();
             let confirmed = false;
             page.on('dialog', async dialog => { confirmed = true; await dialog.accept(); });
             await tutor.getByRole('button', { name: 'Dịch từ telescope', exact: true }).click();
