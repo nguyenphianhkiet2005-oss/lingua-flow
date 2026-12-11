@@ -1,0 +1,54 @@
+name: Verify in-place learning flow
+on:
+  push:
+    branches: [research/verify-single-page-learning]
+permissions: {}
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check lesson navigation and playback in Chromium
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund playwright@1.55.0
+          npx playwright install chromium
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { chromium } from 'playwright';
+          const browser = await chromium.launch({ headless: true });
+          try {
+            const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+            await page.goto('https://lingua-flow-3h5h.vercel.app/learn');
+            const audio = Buffer.alloc(44 + 160000);
+            audio.write('RIFF'); audio.writeUInt32LE(audio.length - 8, 4); audio.write('WAVEfmt ', 8);
+            audio.writeUInt32LE(16, 16); audio.writeUInt16LE(1, 20); audio.writeUInt16LE(1, 22);
+            audio.writeUInt32LE(8000, 24); audio.writeUInt32LE(16000, 28); audio.writeUInt16LE(2, 32);
+            audio.writeUInt16LE(16, 34); audio.write('data', 36); audio.writeUInt32LE(160000, 40);
+            await page.locator('input[type=file][accept*="video/"]').first().setInputFiles({ name: 'check.wav', mimeType: 'audio/wav', buffer: audio });
+            await page.waitForURL('**/learn/lesson-*');
+            const initial = page.url();
+            await page.locator('video').waitFor();
+            await page.locator('video').evaluate(node => { node.dataset.mountedForTest = 'yes'; });
+            await page.locator('input[type=file][accept*=".srt"]').first().setInputFiles({
+              name: 'check.srt', mimeType: 'application/x-subrip',
+              buffer: Buffer.from('1\n00:00:01,000 --> 00:00:05,000\nThe telescope uses a mirror.\n\n2\n00:00:05,000 --> 00:00:09,000\nThe mirror is part of the telescope.\n'),
+            });
+            await page.locator('button.transcript-item').first().click();
+            await page.getByRole('heading', { name: 'Học từng câu' }).waitFor();
+            await page.getByRole('button', { name: 'Bài tập theo video', exact: true }).click();
+            await page.getByRole('heading', { name: 'Bài học từ video' }).waitFor();
+            await page.getByText('Từ vựng trong ngữ cảnh', { exact: true }).click();
+            await page.getByRole('button', { name: 'Mở đoạn trong video', exact: true }).last().click();
+            await page.waitForFunction(() => document.querySelector('video').currentTime >= 4.9);
+            assert.equal(await page.locator('video').getAttribute('data-mounted-for-test'), 'yes');
+            assert.equal(page.url(), initial);
+            assert.equal(await page.getByRole('button', { name: 'Bài tập theo video', exact: true }).getAttribute('aria-pressed'), 'true');
+            await page.getByRole('button', { name: 'Học câu', exact: true }).click();
+            await page.getByRole('heading', { name: 'Học từng câu' }).waitFor();
+            assert.equal(page.url(), initial);
+            assert.equal(await page.locator('video').getAttribute('data-mounted-for-test'), 'yes');
+            console.log('Same-page study, practice seek, and stable player passed.');
+          } finally {
+            await browser.close();
+          }
+          JS
