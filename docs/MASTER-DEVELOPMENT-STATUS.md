@@ -48,3 +48,5 @@ P0 cache and review workflow remediation is implemented and covered by tests. P1
 The service worker shows a dedicated connection notice with a retry link for supported routes and can reuse public static assets. The worker-level test simulates a disconnection and recovery. Production Chrome verification remains pending.
 
 The public Daily News section now renders only records that pass the publication gate. The first historical bilingual draft uses U.S. Geological Survey event data and remains pending review. Continue editorial intake and enrichment while the human-review gate remains in place.
+
+Daily intake reads the USGS magnitude 4.5+ event feed at 11:23 UTC. Each run stores an unpublished review queue as a GitHub Actions artifact for 14 days. Reviewers can download the queue, verify facts and rights, and move selected drafts into the catalog through the existing publication gate.

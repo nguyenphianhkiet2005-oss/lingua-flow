@@ -1,0 +1,32 @@
+name: Daily News intake
+
+on:
+  schedule:
+    - cron: "23 11 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-news-intake
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/intake-daily-news.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: daily-news-review-queue
+          path: daily-news-intake/review-queue.json
+          if-no-files-found: error
+          retention-days: 14
