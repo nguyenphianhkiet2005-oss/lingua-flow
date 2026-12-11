@@ -236,4 +236,4 @@ Daily News is implemented as a source-aware, review-gated queue, not as live new
 - `npm.cmd test`: **50 passed, 0 failed**.
 - `npm.cmd run lint`: **passed**.
 - `npx.cmd tsc --noEmit --incremental false`: **passed**.
-- Production build and offline browser verification remain to be run after this remediation change.
+- Production build passed. Browser production verification confirmed an active service worker and a namespace-scoped shell cache. Integrated browser offline navigation and `fetch('/dashboard')` still returned `ERR_INTERNET_DISCONNECTED`, so offline support remains unverified/blocked in this automation environment.
