@@ -24,8 +24,14 @@
 .academy-levels span, .academy-tags span { border: 1px solid var(--lf-border); border-radius: 999px; background: var(--lf-surface-soft); padding: 4px 8px; color: var(--lf-muted); font-size: 10px; font-weight: 700; }
 .academy-coming-soon { margin-top: 18px; }
 .daily-news-empty { margin-bottom: 18px; border-color: color-mix(in srgb, var(--lf-primary) 35%, var(--lf-border)); background: linear-gradient(135deg, color-mix(in srgb, var(--lf-primary) 8%, var(--lf-surface)), var(--lf-surface)); }
-.daily-news-empty h2 { margin: 8px 0; color: var(--lf-text); font-size: 20px; }
+.daily-section > h2 { margin: 0 0 12px; color: var(--lf-text); font-size: 20px; font-weight: 700; }
 .daily-news-empty p { max-width: 720px; color: var(--lf-muted); line-height: 1.65; }
+.daily-news-story { display: grid; gap: 10px; margin-bottom: 18px; overflow-wrap: anywhere; }
+.daily-news-story h3, .daily-card h3 { color: var(--lf-text); font-size: 18px; font-weight: 700; }
+.daily-news-story h4, .daily-news-story dt { font-weight: 650; }
+.daily-news-story dd { margin-bottom: 6px; color: var(--lf-muted); }
+.daily-news-story summary { cursor: pointer; padding: 6px 0; }
+.daily-news-story a { text-decoration: underline; }
 .status-pill { display: inline-flex; margin-top: 8px; border-radius: 999px; background: color-mix(in srgb, var(--lf-cyan) 15%, var(--lf-surface)); padding: 5px 9px; color: var(--lf-primary); font-size: 10px; font-weight: 800; letter-spacing: .08em; }
 .academy-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .academy-course-card { border: 1px solid var(--lf-border); border-radius: 18px; background: var(--lf-surface); padding: 22px; box-shadow: var(--lf-shadow); }

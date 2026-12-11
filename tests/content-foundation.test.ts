@@ -297,6 +297,21 @@ test("Daily News publication requires complete rights, level content, and quizze
   assert.match(result.errors.join(" "), /rights|level-specific|Vietnamese|quiz/i);
 });
 
+test("Daily News feed excludes historical drafts and rejects impossible dates", () => {
+  const story = dailyNewsDrafts.find((item) => item.id === "new-jersey-earthquake-2024-04-05");
+  assert.ok(story?.rights);
+  const reviewed = {
+    ...story,
+    status: "approved" as const,
+    reviewerId: "fixture-reviewer",
+    reviewedAt: "2026-12-10",
+    rights: { ...story.rights, verifiedBy: "fixture-reviewer" },
+  };
+  const invalidDate = { ...reviewed, eventDate: "2024-04-31" };
+  assert.deepEqual(getPublishedNews([story, reviewed, invalidDate]), [reviewed]);
+  assert.match(validateNewsDraftForPublication(invalidDate).errors.join(" "), /calendar dates/);
+});
+
 test("lesson attempts preserve history and reject incomplete submission", () => {
   const lesson = createDualMasteryPrototypeLesson();
   const first = createLessonAttempt("attempt-1");

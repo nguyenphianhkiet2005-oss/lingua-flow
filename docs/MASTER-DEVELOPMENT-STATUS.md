@@ -45,4 +45,6 @@ P0 cache and review workflow remediation is implemented and covered by tests. P1
 
 ## Next safe implementation task
 
-The service worker now shows a dedicated connection notice with a retry link for supported routes and can reuse previously cached public static assets. The worker-level test simulates a disconnection and recovery. Complete the production Chrome offline check before claiming browser verification, then continue with rights-cleared Daily News intake and editorial enrichment. Draft publication remains gated on human review.
+The service worker shows a dedicated connection notice with a retry link for supported routes and can reuse public static assets. The worker-level test simulates a disconnection and recovery. Production Chrome verification remains pending.
+
+The public Daily News section now renders only records that pass the publication gate. The first historical bilingual draft uses U.S. Geological Survey event data and remains pending review. Continue editorial intake and enrichment while the human-review gate remains in place.

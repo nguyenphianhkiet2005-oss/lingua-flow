@@ -272,3 +272,9 @@ Daily News is implemented as a source-aware, review-gated queue, not as live new
 
 - Supported routes show a dedicated offline notice with a retry link when navigation fails. User-specific pages and API responses are excluded from the service worker cache. Previously fetched public static assets can be served from that cache during a network failure.
 - The service worker regression test exercises install, disconnection, asset reuse, sensitive-request exclusions, and recovery. Production Chrome verification remains pending.
+
+## Daily News publication feed
+
+- The public route renders approved news from the publication validator and shows an empty state while the queue awaits review. Daily Knowledge links resolve from the published catalog. Drafts stay in the editorial queue.
+- Added a historical A2/B1 lesson on the 2024 New Jersey earthquake with Vietnamese explanation, source and attribution, vocabulary, grammar, and a short practice quiz. Its status is pending review.
+- The production Webpack build passed with a local font fixture because the environment could not reach Google Fonts. The project's font configuration is unchanged.

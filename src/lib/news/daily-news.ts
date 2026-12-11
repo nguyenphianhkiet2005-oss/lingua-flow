@@ -43,7 +43,11 @@ export interface NewsSourceCandidate {
   rights: NonNullable<DailyNewsDraft["rights"]>;
 }
 
-function validDate(value: string) { return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)); }
+function validDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
 
 export function validateNewsDraftForPublication(item: DailyNewsDraft): NewsPublicationResult {
   const errors: string[] = [];
@@ -77,18 +81,22 @@ export function createNewsDraftFromSource(source: NewsSourceCandidate, content: 
 export function discoverDailyNewsSources(candidates: NewsSourceCandidate[]): NewsSourceCandidate[] {
   return candidates.filter((candidate) => {
     try {
-      return /^https?:$/.test(new URL(candidate.sourceUrl).protocol) && candidate.rights.sourceUrl === candidate.sourceUrl && candidate.rights.redistributionAllowed && validDate(candidate.eventDate);
+      const accessedDate = candidate.accessedAt.slice(0, 10);
+      return Boolean(candidate.sourceName.trim()) &&
+        /^https?:$/.test(new URL(candidate.sourceUrl).protocol) &&
+        candidate.rights.sourceUrl === candidate.sourceUrl &&
+        candidate.rights.adaptationAllowed && candidate.rights.redistributionAllowed &&
+        (!candidate.rights.attributionRequired || Boolean(candidate.rights.attributionText?.trim())) &&
+        validDate(candidate.eventDate) && validDate(accessedDate) && candidate.eventDate <= accessedDate;
     } catch {
       return false;
     }
   });
 }
 
-/**
- * Draft queue only. No item is published until a maintainer verifies the source,
- * dates, rights, paraphrase, and answer key. Empty content is intentional: the
- * system must never invent a current event or present an unverified article.
- */
+const earthquakeSource = "https://earthquake.usgs.gov/product/dyfi/us7000ma74/us/1754616903692/us7000ma74_ciim_geo.pdf";
+
+/** Draft content requires a maintainer decision before it enters the public feed. */
 export const dailyNewsDrafts: DailyNewsDraft[] = [
   {
     id: "news-source-verification-queue",
@@ -109,8 +117,46 @@ export const dailyNewsDrafts: DailyNewsDraft[] = [
     quiz: [],
     whyItMatters: "A reliable news lesson needs a verified source and a clear publication decision.",
   },
+  {
+    id: "new-jersey-earthquake-2024-04-05",
+    headline: "How people reported the 2024 New Jersey earthquake",
+    subject: "Science",
+    eventDate: "2024-04-05",
+    updatedAt: "2026-12-10",
+    sourceName: "U.S. Geological Survey",
+    sourceUrl: earthquakeSource,
+    rightsNote: "Original lesson uses numeric event facts from the USGS map. No map image, article text, or third-party material is reproduced. USGS policy: https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
+    rights: {
+      sourceUrl: earthquakeSource,
+      license: "U.S. public domain for USGS-produced data",
+      attributionRequired: true,
+      attributionText: "Earthquake data courtesy of the U.S. Geological Survey.",
+      adaptationAllowed: true,
+      redistributionAllowed: true,
+    },
+    version: 1,
+    status: "pending_review",
+    englishByLevel: {
+      A2: "On April 5, 2024, an earthquake struck near New Jersey. The U.S. Geological Survey reported a magnitude of 4.8. People in several states reported how strongly the ground shook where they were.",
+      B1: "On April 5, 2024, a magnitude 4.8 earthquake struck near New Jersey. The U.S. Geological Survey collected reports from people across the region. The reports helped show how shaking varied from place to place, even though the earthquake had a single reported magnitude.",
+    },
+    vietnameseExplanation: "Ngày 5 tháng 4 năm 2024, một trận động đất có độ lớn 4,8 xảy ra tại khu vực New Jersey. Người dân ở nhiều bang báo lại mức rung lắc tại nơi họ có mặt. Độ lớn mô tả quy mô của trận động đất, còn cường độ rung lắc có thể thay đổi theo địa điểm.",
+    context: "This historical case uses one event to explain why earthquake reports distinguish magnitude from local shaking intensity.",
+    vocabulary: [
+      { term: "magnitude", meaning: "độ lớn của trận động đất" },
+      { term: "shaking intensity", meaning: "cường độ rung lắc tại một địa điểm" },
+      { term: "vary", meaning: "thay đổi tùy theo địa điểm hoặc điều kiện" },
+    ],
+    grammar: ["The irregular past tense struck uses the base verb strike. Example: An earthquake struck near New Jersey."],
+    quiz: [
+      { domain: "language", question: "What is the past tense of strike? / Dạng quá khứ của strike là gì?", answer: "struck" },
+      { domain: "subject", question: "Can shaking intensity vary by location? / Cường độ rung lắc có thể khác nhau tùy địa điểm không?", answer: "Yes / Có" },
+    ],
+    whyItMatters: "Reading an earthquake report is easier when you can distinguish an event's magnitude from what people experienced locally.",
+  },
 ];
 
-export function getPublishedNews(): DailyNewsDraft[] {
-  return dailyNewsDrafts.filter((item) => validateNewsDraftForPublication(item).publishable);
+export function getPublishedNews(items: DailyNewsDraft[] = dailyNewsDrafts): DailyNewsDraft[] {
+  return items.filter((item) => validateNewsDraftForPublication(item).publishable)
+    .sort((first, second) => second.eventDate.localeCompare(first.eventDate));
 }
