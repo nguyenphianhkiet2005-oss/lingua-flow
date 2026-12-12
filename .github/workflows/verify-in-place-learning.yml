@@ -12,8 +12,12 @@ jobs:
         run: |
           npm install --ignore-scripts --no-audit --no-fund playwright@1.55.0
           npx playwright install chromium
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq espeak-ng
+          espeak-ng -v en-us -s 140 -w practice.wav "The telescope uses a mirror. The mirror helps us see the stars."
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
+          import { readFile } from 'node:fs/promises';
           import { chromium } from 'playwright';
           const browser = await chromium.launch({ headless: true });
           try {
@@ -47,16 +51,14 @@ jobs:
                 assert(importPage.url().endsWith('/learn'));
                 const picker = importPage.waitForEvent('filechooser');
                 await importPage.getByRole('button', { name: 'Chọn tệp video để tạo phụ đề' }).click();
-                await (await picker).setFiles({ name: 'practice.mp4', mimeType: 'video/mp4', buffer: Buffer.from('fixture') });
+                await (await picker).setFiles({ name: 'practice.wav', mimeType: 'audio/wav', buffer: await readFile('practice.wav') });
                 await importPage.waitForURL('**/learn/lesson-*');
-                await importPage.evaluate(() => {
-                  window.confirm = message => {
-                    document.body.dataset.speechConfirmation = message;
-                    return false;
-                  };
-                });
+                importPage.on('dialog', dialog => dialog.accept());
                 await importPage.getByRole('button', { name: 'Tạo phụ đề bằng AI', exact: true }).click();
-                assert.match(await importPage.locator('body').getAttribute('data-speech-confirmation') ?? (await importPage.getByRole('alert').allTextContents()).join(' '), /Tạo phụ đề trên thiết bị này/);
+                const speech = importPage.locator('button.transcript-item').filter({ hasText: /telescope|mirror|stars/i }).first();
+                await speech.waitFor({ timeout: 180000 });
+                assert.match(await speech.innerText(), /\d+:\d\d/);
+                console.log('On-device speech model produced timestamped captions for spoken English.');
               } else {
                 await importPage.waitForURL('**/learn/lesson-*');
                 await importPage.locator('button.transcript-item').first().waitFor();
