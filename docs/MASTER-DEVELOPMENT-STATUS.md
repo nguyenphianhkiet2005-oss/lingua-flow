@@ -84,3 +84,5 @@ Playback subtitles support automatic English-to-Vietnamese translation after the
 The inline video overview selects source excerpts across the transcript timeline, with optional Vietnamese translation and in-place playback. It is extractive and does not claim to generate a thematic explanation.
 
 The overview also offers optional on-device T5 summarization of sampled transcript sections and Vietnamese translation. Generated notes retain an entry timestamp for review, and the source excerpts remain available. The model files download only after the learner confirms.
+
+YouTube import checks for captions first, then attempts audio transcription only when captions are missing and the video is eligible under the existing server allowlist. The import page announces preparation stages and opens the lesson after timed speech is available.
