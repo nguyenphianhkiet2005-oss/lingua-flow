@@ -56,7 +56,14 @@ jobs:
                 importPage.on('dialog', dialog => dialog.accept());
                 await importPage.getByRole('button', { name: 'Tạo phụ đề bằng AI', exact: true }).click();
                 const speech = importPage.locator('button.transcript-item').filter({ hasText: /telescope|mirror|stars/i }).first();
-                await speech.waitFor({ timeout: 180000 });
+                await Promise.race([
+                  speech.waitFor({ timeout: 45000 }),
+                  importPage.locator('.form-message[role=alert]').first().waitFor({ timeout: 45000 }),
+                ]).catch(() => {});
+                const errors = await importPage.locator('.form-message[role=alert]').allTextContents();
+                const transcript = await importPage.locator('button.transcript-item').allTextContents();
+                const progress = await importPage.locator('.media-subtitle-actions').innerText();
+                assert(await speech.count(), JSON.stringify({ errors, transcript, progress }));
                 assert.match(await speech.innerText(), /\d+:\d\d/);
                 console.log('On-device speech model produced timestamped captions for spoken English.');
               } else {
