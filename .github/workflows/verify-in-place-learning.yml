@@ -24,6 +24,7 @@ jobs:
               await importPage.route('**/api/video-lesson?*', async route => {
                 const method = route.request().method();
                 methods.push(method);
+                if (mode === 'audio' && methods.length === 3) assert.equal(new URL(route.request().url()).searchParams.get('job'), 'fixture');
                 const payload = (mode === 'native' && method === 'GET') || (mode === 'audio' && methods.length === 3)
                   ? { json: { cues, language: 'en', generatedFromAudio: mode === 'audio' } }
                   : method === 'GET' ? { status: 404, json: { code: 'no_captions' } }
@@ -34,7 +35,13 @@ jobs:
               await importPage.goto('https://lingua-flow-3h5h.vercel.app/learn');
               await importPage.getByRole('textbox', { name: 'YouTube video URL' }).fill('https://youtu.be/WlOslEy3ztg');
               await importPage.getByRole('button', { name: 'Bắt đầu học', exact: true }).click();
-              if (mode === 'audio') await importPage.getByRole('status').filter({ hasText: 'AI đang nghe video' }).waitFor();
+              if (mode === 'audio') {
+                await importPage.getByRole('status').filter({ hasText: 'AI đang nghe video' }).waitFor();
+                await importPage.waitForFunction(() => sessionStorage.getItem('linguaflow:audio-job:WlOslEy3ztg') === 'fixture');
+                await importPage.reload();
+                await importPage.getByRole('textbox', { name: 'YouTube video URL' }).fill('https://youtu.be/WlOslEy3ztg');
+                await importPage.getByRole('button', { name: 'Bắt đầu học', exact: true }).click();
+              }
               if (mode === 'disabled') {
                 await importPage.getByText(/Chưa tìm thấy phụ đề để tạo bài/).waitFor();
                 assert(importPage.url().endsWith('/learn'));

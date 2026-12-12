@@ -30,6 +30,23 @@ const videoErrors: Record<string, string> = {
   audio_expired: "Thời gian chuẩn bị bài đã hết.",
 };
 
+function readAudioJob(key: string) {
+  try {
+    return window.sessionStorage.getItem(key) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function saveAudioJob(key: string, job?: string) {
+  try {
+    if (job) window.sessionStorage.setItem(key, job);
+    else window.sessionStorage.removeItem(key);
+  } catch {
+    // Preparing the current lesson still works without browser storage.
+  }
+}
+
 export default function LearningLibrary() {
   const router = useRouter();
   const [settings, setSettings] = usePersistentState(STORAGE_KEYS.settings, initialSettings);
@@ -93,8 +110,21 @@ export default function LearningLibrary() {
       }
       const endpoint = `/api/video-lesson?id=${parsed.videoId}`;
       type Preparation = { cues?: SubtitleCue[]; code?: string; language?: string; job?: string; generatedFromAudio?: boolean };
-      let response = await fetch(endpoint, { signal: AbortSignal.timeout(12000) });
+      const jobKey = `linguaflow:audio-job:${parsed.videoId}`;
+      const checkAudioJob = (job: string) => fetch(`/api/video-lesson?job=${encodeURIComponent(job)}`, {
+        method: "POST", signal: AbortSignal.timeout(10000),
+      });
+      const resumeJob = readAudioJob(jobKey);
+      if (resumeJob) setPreparationMessage("Đang tiếp tục tạo phụ đề từ âm thanh…");
+      let response = resumeJob
+        ? await checkAudioJob(resumeJob)
+        : await fetch(endpoint, { signal: AbortSignal.timeout(12000) });
       let result = await response.json() as Preparation;
+      if (resumeJob && result.code === "audio_expired") {
+        saveAudioJob(jobKey);
+        response = await fetch(endpoint, { signal: AbortSignal.timeout(12000) });
+        result = await response.json() as Preparation;
+      }
       if (!publisher && response.status === 404 && result.code === "no_captions") {
         setPreparationMessage("Đang kiểm tra khả năng tạo phụ đề từ âm thanh…");
         const audioResponse = await fetch(endpoint, { method: "POST", signal: AbortSignal.timeout(115000) });
@@ -107,15 +137,17 @@ export default function LearningLibrary() {
       const until = Date.now() + 180000;
       if (response.status === 202) setPreparationMessage("AI đang nghe video để tạo phụ đề. Bài học sẽ tự mở khi sẵn sàng.");
       while (response.status === 202 && result.job && Date.now() < until) {
+        saveAudioJob(jobKey, result.job);
         await new Promise((resolve) => window.setTimeout(resolve, 3000));
-        response = await fetch(`/api/video-lesson?job=${encodeURIComponent(result.job)}`, { method: "POST", signal: AbortSignal.timeout(10000) });
+        response = await checkAudioJob(result.job);
         result = await response.json() as Preparation;
       }
       if (response.status === 202) {
-        setError("AI vẫn đang xử lý âm thanh. Bài học chưa sẵn sàng.");
+        setError("AI vẫn đang xử lý âm thanh. Bấm Bắt đầu học để tiếp tục chờ.");
         return;
       }
       const { cues, code, language, generatedFromAudio } = result ?? {};
+      if (code === "audio_expired" || code === "audio_unavailable" || code === "audio_disabled") saveAudioJob(jobKey);
       if (!response.ok && code && Object.hasOwn(videoErrors, code)) {
         setError(videoErrors[code]);
         return;
@@ -134,6 +166,7 @@ export default function LearningLibrary() {
         ? { ...item, overview, generatedFromAudio, language: captionLanguage ?? item.language, sourceLanguage: captionLanguage ?? item.sourceLanguage }
         : item));
       registerLessonRuntime(lesson.id, { cues });
+      saveAudioJob(jobKey);
       openLesson(lesson);
     } catch {
       setError("Chưa tải được phụ đề từ nguồn gốc. Hãy thử lại sau ít phút.");
