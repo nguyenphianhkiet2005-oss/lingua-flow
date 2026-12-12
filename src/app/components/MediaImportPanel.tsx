@@ -282,8 +282,8 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       setTranscriptionError("Automatic subtitles are available for local video or audio files only. Import an SRT/VTT file for YouTube lessons.");
       return;
     }
-    if (cues.length && !window.confirm("Replace the currently imported subtitles with locally generated subtitles? The original file is not modified.")) return;
-    if (!window.confirm(`Install the local ${LOCAL_SPEECH_PACK.modelId} speech pack? It requires about ${LOCAL_SPEECH_PACK.requiredDownloadMiB.toFixed(1)} MiB and runs on this device.`)) return;
+    if (cues.length && !window.confirm("Thay phụ đề hiện tại của bài bằng phụ đề do AI tạo?")) return;
+    if (!window.confirm(`Tạo phụ đề trên thiết bị này? Lần đầu cần tải khoảng ${LOCAL_SPEECH_PACK.requiredDownloadMiB.toFixed(1)} MiB.`)) return;
     setTranscriptionError("");
     setTranscriptionProgress(0);
     setTranscriptionState("decoding");
@@ -298,12 +298,12 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
           if (typeof progress.progress === "number") setTranscriptionProgress(Math.round(progress.progress));
         },
       });
-      if (!result.cues.length) throw new Error("The speech model did not detect timestamped speech in this media.");
+      if (!result.cues.length) throw new Error("AI chưa nhận dạng được lời thoại có mốc thời gian trong tệp này.");
       setCues(result.cues);
       setActiveCue(0);
       onCueSelect?.(result.cues[0]);
       onActiveCueChange?.(result.cues[0]);
-      setWarnings([`Generated locally with ${LOCAL_SPEECH_PACK.modelId}. Review the transcript before saving or exporting it.`]);
+      setWarnings(["Phụ đề được AI tạo trên thiết bị. Hãy nghe lại để đối chiếu trước khi lưu hoặc xuất."]);
       if (lessonId) registerLessonRuntime(lessonId, { localVideo, cues: result.cues, translatedCues });
     } catch (transcriptionFailure) {
       setTranscriptionError(transcriptionFailure instanceof Error ? transcriptionFailure.message : "Unable to generate local subtitles.");
@@ -413,7 +413,16 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
           }} />
         </label>
       </div>
-      {localVideo && <div className="media-subtitle-actions"><button type="button" className="secondary-button" onClick={() => void generateSubtitles()} disabled={transcriptionState !== "idle" && transcriptionState !== "error"}>{transcriptionState === "idle" || transcriptionState === "error" ? "Generate subtitles locally" : `${transcriptionState === "decoding" ? "Decoding audio" : transcriptionState === "downloading" ? "Loading speech model" : "Transcribing"} · ${transcriptionProgress}%`}</button>{cues.length > 0 && <><button type="button" className="text-button" onClick={() => downloadSubtitles("srt")}>Export SRT</button><button type="button" className="text-button" onClick={() => downloadSubtitles("vtt")}>Export VTT</button></>}</div>}
+      {localVideo && <div className="media-subtitle-actions">
+        <button type="button" className="secondary-button" onClick={() => void generateSubtitles()} disabled={transcriptionState !== "idle" && transcriptionState !== "error"}>Tạo phụ đề bằng AI</button>
+        {transcriptionState === "decoding" && <span role="status">Đang đọc âm thanh…</span>}
+        {transcriptionState === "downloading" && <span role="status">Đang tải mô hình · {transcriptionProgress}%</span>}
+        {transcriptionState === "transcribing" && <span role="status">AI đang nhận dạng lời thoại…</span>}
+        {cues.length > 0 && <>
+          <button type="button" className="text-button" onClick={() => downloadSubtitles("srt")}>Xuất SRT</button>
+          <button type="button" className="text-button" onClick={() => downloadSubtitles("vtt")}>Xuất VTT</button>
+        </>}
+      </div>}
       {!realLesson && <form className="form-grid" onSubmit={(event) => { event.preventDefault(); loadYouTube(); }}>
         <label>YouTube URL
           <input value={youtubeInput} onChange={(event) => setYoutubeInput(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." inputMode="url" />

@@ -79,6 +79,8 @@ export default function LearningLibrary() {
   const [playlistId, setPlaylistId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
+  const [offerLocalVideo, setOfferLocalVideo] = useState(false);
+  const localVideoInput = useRef<HTMLInputElement>(null);
   const [readingSubtitles, setReadingSubtitles] = useState(false);
   const [preparingLesson, setPreparingLesson] = useState(false);
   const [preparationMessage, setPreparationMessage] = useState("");
@@ -101,6 +103,7 @@ export default function LearningLibrary() {
 
   function importYouTube(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setOfferLocalVideo(false);
     const playlist = parseYouTubePlaylistUrl(youtubeUrl);
     setPlaylistId(playlist);
     if (playlist) {
@@ -119,6 +122,7 @@ export default function LearningLibrary() {
     }
     const publisher = findPublisherLesson(parsed.videoId);
     preparingLessonRef.current = true;
+    setOfferLocalVideo(false);
     setError("");
     setPreparingLesson(true);
     setPreparationMessage("Đang tìm lời thoại của video…");
@@ -178,6 +182,7 @@ export default function LearningLibrary() {
       if (code === "audio_expired" || code === "audio_unavailable" || code === "audio_disabled") saveAudioJob(jobKey);
       if (!response.ok && code && Object.hasOwn(videoErrors, code)) {
         setError(videoErrors[code]);
+        setOfferLocalVideo(code === "no_captions" || code === "catalog_only" || code === "audio_unavailable");
         return;
       }
       if (!response.ok || !cues?.length) throw new Error("No transcript cues");
@@ -205,6 +210,7 @@ export default function LearningLibrary() {
   }
 
   function importLocalVideo(file: File) {
+    setOfferLocalVideo(false);
     const validationError = validateLocalVideoFile(file);
     if (validationError) {
       setError(validationError);
@@ -217,6 +223,7 @@ export default function LearningLibrary() {
   }
 
   async function importSubtitles(file: File) {
+    setOfferLocalVideo(false);
     const format = parseSubtitleFileName(file.name);
     if (!format) {
       setError("Choose an SRT or VTT subtitle file.");
@@ -275,11 +282,11 @@ export default function LearningLibrary() {
             )}
           </form>
           <div className="learn-import-card">
-            <div className="learn-import-icon cyan"><Upload size={20} /></div><div><span className="page-eyebrow">FROM YOUR DEVICE</span><h2>Import local media</h2><p>Choose a video, then add subtitles inside the lesson. To study a transcript by itself, start with an SRT or VTT file.</p></div>
+            <div className="learn-import-icon cyan"><Upload size={20} /></div><div><h2>Học từ tệp trên máy</h2><p>Mở video rồi tạo phụ đề bằng AI ngay trong bài học. Bạn cũng có thể mở tệp phụ đề SRT hoặc VTT.</p></div>
             <div className="learn-file-actions">
               <label className="secondary-button focus-within:outline-2">
-                <Upload size={15} aria-hidden="true" /> Local video
-                <input type="file" className="sr-only" accept="video/*,.mp4,.webm,.ogg,.mov,.m4v" disabled={readingSubtitles} onChange={(event) => {
+                <Upload size={15} aria-hidden="true" /> Chọn video
+                <input ref={localVideoInput} type="file" className="sr-only" accept="video/*,.mp4,.webm,.ogg,.mov,.m4v" disabled={readingSubtitles} onChange={(event) => {
                   const file = event.target.files?.[0];
                   if (file) importLocalVideo(file);
                   event.currentTarget.value = "";
@@ -300,6 +307,11 @@ export default function LearningLibrary() {
         {playlistId && <YouTubePlaylistPicker key={playlistId} playlistId={playlistId} preparing={preparingLesson}
           onSelect={(videoId) => void prepareYouTubeLesson(`https://www.youtube.com/watch?v=${videoId}`)} />}
         {error && <p className="form-message" role="alert">{error}</p>}
+        {offerLocalVideo && !preparingLesson && (
+          <button className="secondary-button" type="button" disabled={readingSubtitles} onClick={() => localVideoInput.current?.click()}>
+            Chọn tệp video để tạo phụ đề
+          </button>
+        )}
         <section className="learn-library-section" aria-labelledby="continue-learning-title">
           <div className="learn-library-section-heading"><div><span className="page-eyebrow">KEEP GOING</span><h2 id="continue-learning-title">Continue Learning</h2></div><BookOpen size={20} /></div>
           <div className="learn-lesson-grid">{visibleLessons.length ? visibleLessons.slice(0, 1).map((lesson) => <LessonCard key={lesson.id} lesson={lesson} onOpen={() => openLesson(lesson)} featured />) : <div className="learn-empty"><strong>No matching lessons</strong><span>Import a video to create your first lesson.</span></div>}</div>
