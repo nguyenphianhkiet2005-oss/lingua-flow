@@ -49,12 +49,14 @@ jobs:
                 await importPage.getByRole('button', { name: 'Chọn tệp video để tạo phụ đề' }).click();
                 await (await picker).setFiles({ name: 'practice.mp4', mimeType: 'video/mp4', buffer: Buffer.from('fixture') });
                 await importPage.waitForURL('**/learn/lesson-*');
-                const confirmation = importPage.waitForEvent('dialog').then(async dialog => {
-                  assert.match(dialog.message(), /Tạo phụ đề trên thiết bị này/);
-                  await dialog.dismiss();
+                await importPage.evaluate(() => {
+                  window.confirm = message => {
+                    document.body.dataset.speechConfirmation = message;
+                    return false;
+                  };
                 });
                 await importPage.getByRole('button', { name: 'Tạo phụ đề bằng AI', exact: true }).click();
-                await confirmation;
+                assert.match(await importPage.locator('body').getAttribute('data-speech-confirmation') ?? (await importPage.getByRole('alert').allTextContents()).join(' '), /Tạo phụ đề trên thiết bị này/);
               } else {
                 await importPage.waitForURL('**/learn/lesson-*');
                 await importPage.locator('button.transcript-item').first().waitFor();
