@@ -92,3 +92,5 @@ If an audio job is still running, submitting the same video again in the same br
 The YouTube form shows a resume button for a pending job stored in the same tab, including after reload. The learner can resume without entering the URL again.
 
 When speech is unavailable from a YouTube link, the import page offers the device file picker. The existing on-device speech recognition controls and progress messages are available in Vietnamese inside the local lesson.
+
+Local speech recognition now checks for a usable WebGPU adapter and falls back to WebAssembly when GPU initialization fails. The installed pack reports the runtime that initialized successfully.

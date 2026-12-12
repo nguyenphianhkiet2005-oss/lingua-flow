@@ -57,8 +57,8 @@ jobs:
                 await importPage.getByRole('button', { name: 'Tạo phụ đề bằng AI', exact: true }).click();
                 const speech = importPage.locator('button.transcript-item').filter({ hasText: /telescope|mirror|stars/i }).first();
                 await Promise.race([
-                  speech.waitFor({ timeout: 45000 }),
-                  importPage.locator('.form-message[role=alert]').first().waitFor({ timeout: 45000 }),
+                  speech.waitFor({ timeout: 90000 }),
+                  importPage.locator('.form-message[role=alert]').first().waitFor({ timeout: 90000 }),
                 ]).catch(() => {});
                 const errors = await importPage.locator('.form-message[role=alert]').allTextContents();
                 const transcript = await importPage.locator('button.transcript-item').allTextContents();
