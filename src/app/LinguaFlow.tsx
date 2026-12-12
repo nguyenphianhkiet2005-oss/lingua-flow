@@ -72,6 +72,9 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
 
   useEffect(() => {
     if (!lessonId || isDemoLesson) return;
+    // A lesson opened from the library already has its live media URL.
+    // Rehydrating it would replace that URL and remount the player.
+    if (getLessonRuntime(lessonId)) return;
     let cancelled = false;
     void hydrateLessonRuntime(lessonId).then((runtime) => {
       if (!cancelled && runtime) setLessonRuntime(runtime);
