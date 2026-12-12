@@ -16,6 +16,7 @@ export type LessonPlaybackControls = { listenToCue: (id: string) => void };
 type MediaImportPanelProps = {
   onCueSelect?: (cue: SubtitleCue) => void;
   onStudyCue?: (cue: SubtitleCue) => void;
+  onTranscriptChange?: (cues: SubtitleCue[]) => void;
   playbackControls?: Ref<LessonPlaybackControls>;
   onActiveCueChange?: (cue: SubtitleCue) => void;
   onPlaybackStart?: () => void;
@@ -31,12 +32,15 @@ type MediaImportPanelProps = {
   knownVocabulary?: string[];
 };
 
-export default function MediaImportPanel({ onCueSelect, onStudyCue, playbackControls, onActiveCueChange, onPlaybackStart, realLesson = false, lessonId, sourceLanguage = "English", targetLanguage = "Vietnamese", subtitleMode = "Original", initialLocalVideo, initialYouTubeUrl, initialCues, initialTranslatedCues, knownVocabulary = [] }: MediaImportPanelProps) {
+export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscriptChange, playbackControls, onActiveCueChange, onPlaybackStart, realLesson = false, lessonId, sourceLanguage = "English", targetLanguage = "Vietnamese", subtitleMode = "Original", initialLocalVideo, initialYouTubeUrl, initialCues, initialTranslatedCues, knownVocabulary = [] }: MediaImportPanelProps) {
   const [localVideo, setLocalVideo] = useState<LocalVideoSource | null>(() => initialLocalVideo ?? null);
   const [youtube, setYoutube] = useState<YouTubeSource | null>(() => initialYouTubeUrl ? parseYouTubeUrl(initialYouTubeUrl) : null);
   const [youtubeInput, setYoutubeInput] = useState("");
   const [cues, setCues] = useState<SubtitleCue[]>(() => initialCues ?? []);
   const [activeCue, setActiveCue] = useState<number | null>(() => initialCues?.length ? 0 : null);
+  useEffect(() => {
+    onTranscriptChange?.(cues);
+  }, [cues, onTranscriptChange]);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [videoStatus, setVideoStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");

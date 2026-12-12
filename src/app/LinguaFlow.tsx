@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { SlidersHorizontal } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { initialHistory, initialSavedSentences, initialSettings, initialVocabulary, languages, STORAGE_KEYS, type LearningSession, type SavedSentence, type VocabularyItem } from "./lib/demoData";
 import usePersistentState from "./lib/usePersistentState";
 import AiTutorPanel from "./components/AiTutorPanel";
@@ -43,6 +43,10 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
   const [loadedRuntimeId, setLoadedRuntimeId] = useState<string>();
   const hydrated = useSyncExternalStore(() => () => undefined, () => true, () => false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const updateTranscript = useCallback((cues: SubtitleCue[]) => {
+    setLessonRuntime((current) => current?.cues === cues ? current : { ...current, cues });
+    setSelectedCue((current) => current && !cues.some((cue) => cue.id === current.id) ? null : current);
+  }, []);
   const sourceLanguage = sourceOverride ?? lesson?.sourceLanguage ?? settings.sourceLanguage;
   const storedTarget = lesson?.targetLanguage ?? settings.targetLanguage;
   const targetLanguage = targetOverride ?? (storedTarget === sourceLanguage && settings.nativeLanguage !== sourceLanguage
@@ -143,12 +147,12 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
 
       <div className="workspace">
         <section className="learning-column">
-          {isDemoLesson ? <DemoPlayer progress={progress} playing={playing} onToggle={() => { if (!playing) recordLearningSession(); setPlaying((value) => !value); }} onSeek={setProgress} /> : <MediaImportPanel key={`${lessonId}-${lessonRuntime?.localVideo?.objectUrl ?? "pending"}`} realLesson lessonId={lessonId} sourceLanguage={sourceLanguage} targetLanguage={targetLanguage} subtitleMode={settings.subtitleMode} knownVocabulary={learnedVocabulary} onCueSelect={selectCue} onStudyCue={studyCurrentCue} playbackControls={playbackControls} onPlaybackStart={recordLearningSession} initialLocalVideo={lessonRuntime?.localVideo} initialYouTubeUrl={lesson?.sourceUrl} initialCues={lessonRuntime?.cues} initialTranslatedCues={lessonRuntime?.translatedCues} />}
+          {isDemoLesson ? <DemoPlayer progress={progress} playing={playing} onToggle={() => { if (!playing) recordLearningSession(); setPlaying((value) => !value); }} onSeek={setProgress} /> : <MediaImportPanel key={`${lessonId}-${lessonRuntime?.localVideo?.objectUrl ?? "pending"}`} realLesson lessonId={lessonId} sourceLanguage={sourceLanguage} targetLanguage={targetLanguage} subtitleMode={settings.subtitleMode} knownVocabulary={learnedVocabulary} onCueSelect={selectCue} onStudyCue={studyCurrentCue} onTranscriptChange={updateTranscript} playbackControls={playbackControls} onPlaybackStart={recordLearningSession} initialLocalVideo={lessonRuntime?.localVideo} initialYouTubeUrl={lesson?.sourceUrl} initialCues={lessonRuntime?.cues} initialTranslatedCues={lessonRuntime?.translatedCues} />}
           {isDemoLesson && <DemoTranscript activeIndex={demoIndex} onSelect={(index) => { setProgress(demoCues[index].start); setPlaying(false); }} />}
         </section>
 
         <aside className="insight-panel learn-learning-panel" id="lesson-study-tools" ref={studyPanel} tabIndex={-1} aria-label="Công cụ học">
-          {!focusMode && lessonRuntime?.cues && (
+          {!focusMode && realCue && (
             <div className="study-pane-switch" role="group" aria-label="Chọn nội dung học">
               <button type="button" aria-pressed={studyPane === "sentence"} onClick={() => setStudyPane("sentence")}>Học câu</button>
               <button type="button" aria-pressed={studyPane === "practice"} onClick={() => setStudyPane("practice")}>Bài tập theo video</button>
