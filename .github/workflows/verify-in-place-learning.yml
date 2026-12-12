@@ -6,7 +6,7 @@ permissions: {}
 jobs:
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - name: Check lesson navigation and playback in Chromium
         run: |
@@ -77,6 +77,17 @@ jobs:
             assert.equal(page.url(), initial);
             assert.equal(await page.locator('video').getAttribute('data-mounted-for-test'), 'yes');
             console.log('Video overview translated and opened a timed segment without navigation.');
+            await overview.getByRole('button', { name: 'Tóm tắt bằng AI', exact: true }).click();
+            const summary = page.getByRole('region', { name: 'Tóm tắt AI bằng tiếng Việt' });
+            await summary.locator('p[lang=vi]').first().waitFor({ timeout: 180000 });
+            const vietnameseSummary = (await summary.locator('p[lang=vi]').first().innerText()).trim();
+            assert(vietnameseSummary && vietnameseSummary !== excerpt);
+            await page.locator('video').evaluate(player => { player.pause(); player.currentTime = 6; });
+            await summary.getByRole('button', { name: /Nghe từ/ }).first().click();
+            await page.waitForFunction(() => document.querySelector('video').currentTime < 3);
+            assert.equal(page.url(), initial);
+            assert.equal(await page.locator('video').getAttribute('data-mounted-for-test'), 'yes');
+            console.log('Local AI returned a translated summary and timed playback kept the same player.');
           } finally {
             await browser.close();
           }

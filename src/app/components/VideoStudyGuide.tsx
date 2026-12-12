@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { getLanguagePack, readLanguagePackState } from "@/lib/ai/language-packs";
 import { translateLocalSentence } from "@/lib/ai/local-translation";
+import { summarizeVideoLocally, videoSummaryInputs, type VideoSummarySection } from "@/lib/ai/local-video-summary";
 import { buildLessonOverview, pickOverviewCues } from "@/lib/media/lesson-overview";
 import { buildLessonPractice, type LessonExercise } from "@/lib/media/lesson-practice";
 import type { SubtitleCue } from "@/lib/media/subtitles";
@@ -23,6 +24,9 @@ export default function VideoStudyGuide({ cues, language, targetLanguage, fromAu
   const [translations, setTranslations] = useState<Record<string, string>>({});
   const [translating, setTranslating] = useState(false);
   const [error, setError] = useState("");
+  const [summarySections, setSummarySections] = useState<Array<VideoSummarySection & { vietnamese: string }>>([]);
+  const [summaryStatus, setSummaryStatus] = useState("");
+  const [summaryError, setSummaryError] = useState("");
   const pack = getLanguagePack("en-vi-optima-mt");
   const remaining = highlights.filter((cue) => !translations[cue.id]);
 
@@ -44,10 +48,56 @@ export default function VideoStudyGuide({ cues, language, targetLanguage, fromAu
     }
   }
 
+  async function prepareVideoSummary() {
+    if (summaryStatus || !pack) return;
+    const inputs = videoSummaryInputs(cues);
+    if (!inputs.length) return;
+    if (!window.confirm("Tạo bản tóm tắt bằng AI trên thiết bị? Lần đầu cần tải mô hình tóm tắt khoảng 80 MB, cộng gói dịch Anh–Việt nếu chưa có.")) return;
+    setSummaryStatus("Đang tải mô hình và tóm tắt lời thoại…");
+    setSummaryError("");
+    setSummarySections([]);
+    try {
+      const sections: VideoSummarySection[] = [];
+      await summarizeVideoLocally(inputs, (section) => {
+        sections.push(section);
+        setSummaryStatus(`Đã tóm tắt ${sections.length}/${inputs.length} phần…`);
+      });
+      if (!sections.length) throw new Error("Empty video summary.");
+      setSummaryStatus("Đang dịch bản tóm tắt sang tiếng Việt…");
+      for (const section of sections) {
+        const { translation } = await translateLocalSentence({ sentence: section.summary, sourceLanguage: language, targetLanguage });
+        setSummarySections((current) => [...current, { ...section, vietnamese: translation }]);
+      }
+    } catch {
+      setSummaryError("Chưa tạo xong bản tóm tắt. Bạn vẫn có thể học từ các đoạn trích bên dưới.");
+    } finally {
+      setSummaryStatus("");
+    }
+  }
+
   if (mode === "overview") return (
     <section className="content-card video-overview" aria-label="Nội dung video">
       <h2>Nội dung video</h2>
       {fromAudio && <p>Phụ đề được AI nhận dạng từ âm thanh.</p>}
+      {language === pack?.sourceLanguage && targetLanguage === pack?.targetLanguage && cues.length > 0 && (
+        <button type="button" className="primary-button" disabled={!!summaryStatus} onClick={() => void prepareVideoSummary()}>
+          {summarySections.length > 0 ? "Tạo lại bản tóm tắt AI" : "Tóm tắt bằng AI"}
+        </button>
+      )}
+      {summaryStatus && <p role="status">{summaryStatus}</p>}
+      {summaryError && <p role="alert">{summaryError}</p>}
+      {summarySections.length > 0 && <section className="video-overview" aria-label="Tóm tắt AI bằng tiếng Việt">
+        <h3>Tóm tắt AI bằng tiếng Việt</h3>
+        <p>AI tóm tắt từ các đoạn lời thoại được chọn. Nghe lại để đối chiếu.</p>
+        <ol>{summarySections.map(({ cue, vietnamese }) => {
+          const seconds = Math.floor(cue.startMs / 1000);
+          const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+          return <li key={cue.id}>
+            {onListen ? <button className="text-button" type="button" onClick={() => onListen(cue)}>Nghe từ {time}</button> : <span>{time}</span>}
+            <p lang="vi">{vietnamese}</p>
+          </li>;
+        })}</ol>
+      </section>}
       {highlights.length === 0 ? <p>Chưa có đoạn lời thoại đủ dài để chọn ý chính.</p> : (
         <>
           <p>Các đoạn tiêu biểu được chọn từ lời thoại.</p>
