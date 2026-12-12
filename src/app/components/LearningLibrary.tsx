@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { BookOpen, FileText, Languages, Play, Plus, Search, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import AppShell from "./AppShell";
@@ -30,6 +30,9 @@ const videoErrors: Record<string, string> = {
   audio_expired: "Thời gian chuẩn bị bài đã hết.",
 };
 
+const audioJobPrefix = "linguaflow:audio-job:";
+const audioJobChange = "linguaflow:audio-job-change";
+
 function readAudioJob(key: string) {
   try {
     return window.sessionStorage.getItem(key) ?? undefined;
@@ -38,10 +41,31 @@ function readAudioJob(key: string) {
   }
 }
 
+function pendingVideoId() {
+  try {
+    for (let index = window.sessionStorage.length - 1; index >= 0; index--) {
+      const key = window.sessionStorage.key(index);
+      if (!key?.startsWith(audioJobPrefix)) continue;
+      const id = key.slice(audioJobPrefix.length);
+      if (/^[a-zA-Z0-9_-]{11}$/.test(id)) return id;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function subscribeToAudioJobs(listener: () => void) {
+  window.addEventListener(audioJobChange, listener);
+  return () => window.removeEventListener(audioJobChange, listener);
+}
+
 function saveAudioJob(key: string, job?: string) {
   try {
+    if (window.sessionStorage.getItem(key) === (job ?? null)) return;
     if (job) window.sessionStorage.setItem(key, job);
     else window.sessionStorage.removeItem(key);
+    window.dispatchEvent(new Event(audioJobChange));
   } catch {
     // Preparing the current lesson still works without browser storage.
   }
@@ -58,6 +82,7 @@ export default function LearningLibrary() {
   const [readingSubtitles, setReadingSubtitles] = useState(false);
   const [preparingLesson, setPreparingLesson] = useState(false);
   const [preparationMessage, setPreparationMessage] = useState("");
+  const pendingVideo = useSyncExternalStore(subscribeToAudioJobs, pendingVideoId, () => null);
   const preparingLessonRef = useRef(false);
 
   const visibleLessons = useMemo(() => lessons.filter((lesson) => `${lesson.title} ${lesson.source}`.toLowerCase().includes(query.toLowerCase())), [lessons, query]);
@@ -98,19 +123,20 @@ export default function LearningLibrary() {
     setPreparingLesson(true);
     setPreparationMessage("Đang tìm lời thoại của video…");
     try {
+      const jobKey = `${audioJobPrefix}${parsed.videoId}`;
       const matches = readLessons().filter((lesson) => lesson.sourceType === "youtube" &&
         (lesson.targetLanguage ?? initialSettings.targetLanguage) === settings.targetLanguage &&
         lesson.sourceUrl && parseYouTubeUrl(lesson.sourceUrl)?.videoId === parsed.videoId);
       for (const lesson of matches) {
         const runtime = getLessonRuntime(lesson.id) ?? await hydrateLessonRuntime(lesson.id).catch(() => undefined);
         if (runtime?.cues?.length) {
+          saveAudioJob(jobKey);
           openLesson(lesson);
           return;
         }
       }
       const endpoint = `/api/video-lesson?id=${parsed.videoId}`;
       type Preparation = { cues?: SubtitleCue[]; code?: string; language?: string; job?: string; generatedFromAudio?: boolean };
-      const jobKey = `linguaflow:audio-job:${parsed.videoId}`;
       const checkAudioJob = (job: string) => fetch(`/api/video-lesson?job=${encodeURIComponent(job)}`, {
         method: "POST", signal: AbortSignal.timeout(10000),
       });
@@ -143,7 +169,9 @@ export default function LearningLibrary() {
         result = await response.json() as Preparation;
       }
       if (response.status === 202) {
-        setError("AI vẫn đang xử lý âm thanh. Bấm Bắt đầu học để tiếp tục chờ.");
+        setError(readAudioJob(jobKey)
+          ? "AI vẫn đang xử lý âm thanh. Chọn Tiếp tục tạo bài để chờ thêm."
+          : "AI vẫn đang xử lý âm thanh. Bạn có thể thử lại sau.");
         return;
       }
       const { cues, code, language, generatedFromAudio } = result ?? {};
@@ -240,6 +268,11 @@ export default function LearningLibrary() {
               </ul>
             </details>
             {preparingLesson && <p role="status">{preparationMessage}</p>}
+            {pendingVideo && !preparingLesson && (
+              <button className="secondary-button" type="button" onClick={() => void prepareYouTubeLesson(`https://youtu.be/${pendingVideo}`)}>
+                Tiếp tục tạo bài
+              </button>
+            )}
           </form>
           <div className="learn-import-card">
             <div className="learn-import-icon cyan"><Upload size={20} /></div><div><span className="page-eyebrow">FROM YOUR DEVICE</span><h2>Import local media</h2><p>Choose a video, then add subtitles inside the lesson. To study a transcript by itself, start with an SRT or VTT file.</p></div>

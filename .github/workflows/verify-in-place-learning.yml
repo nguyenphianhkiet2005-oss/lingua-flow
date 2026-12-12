@@ -39,8 +39,8 @@ jobs:
                 await importPage.getByRole('status').filter({ hasText: 'AI đang nghe video' }).waitFor();
                 await importPage.waitForFunction(() => sessionStorage.getItem('linguaflow:audio-job:WlOslEy3ztg') === 'fixture');
                 await importPage.reload();
-                await importPage.getByRole('textbox', { name: 'YouTube video URL' }).fill('https://youtu.be/WlOslEy3ztg');
-                await importPage.getByRole('button', { name: 'Bắt đầu học', exact: true }).click();
+                assert.equal(await importPage.getByRole('textbox', { name: 'YouTube video URL' }).inputValue(), '');
+                await importPage.getByRole('button', { name: 'Tiếp tục tạo bài', exact: true }).click();
               }
               if (mode === 'disabled') {
                 await importPage.getByText(/Chưa tìm thấy phụ đề để tạo bài/).waitFor();
