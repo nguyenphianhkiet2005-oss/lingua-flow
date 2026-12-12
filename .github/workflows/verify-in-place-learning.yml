@@ -64,7 +64,7 @@ jobs:
                 const transcript = await importPage.locator('button.transcript-item').allTextContents();
                 const progress = await importPage.locator('.media-subtitle-actions').innerText();
                 assert(await speech.count(), JSON.stringify({ errors, transcript, progress }));
-                assert.match(await speech.innerText(), /\d+:\d\d/);
+                assert.match(await speech.innerText(), /^\d+(?:\.\d+)?s\s/);
                 console.log('On-device speech model produced timestamped captions for spoken English.');
               } else {
                 await importPage.waitForURL('**/learn/lesson-*');
