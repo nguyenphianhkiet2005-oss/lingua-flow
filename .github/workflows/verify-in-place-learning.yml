@@ -48,6 +48,24 @@ jobs:
             assert.equal(page.url(), initial);
             assert.equal(await page.locator('video').getAttribute('data-mounted-for-test'), 'yes');
             console.log('Same-page study, practice seek, and stable player passed.');
+            await page.locator('video').evaluate(player => { player.pause(); player.currentTime = 1.5; });
+            const caption = page.locator('.study-caption');
+            await caption.getByText('The telescope uses a mirror.', { exact: true }).waitFor();
+            let consent = 0;
+            page.on('dialog', async dialog => { consent++; await dialog.accept(); });
+            await caption.getByRole('button', { name: 'Bật phụ đề tiếng Việt' }).click();
+            const vietnamese = caption.locator('p[lang="vi"]');
+            await vietnamese.waitFor({ timeout: 90000 });
+            const first = (await vietnamese.innerText()).trim();
+            assert(first && first !== 'The telescope uses a mirror.');
+            await page.locator('video').evaluate(player => { player.currentTime = 5.5; });
+            await caption.getByText('The mirror is part of the telescope.', { exact: true }).waitFor();
+            await vietnamese.waitFor({ timeout: 30000 });
+            const second = (await vietnamese.innerText()).trim();
+            assert(second && second !== first && second !== 'The mirror is part of the telescope.');
+            assert.equal(consent, 1);
+            assert.equal(page.url(), initial);
+            console.log('Bilingual captions followed two cues after a single enable action.');
           } finally {
             await browser.close();
           }
