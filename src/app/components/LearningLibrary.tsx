@@ -40,6 +40,7 @@ export default function LearningLibrary() {
   const [error, setError] = useState("");
   const [readingSubtitles, setReadingSubtitles] = useState(false);
   const [preparingLesson, setPreparingLesson] = useState(false);
+  const [preparationMessage, setPreparationMessage] = useState("");
   const preparingLessonRef = useRef(false);
 
   const visibleLessons = useMemo(() => lessons.filter((lesson) => `${lesson.title} ${lesson.source}`.toLowerCase().includes(query.toLowerCase())), [lessons, query]);
@@ -78,6 +79,7 @@ export default function LearningLibrary() {
     preparingLessonRef.current = true;
     setError("");
     setPreparingLesson(true);
+    setPreparationMessage("Đang tìm lời thoại của video…");
     try {
       const matches = readLessons().filter((lesson) => lesson.sourceType === "youtube" &&
         (lesson.targetLanguage ?? initialSettings.targetLanguage) === settings.targetLanguage &&
@@ -90,15 +92,21 @@ export default function LearningLibrary() {
         }
       }
       const endpoint = `/api/video-lesson?id=${parsed.videoId}`;
-      let response = publisher ? undefined : await fetch(endpoint, { method: "POST", signal: AbortSignal.timeout(115000) });
       type Preparation = { cues?: SubtitleCue[]; code?: string; language?: string; job?: string; generatedFromAudio?: boolean };
-      let result = response ? await response.json() as Preparation : undefined;
-      if (!response || result?.code === "audio_disabled") {
-        response = await fetch(endpoint, { signal: AbortSignal.timeout(12000) });
-        result = await response.json() as Preparation;
+      let response = await fetch(endpoint, { signal: AbortSignal.timeout(12000) });
+      let result = await response.json() as Preparation;
+      if (!publisher && response.status === 404 && result.code === "no_captions") {
+        setPreparationMessage("Đang kiểm tra khả năng tạo phụ đề từ âm thanh…");
+        const audioResponse = await fetch(endpoint, { method: "POST", signal: AbortSignal.timeout(115000) });
+        const audio = await audioResponse.json() as Preparation;
+        if (audio.code !== "audio_disabled") {
+          response = audioResponse;
+          result = audio;
+        }
       }
       const until = Date.now() + 180000;
-      while (response.status === 202 && result?.job && Date.now() < until) {
+      if (response.status === 202) setPreparationMessage("AI đang nghe video để tạo phụ đề. Bài học sẽ tự mở khi sẵn sàng.");
+      while (response.status === 202 && result.job && Date.now() < until) {
         await new Promise((resolve) => window.setTimeout(resolve, 3000));
         response = await fetch(`/api/video-lesson?job=${encodeURIComponent(result.job)}`, { method: "POST", signal: AbortSignal.timeout(10000) });
         result = await response.json() as Preparation;
@@ -113,6 +121,7 @@ export default function LearningLibrary() {
         return;
       }
       if (!response.ok || !cues?.length) throw new Error("No transcript cues");
+      setPreparationMessage("Đang tạo bài học từ lời thoại…");
       const tag = language?.toLowerCase() ?? "";
       const captionLanguage = captionLanguages[tag] ?? captionLanguages[tag.split("-")[0]] ?? language;
       const existing = matches[0];
@@ -197,7 +206,7 @@ export default function LearningLibrary() {
                 ))}
               </ul>
             </details>
-            {preparingLesson && <p role="status">Đang chuẩn bị phụ đề và bài học. Trang sẽ tự mở khi sẵn sàng.</p>}
+            {preparingLesson && <p role="status">{preparationMessage}</p>}
           </form>
           <div className="learn-import-card">
             <div className="learn-import-icon cyan"><Upload size={20} /></div><div><span className="page-eyebrow">FROM YOUR DEVICE</span><h2>Import local media</h2><p>Choose a video, then add subtitles inside the lesson. To study a transcript by itself, start with an SRT or VTT file.</p></div>

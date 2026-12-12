@@ -17,6 +17,35 @@ jobs:
           import { chromium } from 'playwright';
           const browser = await chromium.launch({ headless: true });
           try {
+            for (const mode of ['native', 'audio', 'disabled']) {
+              const importPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+              const methods = [];
+              const cues = [{ id: 'intro', startMs: 0, endMs: 3000, text: 'The telescope uses a mirror.', normalizedText: 'The telescope uses a mirror.' }];
+              await importPage.route('**/api/video-lesson?*', async route => {
+                const method = route.request().method();
+                methods.push(method);
+                const payload = (mode === 'native' && method === 'GET') || (mode === 'audio' && methods.length === 3)
+                  ? { json: { cues, language: 'en', generatedFromAudio: mode === 'audio' } }
+                  : method === 'GET' ? { status: 404, json: { code: 'no_captions' } }
+                  : mode === 'audio' ? { status: 202, json: { job: 'fixture' } }
+                  : { status: 404, json: { code: 'audio_disabled' } };
+                await route.fulfill(payload);
+              });
+              await importPage.goto('https://lingua-flow-3h5h.vercel.app/learn');
+              await importPage.getByRole('textbox', { name: 'YouTube video URL' }).fill('https://youtu.be/WlOslEy3ztg');
+              await importPage.getByRole('button', { name: 'Bắt đầu học', exact: true }).click();
+              if (mode === 'audio') await importPage.getByRole('status').filter({ hasText: 'AI đang nghe video' }).waitFor();
+              if (mode === 'disabled') {
+                await importPage.getByText(/Chưa tìm thấy phụ đề để tạo bài/).waitFor();
+                assert(importPage.url().endsWith('/learn'));
+              } else {
+                await importPage.waitForURL('**/learn/lesson-*');
+                await importPage.locator('button.transcript-item').first().waitFor();
+              }
+              assert.deepEqual(methods, mode === 'native' ? ['GET'] : mode === 'audio' ? ['GET', 'POST', 'POST'] : ['GET', 'POST']);
+              await importPage.close();
+            }
+            console.log('YouTube import used captions first, awaited audio fallback, and kept unavailable videos on the form.');
             const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
             await page.goto('https://lingua-flow-3h5h.vercel.app/learn');
             const audio = Buffer.alloc(44 + 160000);
