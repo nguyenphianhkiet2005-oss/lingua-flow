@@ -395,7 +395,7 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
   return (
     <section className="content-card media-import-card" aria-labelledby="media-import-title">
       <h2 className="sr-only" id="media-import-title">Video và phụ đề</h2>
-      <details className="learn-media-options" open={localVideo || youtube ? undefined : true}>
+      <details className="learn-media-options" open={(!localVideo && !youtube) || (!!localVideo && cues.length === 0) ? true : undefined}>
       <summary>Tùy chọn video và phụ đề</summary>
       <div className="form-grid">
         <label>{realLesson ? "Replace video" : "Local video"}
@@ -487,7 +487,7 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       )}
       {youtube && cues.length > 0 && youtubeControlsUnavailable && <p className="media-player-status" role="status">YouTube seeking is unavailable. You can still select a sentence to study.</p>}
       {youtube && extensionStatus !== "disconnected" && <p className="extension-caption-status" role="status">{extensionStatus === "captions" ? "Extension: visible captions connected" : extensionStatus === "connected" ? "Extension connected; waiting for a visible caption" : extensionStatus === "disabled" ? "Caption bridge disabled" : "No visible caption is currently rendered"}</p>}
-      {realLesson && (localVideo || youtube) && !cues.length && <div className="learn-subtitle-empty"><strong>No subtitles available for this video.</strong><span>Import an SRT or VTT file to start learning.</span></div>}
+      {realLesson && (localVideo || youtube) && !cues.length && <div className="learn-subtitle-empty"><strong>No subtitles available for this video.</strong><span>{localVideo ? "Chọn Tạo phụ đề bằng AI hoặc mở tệp SRT/VTT để bắt đầu." : "Mở tệp SRT hoặc VTT để bắt đầu học."}</span></div>}
       {youtube && !cues.length && !realLesson && <p className="settings-help">The embed may be unavailable for private, restricted, or non-embeddable videos. Subtitle data must be imported separately.</p>}
       {warnings.length > 0 && <ul className="form-message" role="status">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
       {translationError && <p className="form-message" role="alert">{translationError}</p>}
