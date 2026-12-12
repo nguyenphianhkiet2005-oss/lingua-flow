@@ -188,7 +188,7 @@
 
 .learn-workspace .study-pane-switch {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
   margin: 12px 14px 0;
@@ -214,6 +214,30 @@
 
 .study-practice-pane {
   padding: 12px 14px;
+}
+
+.video-overview {
+  display: grid;
+  gap: 10px;
+}
+
+.video-overview ol {
+  display: grid;
+  gap: 10px;
+}
+
+.video-overview li {
+  display: grid;
+  gap: 6px;
+  border-left: 2px solid var(--lf-primary);
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: var(--lf-surface-soft);
+  overflow-wrap: anywhere;
+}
+
+.video-overview li button {
+  justify-self: start;
 }
 
 .learn-workspace #lesson-study-tools {

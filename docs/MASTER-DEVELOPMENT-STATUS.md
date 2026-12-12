@@ -80,3 +80,5 @@ The playback and study cards now use a responsive studio layout tied to the exis
 Sentence study and video exercises now switch within one lesson workspace while the player stays mounted. Practice cues seek the existing player in place, and the mobile study button moves focus to the sentence tools without navigating.
 
 Playback subtitles support automatic English-to-Vietnamese translation after the learner enables it. The local model prioritizes the current cue, prepares one upcoming cue, and never stacks a queue of skipped cues. Existing translations remain visible and the original text remains readable while a translation is pending.
+
+The inline video overview selects source excerpts across the transcript timeline, with optional Vietnamese translation and in-place playback. It is extractive and does not claim to generate a thematic explanation.

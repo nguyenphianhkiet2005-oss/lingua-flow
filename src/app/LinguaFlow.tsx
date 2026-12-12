@@ -35,7 +35,7 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
   const [sourceOverride, setSourceOverride] = useState<string>();
   const [targetOverride, setTargetOverride] = useState<string>();
   const [focusMode, setFocusMode] = useState(false);
-  const [studyPane, setStudyPane] = useState<"sentence" | "practice">("sentence");
+  const [studyPane, setStudyPane] = useState<"sentence" | "overview" | "practice">("sentence");
   const playbackControls = useRef<LessonPlaybackControls>(null);
   const studyPanel = useRef<HTMLElement>(null);
   const [lesson] = useState<LessonRecord | null>(() => lessonId ? readLessons().find((item) => item.id === lessonId) ?? null : null);
@@ -57,6 +57,7 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
     Bilingual: "Both", "Original only": "Original", "Translation only": "Translated",
   }[settings.subtitleMode as "Bilingual" | "Original only" | "Translation only"] ?? settings.subtitleMode;
   const isDemoLesson = !lessonId || lesson?.sourceType === "sample";
+  const videoCues = lessonRuntime?.cues;
   const realCue = selectedCue ?? lessonRuntime?.cues?.[0] ?? null;
   const demoIndex = Math.max(0, demoCues.findIndex((cue) => progress >= cue.start && progress < cue.end));
   const selectedSentence = isDemoLesson ? demoCues[demoIndex].text : (realCue?.text ?? "");
@@ -158,21 +159,23 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
           {!focusMode && realCue && (
             <div className="study-pane-switch" role="group" aria-label="Chọn nội dung học">
               <button type="button" aria-pressed={studyPane === "sentence"} onClick={() => setStudyPane("sentence")}>Học câu</button>
+              <button type="button" aria-pressed={studyPane === "overview"} onClick={() => setStudyPane("overview")}>Nội dung video</button>
               <button type="button" aria-pressed={studyPane === "practice"} onClick={() => setStudyPane("practice")}>Bài tập theo video</button>
             </div>
           )}
-          <div hidden={!focusMode && studyPane === "practice"}>
+          <div hidden={!focusMode && !!realCue && studyPane !== "sentence"}>
           {selectedSentence ?
             <AiTutorPanel key={`${lessonId ?? "demo"}-${realCue?.id ?? demoIndex}-${selectedSentence}-${sourceLanguage}-${targetLanguage}`} lessonId={lessonId} sentenceId={realCue?.id ?? `demo-${demoIndex}`} sentence={selectedSentence} surroundingTranscript={lessonRuntime?.cues?.map((cue) => cue.text) ?? demoCues.map((cue) => cue.text)} targetLanguage={targetLanguage} sourceLanguage={sourceLanguage} explanationLanguage={explanationLanguage} sourceName={lesson?.title ?? "The Power of Consistency"} sourceCueId={realCue?.id} sentenceSaved={sentenceSaved} onSaveSentence={toggleSavedSentence} />
             : <div className="learn-selection-empty"><strong>Chọn câu trong transcript</strong><span>Các công cụ dịch, ngữ pháp và luyện tập sẽ mở cho câu đó.</span></div>}
           </div>
-          {!focusMode && lessonRuntime?.cues ? (
-            <div className="study-practice-pane" hidden={studyPane !== "practice"}>
-              <VideoStudyGuide cues={lessonRuntime.cues} language={sourceLanguage} targetLanguage={targetLanguage}
-                fromAudio={lesson?.generatedFromAudio} onListen={lesson?.sourceUrl || lessonRuntime.localVideo
-                  ? (cue) => playbackControls.current?.listenToCue(cue.id) : undefined} />
+          {!focusMode && videoCues ? (["overview", "practice"] as const).map((mode) => (
+            <div key={mode} className="study-practice-pane" hidden={studyPane !== mode}>
+              <VideoStudyGuide key={`${sourceLanguage}-${targetLanguage}`} mode={mode}
+                cues={videoCues} language={sourceLanguage} targetLanguage={targetLanguage}
+                fromAudio={lesson?.generatedFromAudio}
+                onListen={lesson?.sourceUrl || lessonRuntime?.localVideo ? (cue) => playbackControls.current?.listenToCue(cue.id) : undefined} />
             </div>
-          ) : null}
+          )) : null}
           <details className="study-settings">
             <summary><SlidersHorizontal size={16} aria-hidden="true" /> Ngôn ngữ và phụ đề</summary>
             <div className="study-settings-fields">

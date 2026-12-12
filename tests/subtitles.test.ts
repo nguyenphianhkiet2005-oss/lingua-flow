@@ -3,7 +3,18 @@ import test from "node:test";
 import { parseSubtitleFileName, parseSubtitleText, serializeSubtitleCues } from "../src/lib/media/subtitles.ts";
 import { validateLanguageRoles } from "../src/lib/domain/validation.ts";
 import { parseNativeTranscript } from "../src/lib/media/native-transcript.ts";
-import { buildLessonOverview } from "../src/lib/media/lesson-overview.ts";
+import { buildLessonOverview, pickOverviewCues } from "../src/lib/media/lesson-overview.ts";
+
+test("video overview covers the beginning, middle and end with original cue timing", () => {
+  const { cues } = parseNativeTranscript({ content: [
+    { text: "[background music]", offset: 0, duration: 1000 },
+    { text: "The telescope studies the moon.", offset: 1000, duration: 2000 },
+    { text: "Its mirror collects the light.", offset: 31000, duration: 2000 },
+    { text: "The telescope sends images to Earth.", offset: 61000, duration: 2000 },
+  ] });
+  assert.deepEqual(pickOverviewCues(cues, ["telescope"]).map((cue) => cue.startMs), [1000, 31000, 61000]);
+  assert.deepEqual(pickOverviewCues(cues.slice(0, 1), []), []);
+});
 import { buildLessonPractice } from "../src/lib/media/lesson-practice.ts";
 
 test("practice uses distinct terms from real transcript sentences", () => {
