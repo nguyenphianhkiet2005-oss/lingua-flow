@@ -3,26 +3,28 @@
 import { useMemo, useState } from "react";
 import { getLanguagePack, readLanguagePackState } from "@/lib/ai/language-packs";
 import { translateLocalSentence } from "@/lib/ai/local-translation";
-import { buildLessonOverview } from "@/lib/media/lesson-overview";
+import { buildLessonOverview, pickOverviewCues } from "@/lib/media/lesson-overview";
 import { buildLessonPractice, type LessonExercise } from "@/lib/media/lesson-practice";
 import type { SubtitleCue } from "@/lib/media/subtitles";
 
-export default function VideoStudyGuide({ cues, language, targetLanguage, fromAudio, onListen }: {
+export default function VideoStudyGuide({ cues, language, targetLanguage, fromAudio, onListen, mode }: {
   cues: readonly SubtitleCue[];
   language: string;
   targetLanguage: string;
   fromAudio?: boolean;
   onListen?: (cue: SubtitleCue) => void;
+  mode: "overview" | "practice";
 }) {
-  const { overview, exercises } = useMemo(() => {
+  const { exercises, highlights } = useMemo(() => {
     const overview = buildLessonOverview(cues, language);
-    return { overview, exercises: buildLessonPractice(cues, overview.keywords) };
+    const highlights = pickOverviewCues(cues, overview.keywords);
+    return { exercises: buildLessonPractice(cues, overview.keywords), highlights };
   }, [cues, language]);
-  const [translation, setTranslation] = useState("");
+  const [translations, setTranslations] = useState<Record<string, string>>({});
   const [translating, setTranslating] = useState(false);
   const [error, setError] = useState("");
   const pack = getLanguagePack("en-vi-optima-mt");
-  if (!overview.excerpt) return null;
+  const remaining = highlights.filter((cue) => !translations[cue.id]);
 
   async function translateOverview() {
     if (!pack || translating) return;
@@ -31,28 +33,50 @@ export default function VideoStudyGuide({ cues, language, targetLanguage, fromAu
     try {
       const state = await readLanguagePackState(pack.packId);
       if (state?.status !== "ready" && !window.confirm(`Tải gói dịch Anh–Việt khoảng ${pack.requiredDownloadMiB.toFixed(0)} MiB để dịch trên thiết bị?`)) return;
-      const result = await translateLocalSentence({ sentence: overview.excerpt, sourceLanguage: language, targetLanguage });
-      setTranslation(result.translation);
+      for (const cue of remaining) {
+        const result = await translateLocalSentence({ sentence: cue.normalizedText, sourceLanguage: language, targetLanguage });
+        setTranslations((current) => ({ ...current, [cue.id]: result.translation }));
+      }
     } catch {
-      setError("Chưa dịch được trích đoạn. Bạn có thể thử lại.");
+      setError("Chưa dịch xong các đoạn. Bạn có thể thử lại.");
     } finally {
       setTranslating(false);
     }
   }
 
+  if (mode === "overview") return (
+    <section className="content-card video-overview" aria-label="Nội dung video">
+      <h2>Nội dung video</h2>
+      {fromAudio && <p>Phụ đề được AI nhận dạng từ âm thanh.</p>}
+      {highlights.length === 0 ? <p>Chưa có đoạn lời thoại đủ dài để chọn ý chính.</p> : (
+        <>
+          <p>Các đoạn tiêu biểu được chọn từ lời thoại.</p>
+          <ol>
+            {highlights.map((cue) => {
+              const seconds = Math.floor(cue.startMs / 1000);
+              const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+              return <li key={cue.id}>
+                {onListen ? <button className="text-button" type="button" onClick={() => onListen(cue)}>Nghe tại {time}</button> : <span>{time}</span>}
+                <blockquote>{cue.normalizedText}</blockquote>
+                {translations[cue.id] && <p lang="vi" className="transcript-translation">{translations[cue.id]}</p>}
+              </li>;
+            })}
+          </ol>
+          {!!remaining.length && language === pack?.sourceLanguage && targetLanguage === pack?.targetLanguage && (
+            <button type="button" className="secondary-button" onClick={() => void translateOverview()} disabled={translating}>
+              {translating ? "Đang dịch nội dung…" : "Dịch các đoạn sang tiếng Việt"}
+            </button>
+          )}
+          {error && <p role="alert">{error}</p>}
+        </>
+      )}
+    </section>
+  );
+
   return (
     <section className="content-card" aria-label="Bài học từ video">
       <h2>Bài học từ video</h2>
-      {fromAudio && <p>Phụ đề được AI nhận dạng từ âm thanh.</p>}
-      <h3>Trích đoạn mở đầu</h3>
-      <blockquote>{overview.excerpt}</blockquote>
-      {language === pack?.sourceLanguage && targetLanguage === pack?.targetLanguage && (
-        translation ? <p lang="vi">{translation}</p> :
-          <button type="button" className="secondary-button" onClick={() => void translateOverview()} disabled={translating}>
-            {translating ? "Đang chuẩn bị bản dịch…" : "Dịch trích đoạn sang tiếng Việt"}
-          </button>
-      )}
-      {error && <p role="alert">{error}</p>}
+      {exercises.length === 0 && <p>Chưa có đủ lời thoại để tạo bài điền từ cho video này.</p>}
       {exercises.length > 0 && (
         <>
           <details>

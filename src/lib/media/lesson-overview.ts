@@ -33,3 +33,40 @@ export function buildLessonOverview(cues: readonly SubtitleCue[], language?: str
   }
   return { keywords, excerpt };
 }
+
+export function pickOverviewCues(cues: readonly SubtitleCue[], keywords: readonly string[]): SubtitleCue[] {
+  const speech = cues.filter((cue) => {
+    const text = cue.normalizedText.trim();
+    return text.length >= 18 && text.length <= 300 && !/^\[[^\]]+\]$/.test(text);
+  }).sort((first, second) => first.startMs - second.startMs);
+  if (speech.length === 0) return [];
+
+  const start = speech[0].startMs;
+  const end = speech[speech.length - 1].startMs;
+  const parts = end - start < 15000 ? 1 : 3;
+  const windowMs = (end - start + 1) / parts;
+  const selected: SubtitleCue[] = [];
+  const seen = new Set<string>();
+
+  for (let index = 0; index < parts; index += 1) {
+    let best: SubtitleCue | undefined;
+    let bestScore = -1;
+    for (const cue of speech) {
+      if (Math.floor((cue.startMs - start) / windowMs) !== index) continue;
+      const normalized = cue.normalizedText.toLowerCase();
+      if (seen.has(normalized)) continue;
+      const words = new Set(normalized.match(/\p{L}+/gu));
+      const score = keywords.filter((keyword) => words.has(keyword)).length * 3 +
+        Number(/[.!?]$/.test(cue.normalizedText)) + Math.min(cue.normalizedText.length, 120) / 120;
+      if (score > bestScore) {
+        best = cue;
+        bestScore = score;
+      }
+    }
+    if (best) {
+      selected.push(best);
+      seen.add(best.normalizedText.toLowerCase());
+    }
+  }
+  return selected;
+}

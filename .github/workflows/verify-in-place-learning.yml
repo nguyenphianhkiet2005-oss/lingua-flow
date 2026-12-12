@@ -66,6 +66,17 @@ jobs:
             assert.equal(consent, 1);
             assert.equal(page.url(), initial);
             console.log('Bilingual captions followed two cues after a single enable action.');
+            await page.getByRole('button', { name: 'Nội dung video', exact: true }).click();
+            const overview = page.getByRole('region', { name: 'Nội dung video' });
+            const excerpt = await overview.locator('blockquote').first().innerText();
+            await overview.getByRole('button', { name: 'Dịch các đoạn sang tiếng Việt' }).click();
+            const translation = overview.locator('p[lang=vi]').first();
+            await translation.waitFor({ timeout: 30000 });
+            assert.notEqual(await translation.innerText(), excerpt);
+            await overview.getByRole('button', { name: /Nghe tại/ }).first().click();
+            assert.equal(page.url(), initial);
+            assert.equal(await page.locator('video').getAttribute('data-mounted-for-test'), 'yes');
+            console.log('Video overview translated and opened a timed segment without navigation.');
           } finally {
             await browser.close();
           }
