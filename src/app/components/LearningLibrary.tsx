@@ -255,7 +255,14 @@ export default function LearningLibrary() {
             <span className="page-eyebrow">LEARNING LIBRARY</span>
             <h1>What would you like to learn today?</h1>
             <p>Bring a video you love, choose your language, and open a focused lesson workspace.</p>
-            <div className="learn-library-language"><Languages size={16} /><label htmlFor="library-language">Learning language</label><select id="library-language" value={settings.sourceLanguage} onChange={(event) => setSettings((current) => ({ ...current, sourceLanguage: event.target.value, learningLanguage: event.target.value }))}>{languages.map((language) => <option key={language}>{language}</option>)}</select></div>
+            <div className="learn-library-language"><Languages size={16} /><label htmlFor="library-language">Ngôn ngữ học</label><select id="library-language" value={settings.sourceLanguage} onChange={(event) => setSettings((current) => ({ ...current, sourceLanguage: event.target.value, learningLanguage: event.target.value }))}>{languages.map((language) => <option key={language}>{language}</option>)}</select></div>
+            <div className="learn-library-language">
+              <label htmlFor="library-target-language">Ngôn ngữ giải thích</label>
+              <select id="library-target-language" value={settings.targetLanguage} onChange={(event) => setSettings((current) => ({ ...current, targetLanguage: event.target.value }))}>
+                {languages.map((language) => <option key={language}>{language}</option>)}
+              </select>
+            </div>
+            <p>Dịch phụ đề tự động hiện hỗ trợ tiếng Anh sang tiếng Việt.</p>
           </div>
           <CatMascot size="medium" mood="learn" />
         </header>

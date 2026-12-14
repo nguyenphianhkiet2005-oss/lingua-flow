@@ -37,6 +37,7 @@ jobs:
                 await route.fulfill(payload);
               });
               await importPage.goto('https://lingua-flow-3h5h.vercel.app/learn');
+              if (mode === 'native') await importPage.getByLabel('Ngôn ngữ giải thích').selectOption('Japanese');
               await importPage.getByRole('textbox', { name: 'YouTube video URL' }).fill('https://youtu.be/WlOslEy3ztg');
               await importPage.getByRole('button', { name: 'Bắt đầu học', exact: true }).click();
               if (mode === 'audio') {
@@ -69,6 +70,13 @@ jobs:
               } else {
                 await importPage.waitForURL('**/learn/lesson-*');
                 await importPage.locator('button.transcript-item').first().waitFor();
+                if (mode === 'native') {
+                  await importPage.waitForFunction(() => {
+                    const id = location.pathname.split('/').at(-1);
+                    return JSON.parse(localStorage.getItem('linguaflow:lessons') ?? '[]')
+                      .some(lesson => lesson.id === id && lesson.sourceLanguage === 'English' && lesson.targetLanguage === 'Japanese');
+                  });
+                }
                 const navigation = importPage.getByRole('group', { name: 'Điều khiển theo câu' });
                 await navigation.getByRole('button', { name: 'Câu trước', exact: true }).waitFor();
                 await navigation.getByRole('button', { name: 'Nghe lại câu', exact: true }).waitFor();
