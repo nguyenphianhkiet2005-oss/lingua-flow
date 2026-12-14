@@ -96,3 +96,5 @@ When speech is unavailable from a YouTube link, the import page offers the devic
 Local speech recognition now checks for a usable WebGPU adapter and falls back to WebAssembly when GPU initialization fails. The installed pack reports the runtime that initialized successfully.
 
 Local transcription now uses Web Audio's native resampling at Whisper's 16 kHz input rate before mixing channels to mono.
+
+The learning library lets learners choose a new lesson's explanation language separately from the study language. Automatic subtitle translation availability is stated on the form.
