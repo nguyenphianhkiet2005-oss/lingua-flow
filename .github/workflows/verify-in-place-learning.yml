@@ -69,6 +69,10 @@ jobs:
               } else {
                 await importPage.waitForURL('**/learn/lesson-*');
                 await importPage.locator('button.transcript-item').first().waitFor();
+                const navigation = importPage.getByRole('group', { name: 'Điều khiển theo câu' });
+                await navigation.getByRole('button', { name: 'Câu trước', exact: true }).waitFor();
+                await navigation.getByRole('button', { name: 'Nghe lại câu', exact: true }).waitFor();
+                await navigation.getByRole('button', { name: 'Câu sau', exact: true }).waitFor();
               }
               assert.deepEqual(methods, mode === 'native' ? ['GET'] : mode === 'audio' ? ['GET', 'POST', 'POST'] : ['GET', 'POST']);
               await importPage.close();
@@ -91,6 +95,12 @@ jobs:
               buffer: Buffer.from('1\n00:00:01,000 --> 00:00:05,000\nThe telescope uses a mirror.\n\n2\n00:00:05,000 --> 00:00:09,000\nThe mirror is part of the telescope.\n'),
             });
             await page.locator('button.transcript-item').first().click();
+            const navigation = page.getByRole('group', { name: 'Điều khiển theo câu' });
+            await navigation.getByRole('button', { name: 'Câu sau' }).click();
+            await page.waitForFunction(() => document.querySelector('video').currentTime >= 4.9);
+            await navigation.getByRole('button', { name: 'Câu trước' }).click();
+            await page.waitForFunction(() => document.querySelector('video').currentTime < 3);
+            assert.equal(page.url(), initial);
             await page.getByRole('heading', { name: 'Học từng câu' }).waitFor();
             await page.getByRole('button', { name: 'Bài tập theo video', exact: true }).click();
             await page.getByRole('heading', { name: 'Bài học từ video' }).waitFor();

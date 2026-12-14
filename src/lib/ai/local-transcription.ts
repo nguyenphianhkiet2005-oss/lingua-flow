@@ -45,23 +45,20 @@ async function createTranscriber(onProgress?: TranscriptionProgress) {
 }
 
 export async function decodeAudioBlob(blob: Blob): Promise<Float32Array> {
-  if (typeof window === "undefined" || !("AudioContext" in window)) throw new Error("This browser does not support local Web Audio decoding.");
-  const context = new AudioContext();
-  try {
-    const decoded = await context.decodeAudioData(await blob.arrayBuffer());
-    const length = Math.ceil(decoded.duration * 16000);
-    const mono = new Float32Array(length);
-    for (let channel = 0; channel < decoded.numberOfChannels; channel += 1) {
-      const data = decoded.getChannelData(channel);
-      for (let index = 0; index < length; index += 1) {
-        const sourceIndex = Math.min(data.length - 1, Math.floor(index * decoded.sampleRate / 16000));
-        mono[index] += (data[sourceIndex] ?? 0) / decoded.numberOfChannels;
-      }
+  if (typeof OfflineAudioContext === "undefined") throw new Error("Trình duyệt này chưa hỗ trợ giải mã âm thanh trên thiết bị.");
+  // Whisper expects mono PCM at 16 kHz. Let Web Audio resample during decoding.
+  const context = new OfflineAudioContext(1, 1, 16000);
+  const decoded = await context.decodeAudioData(await blob.arrayBuffer());
+  if (decoded.numberOfChannels === 1) return decoded.getChannelData(0);
+  const mono = new Float32Array(decoded.length);
+  const weight = 1 / decoded.numberOfChannels;
+  for (let channel = 0; channel < decoded.numberOfChannels; channel += 1) {
+    const samples = decoded.getChannelData(channel);
+    for (let index = 0; index < samples.length; index += 1) {
+      mono[index] += samples[index] * weight;
     }
-    return mono;
-  } finally {
-    await context.close();
   }
+  return mono;
 }
 
 export async function transcribeLocalAudio(input: { audio: Float32Array; sourceLanguage: string; onProgress?: TranscriptionProgress }): Promise<{ cues: SubtitleCue[]; text: string; runtime: "wasm" | "webgpu" }> {

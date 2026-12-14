@@ -346,7 +346,10 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       void videoRef.current.play().catch(() => undefined);
     } else if (youtube) {
       const seconds = cue.startMs / 1000;
-      if (youtubePlayer.current) youtubePlayer.current.seekTo(seconds, true);
+      if (youtubePlayer.current) {
+        youtubePlayer.current.seekTo(seconds, true);
+        youtubePlayer.current.playVideo();
+      }
       else pendingYouTubeSeek.current = seconds;
     }
   }
@@ -356,7 +359,6 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       const index = cues.findIndex((cue) => cue.id === id);
       if (index >= 0) {
         seekToCue(cues[index], index, false);
-        youtubePlayer.current?.playVideo();
       }
     },
   }));
@@ -378,7 +380,7 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
 
   function selectCueAtOffset(offset: number) {
     if (!cues.length) return;
-    const currentIndex = activeCue ?? 0;
+    const currentIndex = activeCue ?? (offset > 0 ? -1 : 0);
     const nextIndex = Math.max(0, Math.min(currentIndex + offset, cues.length - 1));
     seekToCue(cues[nextIndex], nextIndex);
   }
@@ -388,8 +390,7 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       seekToCue(cues[activeCue], activeCue);
       return;
     }
-    seekToTime(0);
-    void videoRef.current?.play().catch(() => undefined);
+    if (cues[0]) seekToCue(cues[0], 0);
   }
 
   return (
@@ -462,15 +463,17 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
             {videoStatus === "ready" && currentTime.toFixed(0) + "s / " + duration.toFixed(0) + "s"}
             {videoStatus === "error" && "Video playback unavailable"}
           </div>
-          <div className="media-player-controls" aria-label="Imported video navigation">
-            <button type="button" className="secondary-button" onClick={() => selectCueAtOffset(-1)} disabled={!cues.length || activeCue === 0}>Previous sentence</button>
-            <button type="button" className="secondary-button" onClick={replaySelectedCue} disabled={videoStatus === "error"}>Replay sentence</button>
-            <button type="button" className="secondary-button" onClick={() => selectCueAtOffset(1)} disabled={!cues.length || activeCue === cues.length - 1}>Next sentence</button>
-          </div>
           {duration > 0 && <input aria-label="Imported video progress" type="range" min="0" max={duration} step="0.1" value={Math.min(currentTime, duration)} onChange={(event) => seekToTime(Number(event.target.value))} />}
         </>
       )}
       {youtube && <div className="imported-video-frame" ref={youtubeFrame} />}
+      {(localVideo || youtube) && cues.length > 0 && (
+        <div className="media-player-controls" role="group" aria-label="Điều khiển theo câu">
+          <button type="button" className="secondary-button" onClick={() => selectCueAtOffset(-1)} disabled={activeCue === 0 || youtubeControlsUnavailable || (!!localVideo && videoStatus === "error")}>Câu trước</button>
+          <button type="button" className="secondary-button" onClick={replaySelectedCue} disabled={youtubeControlsUnavailable || (!!localVideo && videoStatus === "error")}>Nghe lại câu</button>
+          <button type="button" className="secondary-button" onClick={() => selectCueAtOffset(1)} disabled={activeCue === cues.length - 1 || youtubeControlsUnavailable || (!!localVideo && videoStatus === "error")}>Câu sau</button>
+        </div>
+      )}
       {(localVideo || youtube) && currentCue && subtitleMode !== "Off" && (
         <div className="study-caption" aria-label="Phụ đề đang phát">
           {(!translationOnly || !showTranslation || !translatedCues[currentCue.id]) && <p><strong>{currentCue.text}</strong></p>}
