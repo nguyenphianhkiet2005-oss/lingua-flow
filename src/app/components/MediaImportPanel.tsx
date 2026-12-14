@@ -469,9 +469,9 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       {youtube && <div className="imported-video-frame" ref={youtubeFrame} />}
       {(localVideo || youtube) && cues.length > 0 && (
         <div className="media-player-controls" role="group" aria-label="Điều khiển theo câu">
-          <button type="button" className="secondary-button" onClick={() => selectCueAtOffset(-1)} disabled={activeCue === 0 || youtubeControlsUnavailable || (localVideo && videoStatus === "error")}>Câu trước</button>
-          <button type="button" className="secondary-button" onClick={replaySelectedCue} disabled={youtubeControlsUnavailable || (localVideo && videoStatus === "error")}>Nghe lại câu</button>
-          <button type="button" className="secondary-button" onClick={() => selectCueAtOffset(1)} disabled={activeCue === cues.length - 1 || youtubeControlsUnavailable || (localVideo && videoStatus === "error")}>Câu sau</button>
+          <button type="button" className="secondary-button" onClick={() => selectCueAtOffset(-1)} disabled={activeCue === 0 || youtubeControlsUnavailable || (!!localVideo && videoStatus === "error")}>Câu trước</button>
+          <button type="button" className="secondary-button" onClick={replaySelectedCue} disabled={youtubeControlsUnavailable || (!!localVideo && videoStatus === "error")}>Nghe lại câu</button>
+          <button type="button" className="secondary-button" onClick={() => selectCueAtOffset(1)} disabled={activeCue === cues.length - 1 || youtubeControlsUnavailable || (!!localVideo && videoStatus === "error")}>Câu sau</button>
         </div>
       )}
       {(localVideo || youtube) && currentCue && subtitleMode !== "Off" && (
