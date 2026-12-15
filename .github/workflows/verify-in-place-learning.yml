@@ -27,7 +27,7 @@ jobs:
             await fresh.getByRole('link', { name: 'Về thư viện bài học' }).click();
             await fresh.waitForURL('**/learn');
             await fresh.getByRole('textbox', { name: 'YouTube video URL' }).waitFor();
-            console.log('Fresh browser opened shared lesson: ' + (await fresh.locator('main').innerText()).slice(0, 360));
+            console.log('Fresh browser recovered a missing lesson and reached the paste form.');
             await fresh.close();
             for (const mode of ['native', 'audio', 'disabled']) {
               const importPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
