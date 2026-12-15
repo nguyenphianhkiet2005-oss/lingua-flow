@@ -23,6 +23,17 @@ const memoryTranslationCache = new Map<string, string>();
 const inFlightTranslations = new Map<string, Promise<{ translation: string; cached: boolean; runtime: LanguagePackRuntime }>>();
 let inferenceQueue = Promise.resolve();
 
+export class TranslationClockMismatch extends Error {}
+
+export function preservesClockTimes(source: string, translation: string): boolean {
+  const sourceTimes = [...source.matchAll(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g)];
+  if (!sourceTimes.length) return true;
+  const targetTimes = [...translation.matchAll(/\b([01]?\d|2[0-3])(?::|\s+giờ\s+)([0-5]\d)\b/gi)];
+  const normalized = (times: RegExpMatchArray[]) =>
+    times.map((time) => `${Number(time[1])}:${time[2]}`).sort().join(",");
+  return normalized(sourceTimes) === normalized(targetTimes);
+}
+
 function cacheId(packId: string, revision: string, sourceLanguage: string, targetLanguage: string, sentence: string): string {
   return `translation:${packId}:${revision}:${sourceLanguage}:${targetLanguage}:${sentence}`;
 }
@@ -89,7 +100,7 @@ async function runTranslation(input: {
   onProgress?: TranslationProgress;
 }, id: string, packId: string, modelRevision: string): Promise<{ translation: string; cached: boolean; runtime: LanguagePackRuntime }> {
   const cached = await getStoreRecord<CachedTranslation>("ai_cache", id);
-  if (cached?.translation) {
+  if (cached?.translation && preservesClockTimes(input.sentence, cached.translation)) {
     const cachedRuntime = detectLanguagePackRuntime();
     if (cachedRuntime !== "unsupported-device") {
       activeRuntime = cachedRuntime;
@@ -121,6 +132,7 @@ async function runTranslation(input: {
   const [result] = await inference;
   const translation = result?.translation_text?.trim();
   if (!translation) throw new Error("The local translation model returned an empty result.");
+  if (!preservesClockTimes(input.sentence, translation)) throw new TranslationClockMismatch("Bản dịch không giữ đúng giờ trong câu gốc.");
   memoryTranslationCache.set(id, translation);
   await putStoreRecord<CachedTranslation>("ai_cache", { id, kind: "translation", packId: packId, modelRevision, sourceLanguage: input.sourceLanguage, targetLanguage: input.targetLanguage, sentence: input.sentence, translation, createdAt: new Date().toISOString() });
   await writeLanguagePackState({ id: packId, packId, status: "ready", progress: 100, runtime: activeRuntime ?? undefined, modelRevision, updatedAt: new Date().toISOString() });
