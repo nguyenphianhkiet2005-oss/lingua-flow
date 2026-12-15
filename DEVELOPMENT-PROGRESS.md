@@ -278,3 +278,5 @@ Daily News is implemented as a source-aware, review-gated queue, not as live new
 - The public route renders approved news from the publication validator and shows an empty state while the queue awaits review. Daily Knowledge links resolve from the published catalog. Drafts stay in the editorial queue.
 - Added a historical A2/B1 lesson on the 2024 New Jersey earthquake with Vietnamese explanation, source and attribution, vocabulary, grammar, and a short practice quiz. Its status is pending review.
 - The production Webpack build passed with a local font fixture because the environment could not reach Google Fonts. The project's font configuration is unchanged.
+
+Subtitle translation validates the sequence of clock times. If the model swaps two times, playback keeps the original subtitle and continues translating subsequent cues.

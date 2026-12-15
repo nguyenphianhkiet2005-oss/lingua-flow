@@ -100,3 +100,5 @@ Local transcription now uses Web Audio's native resampling at Whisper's 16 kHz i
 The learning library lets learners choose a new lesson's explanation language separately from the study language. Automatic subtitle translation availability is stated on the form.
 
 Lesson cards display the saved study and explanation languages. Library search matches both languages as well as the title and video source.
+
+Subtitle translation validates the sequence of clock times. If the model swaps two times, playback keeps the original subtitle and continues translating subsequent cues.

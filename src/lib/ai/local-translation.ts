@@ -30,7 +30,7 @@ export function preservesClockTimes(source: string, translation: string): boolea
   if (!sourceTimes.length) return true;
   const targetTimes = [...translation.matchAll(/\b([01]?\d|2[0-3])(?::|\s+giờ\s+)([0-5]\d)\b/gi)];
   const normalized = (times: RegExpMatchArray[]) =>
-    times.map((time) => `${Number(time[1])}:${time[2]}`).sort().join(",");
+    times.map((time) => `${Number(time[1])}:${time[2]}`).join(",");
   return normalized(sourceTimes) === normalized(targetTimes);
 }
 
