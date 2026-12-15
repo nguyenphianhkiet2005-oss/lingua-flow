@@ -23,7 +23,10 @@ jobs:
           try {
             const fresh = await browser.newPage();
             await fresh.goto('https://lingua-flow-3h5h.vercel.app/learn/lesson-1797016965033');
-            await fresh.locator('main').waitFor();
+            await fresh.getByRole('heading', { name: 'Bài học chưa có trong trình duyệt này' }).waitFor();
+            await fresh.getByRole('link', { name: 'Về thư viện bài học' }).click();
+            await fresh.waitForURL('**/learn');
+            await fresh.getByRole('textbox', { name: 'YouTube video URL' }).waitFor();
             console.log('Fresh browser opened shared lesson: ' + (await fresh.locator('main').innerText()).slice(0, 360));
             await fresh.close();
             for (const mode of ['native', 'audio', 'disabled']) {

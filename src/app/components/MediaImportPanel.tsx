@@ -238,7 +238,7 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
   const currentCue = activeCue === null ? undefined : cues[activeCue];
   const upcomingCue = activeCue === null ? undefined : cues[activeCue + 1];
   const translationOnly = subtitleMode === "Translated" || subtitleMode === "Translation only";
-  const showTranslation = canTranslate && (translationOnly || subtitleMode === "Bilingual" || subtitleMode === "Both");
+  const showTranslation = canTranslate && (autoTranslate || translationOnly || subtitleMode === "Bilingual" || subtitleMode === "Both");
 
   async function enableAutomaticTranslation() {
     if (!pack || !canTranslate || checkingTranslationPack) return;
@@ -474,18 +474,19 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
           <button type="button" className="secondary-button" onClick={() => selectCueAtOffset(1)} disabled={activeCue === cues.length - 1 || youtubeControlsUnavailable || (!!localVideo && videoStatus === "error")}>Câu sau</button>
         </div>
       )}
-      {(localVideo || youtube) && currentCue && subtitleMode !== "Off" && (
+      {(localVideo || youtube) && cues.length > 0 && subtitleMode !== "Off" && (
         <div className="study-caption" aria-label="Phụ đề đang phát">
-          {(!translationOnly || !showTranslation || !translatedCues[currentCue.id]) && <p><strong>{currentCue.text}</strong></p>}
-          {showTranslation && translatedCues[currentCue.id] && <p className="transcript-translation" lang="vi">{translatedCues[currentCue.id]}</p>}
-          {showTranslation && !translatedCues[currentCue.id] && autoTranslate && <p className="settings-help">Đang chuẩn bị dòng tiếng Việt…</p>}
-          {showTranslation && canTranslate && (
+          {currentCue && (!translationOnly || !showTranslation || !translatedCues[currentCue.id]) && <p><strong>{currentCue.text}</strong></p>}
+          {currentCue && showTranslation && translatedCues[currentCue.id] && <p className="transcript-translation" lang="vi">{translatedCues[currentCue.id]}</p>}
+          {currentCue && showTranslation && !translatedCues[currentCue.id] && autoTranslate && <p className="settings-help">Đang chuẩn bị dòng tiếng Việt…</p>}
+          {canTranslate && (
             <button type="button" className="text-button" aria-pressed={autoTranslate} disabled={checkingTranslationPack}
               onClick={() => autoTranslate ? setAutoTranslate(false) : void enableAutomaticTranslation()}>
               {autoTranslate ? "Dừng tự dịch phụ đề" : "Bật phụ đề tiếng Việt"}
             </button>
           )}
-          <button type="button" className="secondary-button" onClick={() => (onStudyCue ?? onCueSelect)?.(currentCue)}>Học câu này</button>
+          {!canTranslate && <p className="settings-help">Cặp {sourceLanguage} → {targetLanguage} chưa có dịch phụ đề tự động.</p>}
+          {currentCue && <button type="button" className="secondary-button" onClick={() => (onStudyCue ?? onCueSelect)?.(currentCue)}>Học câu này</button>}
         </div>
       )}
       {youtube && cues.length > 0 && youtubeControlsUnavailable && <p className="media-player-status" role="status">YouTube seeking is unavailable. You can still select a sentence to study.</p>}
