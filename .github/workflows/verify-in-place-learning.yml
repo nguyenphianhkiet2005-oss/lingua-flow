@@ -195,3 +195,26 @@ jobs:
             await browser.close();
           }
           JS
+
+      - name: Compare translation decoding
+        run: |
+          npm install --no-audit --no-fund @huggingface/transformers@4.3.2
+          node --input-type=module <<'JS'
+          import { pipeline } from '@huggingface/transformers';
+          const translator = await pipeline('translation', 'OptimaMT/en-vi', { dtype: 'q8', device: 'cpu' });
+          const sentences = [
+            'The telescope uses a mirror.',
+            'The mirror is part of the telescope.',
+            'I did not lose my keys.',
+            'She gave up smoking last year.',
+            'The river flooded its banks after the storm.',
+            'Do not disconnect the cable while the computer is running.',
+            'The train leaves at 7:15, not 7:50.',
+          ];
+          for (const sentence of sentences) {
+            for (const num_beams of [1, 4, 6]) {
+              const [result] = await translator(sentence, {num_beams, do_sample: false});
+              console.log('BENCH ' + JSON.stringify({sentence, num_beams, translation:result.translation_text}));
+            }
+          }
+          JS
