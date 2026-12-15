@@ -91,6 +91,16 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
     return <div className="learn-workspace learn-workspace-loading" aria-busy="true">Loading subtitles…</div>;
   }
 
+  if (lessonId && !lesson && !lessonRuntime) {
+    return (
+      <section className="learn-workspace">
+        <h1>Bài học chưa có trong trình duyệt này</h1>
+        <p>Quay về thư viện rồi dán link YouTube hoặc chọn tệp để tạo bài học.</p>
+        <Link href="/learn" className="primary-button">Về thư viện bài học</Link>
+      </section>
+    );
+  }
+
   function recordLearningSession() {
     const sessionId = `session-${lessonId ?? "consistency"}-${new Date().toISOString().slice(0, 10)}`;
     setHistory((sessions) => [{
