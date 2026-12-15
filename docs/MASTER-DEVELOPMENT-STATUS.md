@@ -104,3 +104,5 @@ Lesson cards display the saved study and explanation languages. Library search m
 Subtitle translation validates the sequence of clock times. If the model swaps two times, playback keeps the original subtitle and continues translating subsequent cues.
 
 The clock check accepts Vietnamese single-digit minutes (for example, 7 giờ 5 phút for 7:05) while continuing to reject changed or swapped times.
+
+English–Vietnamese automatic subtitle translation keeps the source cue visible when the model drops or changes a decimal value. The check accepts equivalent comma and period notation and continues processing subsequent cues.

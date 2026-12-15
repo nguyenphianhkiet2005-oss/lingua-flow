@@ -23,7 +23,7 @@ const memoryTranslationCache = new Map<string, string>();
 const inFlightTranslations = new Map<string, Promise<{ translation: string; cached: boolean; runtime: LanguagePackRuntime }>>();
 let inferenceQueue = Promise.resolve();
 
-export class TranslationClockMismatch extends Error {}
+export class TranslationFactMismatch extends Error {}
 
 export function preservesClockTimes(source: string, translation: string): boolean {
   const sourceTimes = [...source.matchAll(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g)];
@@ -32,6 +32,19 @@ export function preservesClockTimes(source: string, translation: string): boolea
   const normalized = (times: RegExpMatchArray[]) =>
     times.map((time) => `${Number(time[1])}:${Number(time[2] ?? time[3])}`).join(",");
   return normalized(sourceTimes) === normalized(targetTimes);
+}
+
+function preservesDecimals(source: string, translation: string): boolean {
+  const decimals = [...source.matchAll(/(?<![\w.,])-?\d+\.\d+(?![\w.,]\d|\w)/g)];
+  if (!decimals.length) return true;
+  const target = [...translation.matchAll(/(?<![\w.,])-?\d+[.,]\d+(?![\w.,]\d|\w)/g)];
+  const normalize = (matches: RegExpMatchArray[]) =>
+    matches.map(([value]) => value.replace(",", ".").replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "")).join(" ");
+  return normalize(decimals) === normalize(target);
+}
+
+export function preservesSubtitleFacts(source: string, translation: string): boolean {
+  return preservesClockTimes(source, translation) && preservesDecimals(source, translation);
 }
 
 function cacheId(packId: string, revision: string, sourceLanguage: string, targetLanguage: string, sentence: string): string {
@@ -100,7 +113,7 @@ async function runTranslation(input: {
   onProgress?: TranslationProgress;
 }, id: string, packId: string, modelRevision: string): Promise<{ translation: string; cached: boolean; runtime: LanguagePackRuntime }> {
   const cached = await getStoreRecord<CachedTranslation>("ai_cache", id);
-  if (cached?.translation && preservesClockTimes(input.sentence, cached.translation)) {
+  if (cached?.translation && preservesSubtitleFacts(input.sentence, cached.translation)) {
     const cachedRuntime = detectLanguagePackRuntime();
     if (cachedRuntime !== "unsupported-device") {
       activeRuntime = cachedRuntime;
@@ -132,7 +145,8 @@ async function runTranslation(input: {
   const [result] = await inference;
   const translation = result?.translation_text?.trim();
   if (!translation) throw new Error("The local translation model returned an empty result.");
-  if (!preservesClockTimes(input.sentence, translation)) throw new TranslationClockMismatch("Bản dịch không giữ đúng giờ trong câu gốc.");
+  if (!preservesClockTimes(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động đổi giờ trong câu. Hãy xem câu gốc phía trên.");
+  if (!preservesDecimals(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi số thập phân. Hãy xem câu gốc phía trên.");
   memoryTranslationCache.set(id, translation);
   await putStoreRecord<CachedTranslation>("ai_cache", { id, kind: "translation", packId: packId, modelRevision, sourceLanguage: input.sourceLanguage, targetLanguage: input.targetLanguage, sentence: input.sentence, translation, createdAt: new Date().toISOString() });
   await writeLanguagePackState({ id: packId, packId, status: "ready", progress: 100, runtime: activeRuntime ?? undefined, modelRevision, updatedAt: new Date().toISOString() });
