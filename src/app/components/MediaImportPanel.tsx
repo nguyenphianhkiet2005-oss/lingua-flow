@@ -5,7 +5,7 @@ import { parseSubtitleFileName, parseSubtitleText, serializeSubtitleCues, type S
 import { parseYouTubeUrl, type LocalVideoSource, type YouTubeSource, validateLocalVideoFile } from "@/lib/media/source";
 import { registerLessonRuntime } from "../lib/lessons";
 import { getLanguagePack, readLanguagePackState } from "@/lib/ai/language-packs";
-import { translateLocalSentence } from "@/lib/ai/local-translation";
+import { preservesClockTimes, translateLocalSentence, TranslationClockMismatch } from "@/lib/ai/local-translation";
 import { decodeAudioBlob, transcribeLocalAudio } from "@/lib/ai/local-transcription";
 import { LOCAL_SPEECH_PACK } from "@/lib/ai/speech-packs";
 import { createStableId } from "@/lib/domain/ids";
@@ -54,7 +54,13 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
   const transcriptRef = useRef<HTMLDivElement>(null);
   const playbackRecorded = useRef(false);
   const [followPlayback, setFollowPlayback] = useState(true);
-  const [translatedCues, setTranslatedCues] = useState<Record<string, string>>(() => initialTranslatedCues ?? {});
+  const [translatedCues, setTranslatedCues] = useState<Record<string, string>>(() =>
+    Object.fromEntries((initialCues ?? []).flatMap((cue) => {
+      const translation = initialTranslatedCues?.[cue.id];
+      return translation && preservesClockTimes(cue.text, translation) ? [[cue.id, translation]] : [];
+    })),
+  );
+  const [clockMismatchCues, setClockMismatchCues] = useState<Record<string, string>>({});
   const [translatingCue, setTranslatingCue] = useState<string | null>(null);
   const [translationError, setTranslationError] = useState("");
   const [autoTranslate, setAutoTranslate] = useState(false);
@@ -262,20 +268,24 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
 
   useEffect(() => {
     if (!autoTranslate || !canTranslate || !showTranslation || translatingCue || translationError) return;
-    const cue = [currentCue, upcomingCue].find((item) => item && !translatedCues[item.id]);
+    const cue = [currentCue, upcomingCue].find((item) => item && !translatedCues[item.id] && clockMismatchCues[item.id] !== item.text);
     if (!cue) return;
     const timer = window.setTimeout(() => {
       setTranslatingCue(cue.id);
       void translateLocalSentence({ sentence: cue.text, sourceLanguage, targetLanguage })
         .then(({ translation }) => saveCueTranslation(cue, translation))
-        .catch(() => {
+        .catch((error: unknown) => {
+          if (error instanceof TranslationClockMismatch) {
+            setClockMismatchCues((current) => ({ ...current, [cue.id]: cue.text }));
+            return;
+          }
           setTranslationError("Chưa dịch được phụ đề. Hãy thử lại.");
           setAutoTranslate(false);
         })
         .finally(() => setTranslatingCue(null));
     }, cue === currentCue ? 0 : 250);
     return () => window.clearTimeout(timer);
-  }, [autoTranslate, canTranslate, currentCue, upcomingCue, showTranslation, sourceLanguage, targetLanguage, translatedCues, translatingCue, translationError]);
+  }, [autoTranslate, canTranslate, currentCue, upcomingCue, showTranslation, sourceLanguage, targetLanguage, translatedCues, translatingCue, translationError, clockMismatchCues]);
 
   async function generateSubtitles() {
     if (!localVideo?.blob) {
@@ -478,7 +488,11 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
         <div className="study-caption" aria-label="Phụ đề đang phát">
           {currentCue && (!translationOnly || !showTranslation || !translatedCues[currentCue.id]) && <p><strong>{currentCue.text}</strong></p>}
           {currentCue && showTranslation && translatedCues[currentCue.id] && <p className="transcript-translation" lang="vi">{translatedCues[currentCue.id]}</p>}
-          {currentCue && showTranslation && !translatedCues[currentCue.id] && autoTranslate && <p className="settings-help">Đang chuẩn bị dòng tiếng Việt…</p>}
+          {currentCue && showTranslation && !translatedCues[currentCue.id] && autoTranslate && <p className="settings-help">
+            {clockMismatchCues[currentCue.id] === currentCue.text
+              ? "Bản dịch tự động đổi giờ trong câu. Hãy xem câu gốc phía trên."
+              : "Đang chuẩn bị dòng tiếng Việt…"}
+          </p>}
           {canTranslate && (
             <button type="button" className="text-button" aria-pressed={autoTranslate} disabled={checkingTranslationPack}
               onClick={() => autoTranslate ? setAutoTranslate(false) : void enableAutomaticTranslation()}>
