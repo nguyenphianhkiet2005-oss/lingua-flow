@@ -200,3 +200,27 @@ jobs:
             await browser.close();
           }
           JS
+
+      - name: Score a multilingual translation candidate
+        run: |
+          npm install --no-audit --no-fund @huggingface/transformers@4.3.2
+          node --input-type=module <<'JS'
+          import { pipeline } from '@huggingface/transformers';
+          const cases = [
+            ['The telescope uses a mirror.', 'Kính thiên văn sử dụng một tấm gương.'],
+            ['The train leaves at 7:15, not 7:50.', 'Tàu khởi hành lúc 7:15, không phải 7:50.'],
+            ['Do not disconnect the cable while the computer is running.', 'Đừng ngắt cáp khi máy tính đang chạy.'],
+            ['She gave up smoking last year.', 'Cô ấy bỏ thuốc lá năm ngoái.'],
+            ['The river overflowed its banks after the storm.', 'Nước sông tràn bờ sau cơn bão.'],
+            ['The red light turns off when the battery is full.', 'Đèn đỏ tắt khi pin đã đầy.'],
+          ];
+          for (const model of ['OptimaMT/en-vi', 'Xenova/m2m100_418M']) {
+            const translator = await pipeline('translation', model, { dtype: 'q8', device: 'cpu' });
+            for (const [source, reference] of cases) {
+              const options = model.startsWith('Xenova/') ? { src_lang: 'en', tgt_lang: 'vi' } : {};
+              const [result] = await translator(source, options);
+              console.log('RESULT ' + JSON.stringify({model, source, reference, output: result.translation_text}));
+            }
+            await translator.dispose();
+          }
+          JS
