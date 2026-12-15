@@ -87,7 +87,14 @@ export default function LearningLibrary() {
   const pendingVideo = useSyncExternalStore(subscribeToAudioJobs, pendingVideoId, () => null);
   const preparingLessonRef = useRef(false);
 
-  const visibleLessons = useMemo(() => lessons.filter((lesson) => `${lesson.title} ${lesson.source}`.toLowerCase().includes(query.toLowerCase())), [lessons, query]);
+  const visibleLessons = useMemo(() => {
+    const search = query.trim().toLowerCase();
+    return lessons.filter((lesson) => {
+      const [sourceLanguage, targetLanguage] = lessonLanguagePair(lesson);
+      return [lesson.title, lesson.source, sourceLanguage, targetLanguage]
+        .some((value) => value.toLowerCase().includes(search));
+    });
+  }, [lessons, query]);
 
   function openLesson(lesson: LessonRecord) {
     const lastOpenedAt = new Date().toISOString();
@@ -324,7 +331,7 @@ export default function LearningLibrary() {
           <div className="learn-lesson-grid">{visibleLessons.length ? visibleLessons.slice(0, 1).map((lesson) => <LessonCard key={lesson.id} lesson={lesson} onOpen={() => openLesson(lesson)} featured />) : <div className="learn-empty"><strong>No matching lessons</strong><span>Import a video to create your first lesson.</span></div>}</div>
         </section>
         <section className="learn-library-section" aria-labelledby="your-lessons-title">
-          <div className="learn-library-section-heading"><div><span className="page-eyebrow">YOUR LIBRARY</span><h2 id="your-lessons-title">Your Lessons</h2></div><label className="learn-library-search"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search lessons" aria-label="Search lessons" /></label></div>
+          <div className="learn-library-section-heading"><div><span className="page-eyebrow">YOUR LIBRARY</span><h2 id="your-lessons-title">Your Lessons</h2></div><label className="learn-library-search"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm theo tên hoặc ngôn ngữ" aria-label="Tìm bài học" /></label></div>
           <div className="learn-lesson-grid">{visibleLessons.length ? visibleLessons.map((lesson) => <LessonCard key={lesson.id} lesson={lesson} onOpen={() => openLesson(lesson)} />) : <div className="learn-empty"><Plus size={20} /><strong>Your library is ready</strong><span>Import a video or subtitle file above.</span></div>}</div>
         </section>
       </main>
@@ -332,6 +339,11 @@ export default function LearningLibrary() {
   );
 }
 
+function lessonLanguagePair(lesson: LessonRecord) {
+  return [lesson.sourceLanguage ?? lesson.language, lesson.targetLanguage ?? initialSettings.targetLanguage] as const;
+}
+
 function LessonCard({ lesson, onOpen, featured = false }: { lesson: LessonRecord; onOpen: () => void; featured?: boolean }) {
-  return <article className={`learn-lesson-card ${featured ? "featured" : ""}`}><div className={`learn-lesson-thumb ${lesson.sourceType}`}><Play size={22} fill="currentColor" /><span>{lesson.sourceType === "sample" ? "LF" : lesson.sourceType === "youtube" ? "YT" : "LOCAL"}</span></div><div className="learn-lesson-copy"><span className="page-eyebrow">{lesson.language} · {lesson.source}</span><h3>{lesson.title}</h3><p>{lesson.lastOpenedAt ? "Ready to continue" : "New lesson"}</p></div><button className="secondary-button" onClick={onOpen}>Open lesson</button></article>;
+  const [sourceLanguage, targetLanguage] = lessonLanguagePair(lesson);
+  return <article className={`learn-lesson-card ${featured ? "featured" : ""}`}><div className={`learn-lesson-thumb ${lesson.sourceType}`}><Play size={22} fill="currentColor" /><span>{lesson.sourceType === "sample" ? "LF" : lesson.sourceType === "youtube" ? "YT" : "LOCAL"}</span></div><div className="learn-lesson-copy"><span className="page-eyebrow">{sourceLanguage} → {targetLanguage} · {lesson.source}</span><h3>{lesson.title}</h3><p>{lesson.lastOpenedAt ? "Ready to continue" : "New lesson"}</p></div><button className="secondary-button" onClick={onOpen}>Open lesson</button></article>;
 }
