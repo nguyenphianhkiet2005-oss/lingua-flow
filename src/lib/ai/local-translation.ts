@@ -28,9 +28,9 @@ export class TranslationClockMismatch extends Error {}
 export function preservesClockTimes(source: string, translation: string): boolean {
   const sourceTimes = [...source.matchAll(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g)];
   if (!sourceTimes.length) return true;
-  const targetTimes = [...translation.matchAll(/\b([01]?\d|2[0-3])(?::|\s+giờ\s+)([0-5]\d)\b/gi)];
+  const targetTimes = [...translation.matchAll(/\b([01]?\d|2[0-3])(?::([0-5]\d)|\s+giờ\s+([0-5]?\d))\b/gi)];
   const normalized = (times: RegExpMatchArray[]) =>
-    times.map((time) => `${Number(time[1])}:${time[2]}`).join(",");
+    times.map((time) => `${Number(time[1])}:${Number(time[2] ?? time[3])}`).join(",");
   return normalized(sourceTimes) === normalized(targetTimes);
 }
 

@@ -102,3 +102,5 @@ The learning library lets learners choose a new lesson's explanation language se
 Lesson cards display the saved study and explanation languages. Library search matches both languages as well as the title and video source.
 
 Subtitle translation validates the sequence of clock times. If the model swaps two times, playback keeps the original subtitle and continues translating subsequent cues.
+
+The clock check accepts Vietnamese single-digit minutes (for example, 7 giờ 5 phút for 7:05) while continuing to reject changed or swapped times.
