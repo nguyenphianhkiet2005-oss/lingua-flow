@@ -218,12 +218,14 @@ jobs:
             ['The package weighs 2.5 kilograms, not 25.', 'Kiện hàng nặng 2,5 kg, không phải 25 kg.'],
             ['She called the bank before walking along the river bank.', 'Cô ấy gọi cho ngân hàng trước khi đi dọc bờ sông.'],
             ['The red light turns off when the battery is full.', 'Đèn đỏ tắt khi pin đầy.'],
+            ['The battery is full, but the charger is not connected.', 'Pin đã đầy, nhưng bộ sạc chưa được kết nối.'],
+            ['Only 3 of the 12 seats are available.', 'Chỉ còn trống 3 trong số 12 ghế.'],
             ['We sold 14 tickets, but only 9 people arrived.', 'Chúng tôi bán 14 vé, nhưng chỉ có 9 người đến.'],
             ['The software patch fixed the issue without restarting the server.', 'Bản vá phần mềm đã khắc phục sự cố mà không cần khởi động lại máy chủ.'],
           ];
           const generate = await pipeline('text-generation','onnx-community/HY-MT1.5-1.8B-ONNX',{dtype:'q4',device:'cpu'});
           for (const [source, reference] of cases) {
-            const [result] = await generate([{role:'user',content:'Translate the following segment into Vietnamese, without additional explanation.\n\n'+source}], {max_new_tokens:96,do_sample:false});
+            const [result] = await generate([{role:'user',content:'Dịch đúng câu sau sang tiếng Việt. Chỉ trả lời bằng bản dịch. Giữ nguyên số liệu, phủ định và nghĩa của câu. Không thêm hoặc bỏ thông tin.\n\n'+source}], {max_new_tokens:96,do_sample:false});
             const translation = Array.isArray(result.generated_text) ? result.generated_text.at(-1).content : result.generated_text;
             console.log('RESULT ' + JSON.stringify({source, reference, translation}));
           }
