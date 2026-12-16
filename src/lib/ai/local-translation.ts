@@ -66,6 +66,13 @@ function preservesDecimals(source: string, translation: string): boolean {
   return normalize(decimals) === normalize(target);
 }
 
+function preservesDecimalContrast(source: string, translation: string): boolean {
+  const contrasts = source.matchAll(/(?<![\p{L}\p{N}_.,])\d+\.\d+(?:\s*[\p{L}]+)?\s*[,;—]\s*not\s+(\d+)(?![\p{N}_]|[.,]\d)/giu);
+  const rejectedNumbers = [...translation.matchAll(/(?:^|[^\p{L}\p{N}_])(?:không\s+phải(?:\s+là)?|chứ\s+không(?:\s+phải(?:\s+là)?)?|thay\s+vì)\s+(\d+)(?![\p{N}_]|[.,]\d)/giu)]
+    .map(([, number]) => Number(number));
+  return [...contrasts].every(([, number]) => rejectedNumbers.includes(Number(number)));
+}
+
 function preservesDecimalMassUnits(source: string, translation: string): boolean {
   const units = (text: string, pattern: RegExp) =>
     [...text.matchAll(pattern)].map(([, value, unit]) => {
@@ -91,7 +98,7 @@ function preservesDegreeUnits(source: string, translation: string): boolean {
 }
 
 export function preservesSubtitleFacts(source: string, translation: string): boolean {
-  return preservesClockTimes(source, translation) && preservesDecimals(source, translation) && preservesDecimalMassUnits(source, translation) && preservesDegreeUnits(source, translation);
+  return preservesClockTimes(source, translation) && preservesDecimals(source, translation) && preservesDecimalContrast(source, translation) && preservesDecimalMassUnits(source, translation) && preservesDegreeUnits(source, translation);
 }
 
 function cacheId(packId: string, revision: string, sourceLanguage: string, targetLanguage: string, sentence: string): string {
@@ -194,6 +201,7 @@ async function runTranslation(input: {
   if (!translation) throw new Error("The local translation model returned an empty result.");
   if (!preservesClockTimes(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động đổi giờ trong câu. Hãy xem câu gốc phía trên.");
   if (!preservesDecimals(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi số thập phân. Hãy xem câu gốc phía trên.");
+  if (!preservesDecimalContrast(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi số được phủ định. Hãy xem câu gốc phía trên.");
   if (!preservesDecimalMassUnits(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi đơn vị khối lượng. Hãy xem câu gốc phía trên.");
   if (!preservesDegreeUnits(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi số đo theo độ. Hãy xem câu gốc phía trên.");
   memoryTranslationCache.set(id, translation);
