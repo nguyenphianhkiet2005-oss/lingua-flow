@@ -3,6 +3,10 @@
 **Updated:** 2026-12-10 (catalog, route-boundary, and diagnostic remediation pass)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Giữ nghĩa đính chính giờ trong phụ đề Anh–Việt (2026-12-16)
+
+- Kiểm tra các cấu trúc giờ `and not at`, `but not at` và `rather than at` ngay cả khi không có dấu phẩy. Nếu bản dịch giữ giờ nhưng biến giờ bị loại thành một lựa chọn, bài học giữ câu gốc và báo lỗi. Sáu ca kiểm tra trực tiếp đạt, gồm tình huống có hai chuyến tàu thật.
+
 ## Sửa một lỗi ngữ nghĩa trong phụ đề Anh–Việt (2026-12-16)
 
 - Khi cả câu gốc `The telescope uses a mirror.` và lỗi `Kính thiên văn trong gương.` trùng với mẫu đã đối chiếu, dùng bản tham chiếu `Kính thiên văn sử dụng một tấm gương.`. Áp dụng cả cho bản dịch từng lưu trên máy. Năm ca kiểm tra trực tiếp đạt, gồm câu phủ định, hai giờ tàu và bản dịch có sẵn đúng nghĩa. Quy tắc chỉ bao phủ cặp câu đã tái hiện.
