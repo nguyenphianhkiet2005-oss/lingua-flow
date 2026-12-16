@@ -108,3 +108,5 @@ The clock check accepts Vietnamese single-digit minutes (for example, 7 giờ 5 
 English–Vietnamese automatic subtitle translation keeps the source cue visible when the model drops or changes a decimal value. The check accepts equivalent comma and period notation and continues processing subsequent cues.
 
 The English–Vietnamese decimal check compares written minus signs, English “minus,” and Vietnamese “âm” so translated captions cannot silently lose the sign of a decimal.
+
+The decimal check also recognizes values directly attached to common unit symbols, such as 2.5kg and 1.5km.

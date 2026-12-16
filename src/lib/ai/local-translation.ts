@@ -35,9 +35,9 @@ export function preservesClockTimes(source: string, translation: string): boolea
 }
 
 function preservesDecimals(source: string, translation: string): boolean {
-  const decimals = [...source.matchAll(/(?<![\p{L}\p{N}_.,])(?:[-−]|minus\s+)?\d+\.\d+(?![\w.,]\d|\w)/giu)];
+  const decimals = [...source.matchAll(/(?<![\p{L}\p{N}_.,])(?:[-−]|minus\s+)?\d+\.\d+(?:(?=(?:kg|mg|g|km|cm|mm|mL|L|m|Hz|kHz|MHz|GHz|kWh|W|V|A|ms)(?![\p{L}\p{N}_]))|(?![\p{L}\p{N}_]|[.,]\d))/giu)];
   if (!decimals.length) return true;
-  const target = [...translation.matchAll(/(?<![\p{L}\p{N}_.,])(?:[-−]|âm\s+)?\d+[.,]\d+(?![\w.,]\d|\w)/giu)];
+  const target = [...translation.matchAll(/(?<![\p{L}\p{N}_.,])(?:[-−]|âm\s+)?\d+[.,]\d+(?:(?=(?:kg|mg|g|km|cm|mm|mL|L|m|Hz|kHz|MHz|GHz|kWh|W|V|A|ms)(?![\p{L}\p{N}_]))|(?![\p{L}\p{N}_]|[.,]\d))/giu)];
   const normalize = (matches: RegExpMatchArray[]) =>
     matches.map(([value]) => value.replace(/^(?:−|minus\s+|âm\s+)/iu, "-").replace(",", ".").replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "")).join(" ");
   return normalize(decimals) === normalize(target);
