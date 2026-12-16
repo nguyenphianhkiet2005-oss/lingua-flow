@@ -206,7 +206,7 @@ jobs:
           }
           JS
 
-      - name: Benchmark HY-MT on Vietnamese subtitle samples
+      - name: Compare TranslateGemma and OPUS on Vietnamese subtitles
         run: |
           npm install --no-audit --no-fund @huggingface/transformers@4.3.2
           node --input-type=module <<'JS'
@@ -218,37 +218,20 @@ jobs:
             ['The package weighs 2.5 kilograms, not 25.', 'Kiện hàng nặng 2,5 kg, không phải 25 kg.'],
             ['She called the bank before walking along the river bank.', 'Cô ấy gọi cho ngân hàng trước khi đi dọc bờ sông.'],
             ['The red light turns off when the battery is full.', 'Đèn đỏ tắt khi pin đầy.'],
-            ['The battery is full, but the charger is not connected.', 'Pin đã đầy, nhưng bộ sạc chưa được kết nối.'],
-            ['Only 3 of the 12 seats are available.', 'Chỉ còn trống 3 trong số 12 ghế.'],
-            ['We sold 14 tickets, but only 9 people arrived.', 'Chúng tôi bán 14 vé, nhưng chỉ có 9 người đến.'],
-            ['The software patch fixed the issue without restarting the server.', 'Bản vá phần mềm đã khắc phục sự cố mà không cần khởi động lại máy chủ.'],
+            ['The crane lifted the load while a crane stood by the river.', 'Cần cẩu nâng tải trong khi một con sếu đứng bên bờ sông.'],
           ];
-          cases.push(
-            ['The telescope reflects light, but it does not produce light.', 'Kính thiên văn phản xạ ánh sáng, nhưng không tự phát ra ánh sáng.'],
-            ['The train arrives at 7:50 and leaves at 8:05.', 'Tàu đến lúc 7:50 và khởi hành lúc 8:05.'],
-            ['The temperature dropped from 2.5 to minus 1.5 degrees.', 'Nhiệt độ giảm từ 2,5 xuống âm 1,5 độ.'],
-            ['The seal on the bottle broke, but the seal in the pool was fine.', 'Niêm phong trên chai bị hỏng, nhưng con hải cẩu trong hồ vẫn ổn.'],
-          );
-          const generate = await pipeline('text-generation','onnx-community/HY-MT1.5-1.8B-ONNX',{dtype:'q4',device:'cpu'});
+          const opus = await pipeline('translation','OptimaMT/en-vi',{dtype:'q8',device:'cpu'});
           for (const [source, reference] of cases) {
+            const [result] = await opus(source);
+            console.log('OUTPUT '+JSON.stringify({model:'OPUS',source,reference,translation:result.translation_text}));
+          }
+          await opus.dispose();
+          const gemma = await pipeline('text-generation','onnx-community/translategemma-text-4b-it-ONNX',{dtype:'q4',device:'cpu'});
+          for (const [source, reference] of cases) {
+            const prompt = gemma.tokenizer.apply_chat_template([{role:'user',content:[{type:'text',source_lang_code:'en',target_lang_code:'vi',text:source}]}],{tokenize:false,add_generation_prompt:true});
             const started = performance.now();
-            const [result] = await generate([{role:'user',content:'Dịch đúng câu sau sang tiếng Việt. Chỉ trả lời bằng bản dịch. Giữ nguyên số liệu, phủ định và nghĩa của câu. Không thêm hoặc bỏ thông tin.\n\n'+source}], {max_new_tokens:96,do_sample:false});
-            const translation = Array.isArray(result.generated_text) ? result.generated_text.at(-1).content : result.generated_text;
-            console.log('RESULT ' + JSON.stringify({source, reference, translation, milliseconds: Math.round(performance.now() - started)}));
+            const [result] = await gemma(prompt,{max_new_tokens:80,do_sample:false,return_full_text:false,add_special_tokens:false});
+            console.log('OUTPUT '+JSON.stringify({model:'TranslateGemma',source,reference,translation:result.generated_text,milliseconds:Math.round(performance.now()-started)}));
           }
-          const glossaryCases = [
-            ['seal on the bottle = niêm phong; seal in the pool = hải cẩu', 'The seal on the bottle broke, but the seal in the pool was fine.', 'Niêm phong trên chai bị hỏng, nhưng con hải cẩu trong hồ vẫn ổn.'],
-            ['bank after called = ngân hàng; river bank = bờ sông', 'She called the bank before walking along the river bank.', 'Cô ấy gọi cho ngân hàng trước khi đi dọc bờ sông.'],
-            ['arrived = đến nơi', 'We sold 14 tickets, but only 9 people arrived.', 'Chúng tôi bán 14 vé, nhưng chỉ có 9 người đến.'],
-            ['charge in this sentence = sạc pin', 'Do not charge the device above 40 degrees.', 'Đừng sạc thiết bị ở nhiệt độ trên 40 độ.'],
-            ['mirror = gương', 'The telescope uses a mirror.', 'Kính thiên văn sử dụng một tấm gương.'],
-            ['platform = sân ga', 'The train leaves platform 3 at 7:15, not 7:50.', 'Tàu khởi hành từ sân ga số 3 lúc 7:15, không phải 7:50.'],
-          ];
-          for (const [glossary, source, reference] of glossaryCases) {
-            const content = 'Dịch sang tiếng Việt. Chỉ xuất bản dịch của câu cuối. Thuật ngữ: ' + glossary + '\n\n' + source;
-            const [result] = await generate([{role:'user',content}], {max_new_tokens:80,do_sample:false});
-            const translation = Array.isArray(result.generated_text) ? result.generated_text.at(-1).content : result.generated_text;
-            console.log('GLOSSARY ' + JSON.stringify({glossary, source, reference, translation}));
-          }
-          await generate.dispose();
+          await gemma.dispose();
           JS
