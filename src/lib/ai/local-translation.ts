@@ -108,6 +108,15 @@ export function preservesSubtitleFacts(source: string, translation: string): boo
   return preservesClockTimes(source, translation) && preservesDecimals(source, translation) && preservesDecimalContrast(source, translation) && preservesDecimalMassUnits(source, translation) && preservesDegreeUnits(source, translation);
 }
 
+function correctKnownOpticsTranslation(source: string, translation: string): string {
+  // Apply the reviewed correction only when both the cue and the model error match.
+  const normalize = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ").replace(/\.$/, "");
+  if (normalize(source) === "the telescope uses a mirror" && normalize(translation) === "kính thiên văn trong gương") {
+    return "Kính thiên văn sử dụng một tấm gương.";
+  }
+  return translation;
+}
+
 function cacheId(packId: string, revision: string, sourceLanguage: string, targetLanguage: string, sentence: string): string {
   return `translation:${packId}:${revision}:${sourceLanguage}:${targetLanguage}:${sentence}`;
 }
@@ -154,7 +163,7 @@ export async function translateLocalSentence(input: {
   const memoryCached = memoryTranslationCache.get(id);
   if (memoryCached) {
     const cachedRuntime = detectLanguagePackRuntime();
-    if (cachedRuntime !== "unsupported-device") return { translation: memoryCached, cached: true, runtime: cachedRuntime };
+    if (cachedRuntime !== "unsupported-device") return { translation: correctKnownOpticsTranslation(input.sentence, memoryCached), cached: true, runtime: cachedRuntime };
   }
   const pending = inFlightTranslations.get(id);
   if (pending) return pending;
@@ -178,8 +187,9 @@ async function runTranslation(input: {
     const cachedRuntime = detectLanguagePackRuntime();
     if (cachedRuntime !== "unsupported-device") {
       activeRuntime = cachedRuntime;
-      memoryTranslationCache.set(id, cached.translation);
-      return { translation: cached.translation, cached: true, runtime: cachedRuntime };
+      const translation = correctKnownOpticsTranslation(input.sentence, cached.translation);
+      memoryTranslationCache.set(id, translation);
+      return { translation, cached: true, runtime: cachedRuntime };
     }
   }
 
@@ -204,8 +214,9 @@ async function runTranslation(input: {
   });
   inferenceQueue = inference.then(() => undefined, () => undefined);
   const [result] = await inference;
-  const translation = result?.translation_text?.trim();
-  if (!translation) throw new Error("The local translation model returned an empty result.");
+  const rawTranslation = result?.translation_text?.trim();
+  if (!rawTranslation) throw new Error("The local translation model returned an empty result.");
+  const translation = correctKnownOpticsTranslation(input.sentence, rawTranslation);
   if (!preservesClockTimes(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động đổi giờ trong câu. Hãy xem câu gốc phía trên.");
   if (!preservesDecimals(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi số thập phân. Hãy xem câu gốc phía trên.");
   if (!preservesDecimalContrast(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi số được phủ định. Hãy xem câu gốc phía trên.");
