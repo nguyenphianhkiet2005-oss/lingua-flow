@@ -58,8 +58,20 @@ function preservesDecimals(source: string, translation: string): boolean {
   return normalize(decimals) === normalize(target);
 }
 
+function preservesDecimalMassUnits(source: string, translation: string): boolean {
+  const units = (text: string, pattern: RegExp) =>
+    [...text.matchAll(pattern)].map(([, value, unit]) => {
+      const number = value.replace(",", ".").replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+      return `${number} ${/^(?:kg|kil[oô])/iu.test(unit) ? "kg" : "g"}`;
+    });
+  const sourceUnits = units(source, /(?<![\p{L}\p{N}_.,])(\d+\.\d+)\s*(kg|kilograms?|g|grams?)(?![\p{L}\p{N}_])/giu);
+  if (!sourceUnits.length) return true;
+  const targetUnits = units(translation, /(?<![\p{L}\p{N}_.,])(\d+[.,]\d+)\s*(kg|kilograms?|kilôgam|g|grams?|gam)(?![\p{L}\p{N}_])/giu);
+  return sourceUnits.join(",") === targetUnits.join(",");
+}
+
 export function preservesSubtitleFacts(source: string, translation: string): boolean {
-  return preservesClockTimes(source, translation) && preservesDecimals(source, translation);
+  return preservesClockTimes(source, translation) && preservesDecimals(source, translation) && preservesDecimalMassUnits(source, translation);
 }
 
 function cacheId(packId: string, revision: string, sourceLanguage: string, targetLanguage: string, sentence: string): string {
@@ -162,6 +174,7 @@ async function runTranslation(input: {
   if (!translation) throw new Error("The local translation model returned an empty result.");
   if (!preservesClockTimes(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động đổi giờ trong câu. Hãy xem câu gốc phía trên.");
   if (!preservesDecimals(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi số thập phân. Hãy xem câu gốc phía trên.");
+  if (!preservesDecimalMassUnits(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi đơn vị khối lượng. Hãy xem câu gốc phía trên.");
   memoryTranslationCache.set(id, translation);
   await putStoreRecord<CachedTranslation>("ai_cache", { id, kind: "translation", packId: packId, modelRevision, sourceLanguage: input.sourceLanguage, targetLanguage: input.targetLanguage, sentence: input.sentence, translation, createdAt: new Date().toISOString() });
   await writeLanguagePackState({ id: packId, packId, status: "ready", progress: 100, runtime: activeRuntime ?? undefined, modelRevision, updatedAt: new Date().toISOString() });

@@ -114,3 +114,5 @@ The decimal check also recognizes values directly attached to common unit symbol
 English–Vietnamese subtitle validation compares explicit a.m. and p.m. with Vietnamese day parts or unambiguous 24-hour times, keeping the source cue if the translation changes or drops the period.
 
 Clock validation accepts equivalent Vietnamese day parts for unambiguous 24-hour source times, such as 19:15 and 7 giờ 15 phút tối, and recognizes English AM/PM attached directly to a time.
+
+English–Vietnamese subtitle validation also detects changed or dropped gram and kilogram units attached to explicit decimal quantities.
