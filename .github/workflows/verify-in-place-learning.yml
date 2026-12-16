@@ -219,13 +219,13 @@ jobs:
             ['She called the bank before walking along the river bank.', 'Cô ấy gọi cho ngân hàng trước khi đi dọc bờ sông.'],
             ['The red light turns off when the battery is full.', 'Đèn đỏ tắt khi pin đầy.'],
           ];
-          const generate = await pipeline('text-generation','onnx-community/Qwen2.5-0.5B-Instruct',{dtype:'q4',device:'cpu'});
+          const generate = await pipeline('text-generation','onnx-community/Qwen2.5-1.5B-Instruct',{dtype:'q4',device:'cpu'});
           for (const [source, reference] of cases) {
             const [result] = await generate([
               { role:'system', content:'Translate the English subtitle to Vietnamese. Preserve meaning, negation, numbers and time. Output only the translation.' },
               { role:'user', content:source },
             ], { max_new_tokens:72, do_sample:false, return_full_text:false });
-            console.log('RESULT ' + JSON.stringify({ source, reference, translation:result.generated_text }));
+            console.log('RESULT ' + JSON.stringify({ source, reference, translation:Array.isArray(result.generated_text) ? result.generated_text.at(-1).content : result.generated_text }));
           }
           await generate.dispose();
           JS
