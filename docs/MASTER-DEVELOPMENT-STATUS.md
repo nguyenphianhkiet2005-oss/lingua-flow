@@ -106,3 +106,5 @@ Subtitle translation validates the sequence of clock times. If the model swaps t
 The clock check accepts Vietnamese single-digit minutes (for example, 7 giờ 5 phút for 7:05) while continuing to reject changed or swapped times.
 
 English–Vietnamese automatic subtitle translation keeps the source cue visible when the model drops or changes a decimal value. The check accepts equivalent comma and period notation and continues processing subsequent cues.
+
+The English–Vietnamese decimal check compares written minus signs, English “minus,” and Vietnamese “âm” so translated captions cannot silently lose the sign of a decimal.

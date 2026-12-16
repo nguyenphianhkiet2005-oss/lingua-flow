@@ -35,11 +35,11 @@ export function preservesClockTimes(source: string, translation: string): boolea
 }
 
 function preservesDecimals(source: string, translation: string): boolean {
-  const decimals = [...source.matchAll(/(?<![\w.,])-?\d+\.\d+(?![\w.,]\d|\w)/g)];
+  const decimals = [...source.matchAll(/(?<![\p{L}\p{N}_.,])(?:[-−]|minus\s+)?\d+\.\d+(?![\w.,]\d|\w)/giu)];
   if (!decimals.length) return true;
-  const target = [...translation.matchAll(/(?<![\w.,])-?\d+[.,]\d+(?![\w.,]\d|\w)/g)];
+  const target = [...translation.matchAll(/(?<![\p{L}\p{N}_.,])(?:[-−]|âm\s+)?\d+[.,]\d+(?![\w.,]\d|\w)/giu)];
   const normalize = (matches: RegExpMatchArray[]) =>
-    matches.map(([value]) => value.replace(",", ".").replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "")).join(" ");
+    matches.map(([value]) => value.replace(/^(?:−|minus\s+|âm\s+)/iu, "-").replace(",", ".").replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "")).join(" ");
   return normalize(decimals) === normalize(target);
 }
 
