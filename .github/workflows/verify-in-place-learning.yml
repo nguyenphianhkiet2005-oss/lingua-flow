@@ -206,23 +206,26 @@ jobs:
           }
           JS
 
-      - name: Compare upstream OPUS and current translation pack
+      - name: Compare OPUS precision and wording
         run: |
           npm install --no-audit --no-fund @huggingface/transformers@4.3.2
           node --input-type=module <<'JS'
           import { pipeline } from '@huggingface/transformers';
           const cases = [
+            ['A mirror is used by the telescope.', 'Kính thiên văn sử dụng một tấm gương.'],
+            ['The telescope is equipped with a mirror.', 'Kính thiên văn được trang bị một tấm gương.'],
             ['The telescope uses a mirror.', 'Kính thiên văn sử dụng một tấm gương.'],
             ['The train leaves at 7:15, not 7:50.', 'Tàu khởi hành lúc 7:15, không phải 7:50.'],
             ['The doors will not open until the train stops.', 'Cửa sẽ không mở cho đến khi tàu dừng.'],
             ['The package weighs 2.5 kilograms, not 25.', 'Kiện hàng nặng 2,5 kg, không phải 25 kg.'],
             ['We sat on the river bank and watched the boats.', 'Chúng tôi ngồi trên bờ sông và ngắm thuyền.'],
           ];
-          for (const model of ['OptimaMT/en-vi', 'Xenova/opus-mt-en-vi']) {
-            const translate = await pipeline('translation', model, {dtype:'q8',device:'cpu'});
+          for (const dtype of ['q8', 'fp32']) {
+            const model = 'Xenova/opus-mt-en-vi';
+            const translate = await pipeline('translation', model, {dtype,device:'cpu'});
             for (const [source, reference] of cases) {
               const [result] = await translate(source);
-              console.log('RESULT ' + JSON.stringify({model, source, reference, translation:result.translation_text}));
+              console.log('RESULT ' + JSON.stringify({model, dtype, source, reference, translation:result.translation_text}));
             }
             await translate.dispose();
           }
