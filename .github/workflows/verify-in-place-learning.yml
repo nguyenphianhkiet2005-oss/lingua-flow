@@ -236,5 +236,19 @@ jobs:
             const translation = Array.isArray(result.generated_text) ? result.generated_text.at(-1).content : result.generated_text;
             console.log('RESULT ' + JSON.stringify({source, reference, translation, milliseconds: Math.round(performance.now() - started)}));
           }
+          const contextCases = [
+            ['An animal trainer checked the young harbor seal. A water bottle also had a tamper seal.', 'The seal on the bottle broke, but the seal in the pool was fine.', 'Niêm phong trên chai bị hỏng, nhưng con hải cẩu trong hồ vẫn ổn.'],
+            ['The tickets are for an evening concert.', 'We sold 14 tickets, but only 9 people arrived.', 'Chúng tôi bán 14 vé, nhưng chỉ có 9 người đến.'],
+            ['The charging indicator is red during charging.', 'The red light turns off when the battery is full.', 'Đèn đỏ tắt khi pin đầy.'],
+            ['The schedule printed on the old ticket is wrong.', 'The train leaves at 7:15, not 7:50.', 'Tàu khởi hành lúc 7:15, không phải 7:50.'],
+            ['This is a reflecting telescope used for astronomy.', 'The telescope uses a mirror.', 'Kính thiên văn sử dụng một tấm gương.'],
+          ];
+          for (const [context, source, reference] of contextCases) {
+            const instruction = 'Dùng ngữ cảnh để hiểu câu cuối. Chỉ dịch câu cuối sang tiếng Việt. Giữ nguyên số liệu, phủ định và nghĩa của câu. Không chép, dịch hoặc thêm chi tiết từ ngữ cảnh.';
+            const content = instruction + '\n\nNgữ cảnh trước đó: ' + context + '\nCâu cần dịch: ' + source;
+            const [result] = await generate([{role:'user',content}], {max_new_tokens:96,do_sample:false});
+            const translation = Array.isArray(result.generated_text) ? result.generated_text.at(-1).content : result.generated_text;
+            console.log('CONTEXT ' + JSON.stringify({context, source, reference, translation}));
+          }
           await generate.dispose();
           JS
