@@ -112,3 +112,5 @@ The English–Vietnamese decimal check compares written minus signs, English “
 The decimal check also recognizes values directly attached to common unit symbols, such as 2.5kg and 1.5km.
 
 English–Vietnamese subtitle validation compares explicit a.m. and p.m. with Vietnamese day parts or unambiguous 24-hour times, keeping the source cue if the translation changes or drops the period.
+
+Clock validation accepts equivalent Vietnamese day parts for unambiguous 24-hour source times, such as 19:15 and 7 giờ 15 phút tối, and recognizes English AM/PM attached directly to a time.

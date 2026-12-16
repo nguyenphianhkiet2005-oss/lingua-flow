@@ -26,7 +26,7 @@ let inferenceQueue = Promise.resolve();
 export class TranslationFactMismatch extends Error {}
 
 export function preservesClockTimes(source: string, translation: string): boolean {
-  const sourceTimes = [...source.matchAll(/\b([01]?\d|2[0-3]):([0-5]\d)\b(?:\s*([ap])\.?m\b\.?)?/gi)];
+  const sourceTimes = [...source.matchAll(/\b([01]?\d|2[0-3]):([0-5]\d)(?:\s*([ap])\.?m\b\.?|\b)/gi)];
   if (!sourceTimes.length) return true;
   const targetTimes = [...translation.matchAll(/\b([01]?\d|2[0-3])(?::([0-5]\d)|\s+giờ\s+([0-5]?\d))\b(?:\s+phút\b)?(?:\s+(sáng|trưa|chiều|tối|đêm)(?!\p{L}))?/giu)];
   if (sourceTimes.length !== targetTimes.length) return false;
@@ -37,9 +37,9 @@ export function preservesClockTimes(source: string, translation: string): boolea
 
     const hour = Number(targetHour);
     const expected = Number(sourceHour);
-    if (!period) return hour === expected;
+    if (!period && expected > 0 && expected <= 12) return hour === expected;
 
-    const expectedHour = expected % 12 + (period.toLowerCase() === "p" ? 12 : 0);
+    const expectedHour = period ? expected % 12 + (period.toLowerCase() === "p" ? 12 : 0) : expected;
     if (targetPeriod) {
       const dayPart = targetPeriod.toLowerCase();
       if (dayPart === "sáng") return hour <= 12 && hour % 12 === expectedHour;
