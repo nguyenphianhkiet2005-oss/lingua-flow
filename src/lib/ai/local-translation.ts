@@ -51,9 +51,18 @@ export function preservesClockTimes(source: string, translation: string): boolea
     if (targetPeriod) {
       const dayPart = targetPeriod.toLowerCase();
       if (dayPart === "sáng") return hour <= 12 && hour % 12 === expectedHour;
-      if (dayPart === "trưa" || dayPart === "chiều" || dayPart === "tối") return hour % 12 + 12 === expectedHour;
+      if (dayPart === "trưa" || dayPart === "chiều" || dayPart === "tối") {
+        return hour !== 0 && (hour < 12 ? hour + 12 : hour) === expectedHour;
+      }
+      if (dayPart === "đêm") {
+        if (hour === 12 || hour === 0) return expectedHour === 0;
+        if (hour >= 19) return hour === expectedHour;
+        if (hour <= 5) return hour === expectedHour;
+        if (hour >= 7 && hour <= 11) return hour + 12 === expectedHour;
+        return false;
+      }
     }
-    return (hour === 0 || hour > 12) && hour === expectedHour;
+    return (hour === 0 || hour >= 12) && hour === expectedHour;
   });
 }
 

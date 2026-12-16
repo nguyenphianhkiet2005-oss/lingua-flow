@@ -3,6 +3,10 @@
 **Updated:** 2026-12-10 (catalog, route-boundary, and diagnostic remediation pass)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Kiểm tra giờ trưa và giờ đêm (2026-12-16)
+
+- Phụ đề Anh–Việt chấp nhận cách ghi 24 giờ cho 12 giờ trưa và cách diễn đạt như `12 giờ 15 đêm` cho `12:15 AM`. Chín ca trực tiếp đạt, gồm giờ đêm, giờ trưa, sai buổi và lỗi 7:15/7:50.
+
 ## Giữ nghĩa đính chính giờ trong phụ đề Anh–Việt (2026-12-16)
 
 - Kiểm tra các cấu trúc giờ `and not at`, `but not at` và `rather than at` ngay cả khi không có dấu phẩy. Nếu bản dịch giữ giờ nhưng biến giờ bị loại thành một lựa chọn, bài học giữ câu gốc và báo lỗi. Sáu ca kiểm tra trực tiếp đạt, gồm tình huống có hai chuyến tàu thật.
