@@ -67,10 +67,17 @@ function preservesDecimals(source: string, translation: string): boolean {
 }
 
 function preservesDecimalContrast(source: string, translation: string): boolean {
-  const contrasts = source.matchAll(/(?<![\p{L}\p{N}_.,])\d+\.\d+(?:\s*[\p{L}]+)?\s*[,;—]\s*not\s+(\d+)(?![\p{N}_]|[.,]\d)/giu);
-  const rejectedNumbers = [...translation.matchAll(/(?:^|[^\p{L}\p{N}_])(?:không\s+phải(?:\s+là)?|chứ\s+không(?:\s+phải(?:\s+là)?)?|thay\s+vì)\s+(\d+)(?![\p{N}_]|[.,]\d)/giu)]
-    .map(([, number]) => Number(number));
-  return [...contrasts].every(([, number]) => rejectedNumbers.includes(Number(number)));
+  const contrasts = [...source.matchAll(/(?<![\p{L}\p{N}_.,])\d+\.\d+(?:\s*[\p{L}]+)?\s*[,;—]\s*not\s+((?:[-−]|minus\s+)?\d+(?:\.\d+)?)(?![\p{N}_]|[.,]\d)/giu)];
+  if (!contrasts.length) return true;
+  const normalize = (value: string) => Number(value.replace(/^(?:−|minus\s+|âm\s+)/iu, "-").replace(",", "."));
+  const rejectedNumbers = [...translation.matchAll(/(?:^|[^\p{L}\p{N}_])(?:không\s+phải(?:\s+là)?|chứ\s+không(?:\s+phải(?:\s+là)?)?|thay\s+vì)\s+((?:[-−]|âm\s+)?\d+(?:[.,]\d+)?)(?![\p{N}_]|[.,]\d)/giu)]
+    .map(([, number]) => normalize(number));
+  return contrasts.every(([, number]) => {
+    const index = rejectedNumbers.indexOf(normalize(number));
+    if (index === -1) return false;
+    rejectedNumbers.splice(index, 1);
+    return true;
+  });
 }
 
 function preservesDecimalMassUnits(source: string, translation: string): boolean {

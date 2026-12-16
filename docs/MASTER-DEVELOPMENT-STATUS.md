@@ -5,7 +5,7 @@
 
 ## Kiểm tra số liệu trong phụ đề Anh–Việt (2026-12-16)
 
-- Khi câu tiếng Anh đính chính một số thập phân bằng cấu trúc như `2.5 kilograms, not 25`, chỉ hiển thị bản dịch tự động nếu giữ số thập phân, đơn vị khối lượng và số bị phủ định. Nếu kiểm tra thất bại, giao diện giữ câu gốc và báo nguyên nhân. Phạm vi của quy tắc mới là số nguyên bị phủ định sau cụm số thập phân.
+- Khi câu tiếng Anh đính chính một số thập phân bằng cấu trúc như `2.5 kilograms, not 25`, chỉ hiển thị bản dịch tự động nếu giữ số thập phân, đơn vị khối lượng và số bị phủ định. Nếu kiểm tra thất bại, giao diện giữ câu gốc và báo nguyên nhân. Quy tắc kiểm tra cả số nguyên, số thập phân và dấu âm sau phần đính chính. Bảy ca hồi quy bổ sung kiểm tra dấu âm, định dạng thập phân tiếng Việt và tình huống mất phủ định.
 - Bảy ca kiểm tra trực tiếp bao gồm câu đúng, mất phủ định, đổi 25 thành 250 và đầu ra OptimaMT tái hiện lỗi. Mô hình vẫn có lỗi ngữ nghĩa với câu kính thiên văn.
 
 ## CTO blueprint integration pass (2026-12-10)
