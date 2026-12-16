@@ -116,3 +116,5 @@ English–Vietnamese subtitle validation compares explicit a.m. and p.m. with Vi
 Clock validation accepts equivalent Vietnamese day parts for unambiguous 24-hour source times, such as 19:15 and 7 giờ 15 phút tối, and recognizes English AM/PM attached directly to a time.
 
 English–Vietnamese subtitle validation also detects changed or dropped gram and kilogram units attached to explicit decimal quantities.
+
+English–Vietnamese subtitle validation preserves explicit numerical degree values and Celsius or Fahrenheit labels, and rejects an added scale where the source only says degrees.
