@@ -26,12 +26,27 @@ let inferenceQueue = Promise.resolve();
 export class TranslationFactMismatch extends Error {}
 
 export function preservesClockTimes(source: string, translation: string): boolean {
-  const sourceTimes = [...source.matchAll(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g)];
+  const sourceTimes = [...source.matchAll(/\b([01]?\d|2[0-3]):([0-5]\d)\b(?:\s*([ap])\.?m\b\.?)?/gi)];
   if (!sourceTimes.length) return true;
-  const targetTimes = [...translation.matchAll(/\b([01]?\d|2[0-3])(?::([0-5]\d)|\s+giờ\s+([0-5]?\d))\b/gi)];
-  const normalized = (times: RegExpMatchArray[]) =>
-    times.map((time) => `${Number(time[1])}:${Number(time[2] ?? time[3])}`).join(",");
-  return normalized(sourceTimes) === normalized(targetTimes);
+  const targetTimes = [...translation.matchAll(/\b([01]?\d|2[0-3])(?::([0-5]\d)|\s+giờ\s+([0-5]?\d))\b(?:\s+phút\b)?(?:\s+(sáng|trưa|chiều|tối|đêm)(?!\p{L}))?/giu)];
+  if (sourceTimes.length !== targetTimes.length) return false;
+
+  return sourceTimes.every(([, sourceHour, minutes, period], index) => {
+    const [, targetHour, colonMinutes, spokenMinutes, targetPeriod] = targetTimes[index];
+    if (Number(minutes) !== Number(colonMinutes ?? spokenMinutes)) return false;
+
+    const hour = Number(targetHour);
+    const expected = Number(sourceHour);
+    if (!period) return hour === expected;
+
+    const expectedHour = expected % 12 + (period.toLowerCase() === "p" ? 12 : 0);
+    if (targetPeriod) {
+      const dayPart = targetPeriod.toLowerCase();
+      if (dayPart === "sáng") return hour <= 12 && hour % 12 === expectedHour;
+      if (dayPart === "trưa" || dayPart === "chiều" || dayPart === "tối") return hour % 12 + 12 === expectedHour;
+    }
+    return (hour === 0 || hour > 12) && hour === expectedHour;
+  });
 }
 
 function preservesDecimals(source: string, translation: string): boolean {

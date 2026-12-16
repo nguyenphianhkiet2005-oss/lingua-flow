@@ -110,3 +110,5 @@ English–Vietnamese automatic subtitle translation keeps the source cue visible
 The English–Vietnamese decimal check compares written minus signs, English “minus,” and Vietnamese “âm” so translated captions cannot silently lose the sign of a decimal.
 
 The decimal check also recognizes values directly attached to common unit symbols, such as 2.5kg and 1.5km.
+
+English–Vietnamese subtitle validation compares explicit a.m. and p.m. with Vietnamese day parts or unambiguous 24-hour times, keeping the source cue if the translation changes or drops the period.
