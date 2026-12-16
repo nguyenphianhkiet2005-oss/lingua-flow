@@ -118,3 +118,5 @@ Clock validation accepts equivalent Vietnamese day parts for unambiguous 24-hour
 English–Vietnamese subtitle validation also detects changed or dropped gram and kilogram units attached to explicit decimal quantities.
 
 English–Vietnamese subtitle validation preserves explicit numerical degree values and Celsius or Fahrenheit labels, and rejects an added scale where the source only says degrees.
+
+English–Vietnamese clock validation also checks for a Vietnamese negation or contrast marker before a time explicitly rejected by the English pattern “, not [at] HH:MM”.

@@ -31,8 +31,16 @@ export function preservesClockTimes(source: string, translation: string): boolea
   const targetTimes = [...translation.matchAll(/\b([01]?\d|2[0-3])(?::([0-5]\d)|\s+giờ\s+([0-5]?\d))\b(?:\s+phút\b)?(?:\s+(sáng|trưa|chiều|tối|đêm)(?!\p{L}))?/giu)];
   if (sourceTimes.length !== targetTimes.length) return false;
 
-  return sourceTimes.every(([, sourceHour, minutes, period], index) => {
-    const [, targetHour, colonMinutes, spokenMinutes, targetPeriod] = targetTimes[index];
+  return sourceTimes.every((sourceMatch, index) => {
+    const [, sourceHour, minutes, period] = sourceMatch;
+    const targetMatch = targetTimes[index];
+    const [, targetHour, colonMinutes, spokenMinutes, targetPeriod] = targetMatch;
+
+    const sourcePrefix = source.slice(0, sourceMatch.index);
+    if (/[,;—]\s*not\s+(?:at\s+)?$/i.test(sourcePrefix)) {
+      const targetPrefix = translation.slice(0, targetMatch.index);
+      if (!/(?:^|[^\p{L}])(?:không(?:\s+phải(?:\s+là)?)?|thay\s+vì)\s+(?:lúc\s+|vào\s+(?:lúc\s+)?)?$/iu.test(targetPrefix)) return false;
+    }
     if (Number(minutes) !== Number(colonMinutes ?? spokenMinutes)) return false;
 
     const hour = Number(targetHour);
