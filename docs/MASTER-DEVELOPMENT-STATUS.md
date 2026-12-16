@@ -3,6 +3,10 @@
 **Updated:** 2026-12-10 (catalog, route-boundary, and diagnostic remediation pass)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Chấp nhận câu đính chính có động từ (2026-12-16)
+
+- Bộ kiểm tra giờ Anh–Việt chấp nhận câu như `chứ không khởi hành lúc 7:50`. Vẫn phát hiện sai giờ hoặc mất phủ định. Bảy ca trực tiếp đạt, gồm lịch tàu, kính thiên văn, số thập phân và câu phủ định.
+
 ## Kiểm tra giờ trưa và giờ đêm (2026-12-16)
 
 - Phụ đề Anh–Việt chấp nhận cách ghi 24 giờ cho 12 giờ trưa và cách diễn đạt như `12 giờ 15 đêm` cho `12:15 AM`. Chín ca trực tiếp đạt, gồm giờ đêm, giờ trưa, sai buổi và lỗi 7:15/7:50.

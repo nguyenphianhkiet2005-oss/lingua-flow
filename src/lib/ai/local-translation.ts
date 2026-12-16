@@ -39,7 +39,7 @@ export function preservesClockTimes(source: string, translation: string): boolea
     const sourcePrefix = source.slice(0, sourceMatch.index);
     if (/(?:[,;—]\s*not|\b(?:and|but)\s+not|\brather\s+than)\s+(?:at\s+)?$/i.test(sourcePrefix)) {
       const targetPrefix = translation.slice(0, targetMatch.index);
-      if (!/(?:^|[^\p{L}])(?:không(?:\s+phải(?:\s+là)?)?|thay\s+vì)\s+(?:lúc\s+|vào\s+(?:lúc\s+)?)?$/iu.test(targetPrefix)) return false;
+      if (!/(?:^|[^\p{L}])(?:không(?:\s+(?:phải(?:\s+là)?|khởi\s+hành|xuất\s+phát|rời\s+ga|chạy))?|thay\s+vì)\s+(?:lúc\s+|vào\s+(?:lúc\s+)?)?$/iu.test(targetPrefix)) return false;
     }
     if (Number(minutes) !== Number(colonMinutes ?? spokenMinutes)) return false;
 
