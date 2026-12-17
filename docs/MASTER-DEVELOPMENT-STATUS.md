@@ -3,6 +3,10 @@
 **Updated:** 2026-12-10 (catalog, route-boundary, and diagnostic remediation pass)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Giữ tỷ lệ phần trăm trong phụ đề Anh–Việt (2026-12-16)
+
+- Kiểm tra giá trị và đơn vị phần trăm trước khi hiển thị phụ đề tự động. Chấp nhận `5%` và `5 phần trăm`, cảnh báo khi mất đơn vị, thay đổi giá trị hoặc đảo thứ tự. Bảy kiểm thử trong bộ gói ngôn ngữ đạt.
+
 ## Kiểm thử hồi quy phụ đề Anh–Việt (2026-12-16)
 
 - `npm test` bao gồm các đầu ra đã ghi nhận cho kính thiên văn, lịch tàu, số đo phủ định và câu có ngữ cảnh. Sáu kiểm thử trong `tests/language-packs.test.ts` đạt khi chạy độc lập bằng Node.

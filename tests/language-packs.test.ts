@@ -42,3 +42,12 @@ test("accepts recorded contextual text without numeric constraints", () => {
   assert.equal(preservesSubtitleFacts("The doors will not open until the train stops.", "Cửa sẽ không mở cho đến khi tàu dừng lại."), true);
   assert.equal(preservesSubtitleFacts("We sat on the river bank and watched the boats.", "Chúng tôi ngồi trên bờ sông và ngắm thuyền."), true);
 });
+
+test("preserves percentage values and units in Vietnamese subtitles", () => {
+  const source = "The discount rose from 5 percent to 10 percent.";
+  assert.equal(preservesSubtitleFacts(source, "Mức giảm giá tăng từ 5% lên 10 phần trăm."), true);
+  assert.equal(preservesSubtitleFacts(source, "Mức giảm giá tăng từ 5 lên 10."), false);
+  assert.equal(preservesSubtitleFacts(source, "Mức giảm giá tăng từ 10% lên 5%."), false);
+  assert.equal(preservesSubtitleFacts("The rate was minus 2.5%.", "Tỷ lệ là âm 2,5 phần trăm."), true);
+  assert.equal(preservesSubtitleFacts("The rate was minus 2.5%.", "Tỷ lệ là 2,5 phần trăm."), false);
+});

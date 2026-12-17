@@ -113,8 +113,17 @@ function preservesDegreeUnits(source: string, translation: string): boolean {
   return JSON.stringify(sourceUnits) === JSON.stringify(targetUnits);
 }
 
+function preservesPercentages(source: string, translation: string): boolean {
+  const values = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].map(([, value]) =>
+    Number(value.replace(/^(?:−|minus\s+|âm\s+)/iu, "-").replace(",", ".")));
+  const expected = values(source, /(?<![\p{L}\p{N}_.,])((?:[-−]|minus\s+)?\d+(?:\.\d+)?)\s*(?:%|percent\b|per\s+cent\b)/giu);
+  if (!expected.length) return true;
+  const actual = values(translation, /(?<![\p{L}\p{N}_.,])((?:[-−]|âm\s+)?\d+(?:[.,]\d+)?)\s*(?:%|phần\s+trăm(?!\p{L}))/giu);
+  return expected.length === actual.length && expected.every((value, index) => value === actual[index]);
+}
+
 export function preservesSubtitleFacts(source: string, translation: string): boolean {
-  return preservesClockTimes(source, translation) && preservesDecimals(source, translation) && preservesDecimalContrast(source, translation) && preservesDecimalMassUnits(source, translation) && preservesDegreeUnits(source, translation);
+  return preservesClockTimes(source, translation) && preservesDecimals(source, translation) && preservesDecimalContrast(source, translation) && preservesDecimalMassUnits(source, translation) && preservesDegreeUnits(source, translation) && preservesPercentages(source, translation);
 }
 
 export function correctKnownOpticsTranslation(source: string, translation: string): string {
@@ -231,6 +240,7 @@ async function runTranslation(input: {
   if (!preservesDecimalContrast(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi số được phủ định. Hãy xem câu gốc phía trên.");
   if (!preservesDecimalMassUnits(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi đơn vị khối lượng. Hãy xem câu gốc phía trên.");
   if (!preservesDegreeUnits(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi số đo theo độ. Hãy xem câu gốc phía trên.");
+  if (!preservesPercentages(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi tỷ lệ phần trăm. Hãy xem câu gốc phía trên.");
   memoryTranslationCache.set(id, translation);
   await putStoreRecord<CachedTranslation>("ai_cache", { id, kind: "translation", packId: packId, modelRevision, sourceLanguage: input.sourceLanguage, targetLanguage: input.targetLanguage, sentence: input.sentence, translation, createdAt: new Date().toISOString() });
   await writeLanguagePackState({ id: packId, packId, status: "ready", progress: 100, runtime: activeRuntime ?? undefined, modelRevision, updatedAt: new Date().toISOString() });
