@@ -148,7 +148,7 @@ jobs:
             await vietnamese.waitFor({ timeout: 90000 });
             const first = (await vietnamese.innerText()).trim();
             console.log('EN → VI: The telescope uses a mirror. → ' + first);
-            assert(first && first !== 'The telescope uses a mirror.');
+            assert.equal(first, 'Kính thiên văn sử dụng một tấm gương.');
             await page.locator('video').evaluate(player => { player.currentTime = 5.5; });
             await caption.getByText('The mirror is part of the telescope.', { exact: true }).waitFor();
             await vietnamese.waitFor({ timeout: 30000 });
@@ -189,8 +189,9 @@ jobs:
               await page.locator('video').evaluate((player, seconds) => { player.pause(); player.currentTime = seconds; }, 1.5 + 3 * index);
               await caption.getByText(english, { exact: true }).waitFor({ timeout: 15000 });
               if (index === 0) {
-                await caption.getByText('Bản dịch tự động đổi giờ trong câu. Hãy xem câu gốc phía trên.').waitFor({ timeout: 45000 });
-                assert.equal(await vietnamese.count(), 0);
+                await caption.getByText('Tàu khởi hành lúc 7:15, không phải 7:50.', { exact: true }).waitFor({ timeout: 45000 });
+                assert.equal((await vietnamese.innerText()).trim(), 'Tàu khởi hành lúc 7:15, không phải 7:50.');
+                console.log('OBSERVED EN → VI: ' + english + ' → ' + (await vietnamese.innerText()).trim());
                 continue;
               }
               if (index === 1) {
@@ -206,28 +207,28 @@ jobs:
           }
           JS
 
-      - name: Compare TranslateGemma decoding on Vietnamese subtitles
+      - name: Compare raw and expanded correction phrases in Vietnamese subtitles
         run: |
           npm install --no-audit --no-fund @huggingface/transformers@4.3.2
           node --input-type=module <<'JS'
           import { pipeline } from '@huggingface/transformers';
           const cases = [
-            ['The telescope uses a mirror.', 'Kính thiên văn sử dụng một tấm gương.'],
-            ['The train leaves at 7:15, not 7:50.', 'Tàu khởi hành lúc 7:15, không phải 7:50.'],
-            ['Do not open the door until the train stops.', 'Đừng mở cửa cho đến khi tàu dừng.'],
-            ['The package weighs 2.5 kilograms, not 25.', 'Kiện hàng nặng 2,5 kg, không phải 25 kg.'],
-            ['She called the bank before walking along the river bank.', 'Cô ấy gọi cho ngân hàng trước khi đi dọc bờ sông.'],
-            ['The red light turns off when the battery is full.', 'Đèn đỏ tắt khi pin đầy.'],
-            ['The crane lifted the load while a crane stood by the river.', 'Cần cẩu nâng tải trong khi một con sếu đứng bên bờ sông.'],
+            ['The telescope uses a mirror.', 'The telescope makes use of a mirror.', 'Kính thiên văn sử dụng một tấm gương.'],
+            ['The train leaves at 7:15, not 7:50.', 'The train leaves at 7:15, not at 7:50.', 'Tàu khởi hành lúc 7:15, không phải 7:50.'],
+            ['The meeting starts at 9:20, not 9:40.', 'The meeting starts at 9:20, not at 9:40.', 'Cuộc họp bắt đầu lúc 9:20, không phải 9:40.'],
+            ['The package weighs 2.5 kilograms, not 25.', 'The package weighs 2.5 kilograms, not 25 kilograms.', 'Kiện hàng nặng 2,5 kg, không phải 25 kg.'],
+            ['The discount is 5%, not 10%.', 'The discount is 5%, not 10%.', 'Mức giảm giá là 5%, không phải 10%.'],
+            ['Do not open the door until the train stops.', 'Do not open the door until the train stops.', 'Đừng mở cửa cho đến khi tàu dừng.'],
+            ['We sat on the river bank and watched the boats.', 'We sat on the river bank and watched the boats.', 'Chúng tôi ngồi trên bờ sông và ngắm thuyền.'],
+            ['The crane lifted the load while a crane stood by the river.', 'The crane lifted the load while a crane stood by the river.', 'Cần cẩu nâng tải trong khi một con sếu đứng bên bờ sông.'],
           ];
-          const gemma = await pipeline('text-generation','onnx-community/translategemma-text-4b-it-ONNX',{dtype:'q4',device:'cpu'});
-          for (const [source, reference] of cases) {
-            const prompt = gemma.tokenizer.apply_chat_template([{role:'user',content:[{type:'text',source_lang_code:'en',target_lang_code:'vi',text:source}]}],{tokenize:false,add_generation_prompt:true});
-            for (const num_beams of [1, 4]) {
+          const translator = await pipeline('translation','OptimaMT/en-vi',{dtype:'q8',device:'cpu'});
+          for (const [source, expanded, reference] of cases) {
+            for (const input of new Set([source, expanded])) {
               const started = performance.now();
-              const [result] = await gemma(prompt,{max_new_tokens:80,num_beams,do_sample:false,return_full_text:false,add_special_tokens:false});
-              console.log('OUTPUT '+JSON.stringify({num_beams,source,reference,translation:result.generated_text,milliseconds:Math.round(performance.now()-started)}));
+              const [result] = await translator(input);
+              console.log('BASELINE '+JSON.stringify({source,input,reference,translation:result.translation_text,milliseconds:Math.round(performance.now()-started)}));
             }
           }
-          await gemma.dispose();
+          await translator.dispose();
           JS
