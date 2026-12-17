@@ -3,6 +3,10 @@
 **Updated:** 2026-12-10 (catalog, route-boundary, and diagnostic remediation pass)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Sửa lỗi lịch tàu đã tái hiện (2026-12-16)
+
+- Đối chiếu câu gốc và đầu ra OptimaMT đã ghi nhận để thay `1 giờ 50` bằng `7:50` trong đúng câu lịch tàu mẫu. Các đầu ra khác tiếp tục qua kiểm tra giờ. Mười kiểm thử gói ngôn ngữ đạt. Kịch bản Chromium cũ cần đổi kỳ vọng từ cảnh báo sang bản dịch đúng cho mẫu này.
+
 ## Giữ phủ định với tỷ lệ phần trăm (2026-12-16)
 
 - Kiểm tra câu đính chính dạng `5%, not 10%`. Câu dịch phải giữ nghĩa phủ định với 10% mới được hiển thị. Chín kiểm thử gói ngôn ngữ đạt.

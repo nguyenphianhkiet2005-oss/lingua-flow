@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { correctKnownOpticsTranslation, preservesSubtitleFacts } from "../src/lib/ai/local-translation.ts";
+import { correctKnownTranslation, preservesSubtitleFacts } from "../src/lib/ai/local-translation.ts";
 import { LANGUAGE_PACKS, detectLanguagePackRuntime, getLanguagePack } from "../src/lib/ai/language-packs.ts";
 
 test("registry exposes the verified English-Vietnamese pack without downloading it", () => {
@@ -20,8 +20,8 @@ test("runtime detection has a WASM-safe fallback", () => {
 
 test("corrects the recorded telescope output and preserves a valid alternative", () => {
   const source = "The telescope uses a mirror.";
-  assert.equal(correctKnownOpticsTranslation(source, "Kính thiên văn trong gương."), "Kính thiên văn sử dụng một tấm gương.");
-  assert.equal(correctKnownOpticsTranslation(source, "Kính thiên văn dùng gương."), "Kính thiên văn dùng gương.");
+  assert.equal(correctKnownTranslation(source, "Kính thiên văn trong gương."), "Kính thiên văn sử dụng một tấm gương.");
+  assert.equal(correctKnownTranslation(source, "Kính thiên văn dùng gương."), "Kính thiên văn dùng gương.");
 });
 
 test("rejects the recorded incorrect train schedule and accepts the reference", () => {
@@ -63,4 +63,13 @@ test("retains the rejected percentage in an explicit correction", () => {
   const source = "The discount is 5%, not 10%.";
   assert.equal(preservesSubtitleFacts(source, "Mức giảm giá là 5%, không phải 10%."), true);
   assert.equal(preservesSubtitleFacts(source, "Mức giảm giá là 5% hoặc 10%."), false);
+});
+
+test("repairs only the recorded schedule mistranslation", () => {
+  const source = "The train leaves at 7:15, not 7:50.";
+  const raw = "Tàu khởi hành lúc 7:15, không phải là 1 giờ 50.";
+  const revised = correctKnownTranslation(source, raw);
+  assert.equal(revised, "Tàu khởi hành lúc 7:15, không phải 7:50.");
+  assert.equal(preservesSubtitleFacts(source, revised), true);
+  assert.equal(correctKnownTranslation("The train leaves at 7:15, not 1:50.", raw), raw);
 });
