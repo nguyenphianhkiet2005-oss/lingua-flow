@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { correctKnownOpticsTranslation, preservesSubtitleFacts } from "../src/lib/ai/local-translation.ts";
 import { LANGUAGE_PACKS, detectLanguagePackRuntime, getLanguagePack } from "../src/lib/ai/language-packs.ts";
 
 test("registry exposes the verified English-Vietnamese pack without downloading it", () => {
@@ -15,4 +16,29 @@ test("registry exposes the verified English-Vietnamese pack without downloading 
 
 test("runtime detection has a WASM-safe fallback", () => {
   assert.equal(detectLanguagePackRuntime(), "wasm");
+});
+
+test("corrects the recorded telescope output and preserves a valid alternative", () => {
+  const source = "The telescope uses a mirror.";
+  assert.equal(correctKnownOpticsTranslation(source, "Kính thiên văn trong gương."), "Kính thiên văn sử dụng một tấm gương.");
+  assert.equal(correctKnownOpticsTranslation(source, "Kính thiên văn dùng gương."), "Kính thiên văn dùng gương.");
+});
+
+test("rejects the recorded incorrect train schedule and accepts the reference", () => {
+  const source = "The train leaves at 7:15, not 7:50.";
+  assert.equal(preservesSubtitleFacts(source, "Tàu khởi hành lúc 7:15, không phải là 1 giờ 50."), false);
+  assert.equal(preservesSubtitleFacts(source, "Tàu khởi hành lúc 7:15, chứ không khởi hành lúc 7:50."), true);
+  assert.equal(preservesSubtitleFacts(source, "Tàu khởi hành lúc 7:15 hoặc 7:50."), false);
+});
+
+test("checks negated quantities while accepting Vietnamese decimal notation", () => {
+  const source = "The package weighs 2.5 kilograms, not 25.";
+  assert.equal(preservesSubtitleFacts(source, "Gói tin này là gói phân bón, không phải 25."), false);
+  assert.equal(preservesSubtitleFacts(source, "Kiện hàng nặng 2,5 kg, không phải 25 kg."), true);
+  assert.equal(preservesSubtitleFacts(source, "Kiện hàng nặng 2,5 kg hoặc 25 kg."), false);
+});
+
+test("accepts recorded contextual text without numeric constraints", () => {
+  assert.equal(preservesSubtitleFacts("The doors will not open until the train stops.", "Cửa sẽ không mở cho đến khi tàu dừng lại."), true);
+  assert.equal(preservesSubtitleFacts("We sat on the river bank and watched the boats.", "Chúng tôi ngồi trên bờ sông và ngắm thuyền."), true);
 });

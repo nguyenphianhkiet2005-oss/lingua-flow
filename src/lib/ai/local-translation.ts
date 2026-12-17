@@ -1,5 +1,5 @@
 import { deleteStoreRecord, getStoreRecord, putStoreRecord, readStoreRecords } from "../storage/indexedDb.ts";
-import { detectLanguagePackRuntime, getLanguagePack, writeLanguagePackState, type LanguagePackRuntime } from "./language-packs";
+import { detectLanguagePackRuntime, getLanguagePack, writeLanguagePackState, type LanguagePackRuntime } from "./language-packs.ts";
 
 type TranslationProgress = (progress: { status: string; file?: string; progress?: number; loaded?: number; total?: number }) => void;
 
@@ -117,7 +117,7 @@ export function preservesSubtitleFacts(source: string, translation: string): boo
   return preservesClockTimes(source, translation) && preservesDecimals(source, translation) && preservesDecimalContrast(source, translation) && preservesDecimalMassUnits(source, translation) && preservesDegreeUnits(source, translation);
 }
 
-function correctKnownOpticsTranslation(source: string, translation: string): string {
+export function correctKnownOpticsTranslation(source: string, translation: string): string {
   // Apply the reviewed correction only when both the cue and the model error match.
   const normalize = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ").replace(/\.$/, "");
   if (normalize(source) === "the telescope uses a mirror" && normalize(translation) === "kính thiên văn trong gương") {

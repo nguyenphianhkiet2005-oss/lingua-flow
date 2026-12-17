@@ -3,6 +3,10 @@
 **Updated:** 2026-12-10 (catalog, route-boundary, and diagnostic remediation pass)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Kiểm thử hồi quy phụ đề Anh–Việt (2026-12-16)
+
+- `npm test` bao gồm các đầu ra đã ghi nhận cho kính thiên văn, lịch tàu, số đo phủ định và câu có ngữ cảnh. Sáu kiểm thử trong `tests/language-packs.test.ts` đạt khi chạy độc lập bằng Node.
+
 ## Chấp nhận câu đính chính có động từ (2026-12-16)
 
 - Bộ kiểm tra giờ Anh–Việt chấp nhận câu như `chứ không khởi hành lúc 7:50`. Vẫn phát hiện sai giờ hoặc mất phủ định. Bảy ca trực tiếp đạt, gồm lịch tàu, kính thiên văn, số thập phân và câu phủ định.
