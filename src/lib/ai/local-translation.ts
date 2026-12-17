@@ -114,11 +114,11 @@ function preservesDegreeUnits(source: string, translation: string): boolean {
 }
 
 function preservesPercentages(source: string, translation: string): boolean {
-  const values = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].map(([, value]) =>
-    Number(value.replace(/^(?:−|minus\s+|âm\s+)/iu, "-").replace(",", ".")));
-  const expected = values(source, /(?<![\p{L}\p{N}_.,])((?:[-−]|minus\s+)?\d+(?:\.\d+)?)\s*(?:%|percent\b|per\s+cent\b)/giu);
+  const values = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].map(([, value, points]) =>
+    `${Number(value.replace(/^(?:−|minus\s+|âm\s+)/iu, "-").replace(",", "."))}:${points ? "points" : "percent"}`);
+  const expected = values(source, /(?<![\p{L}\p{N}_.,])((?:[-−]|minus\s+)?\d+(?:\.\d+)?)\s*(?:(percentage\s+points?)\b|%|percent\b|per\s+cent\b)/giu);
   if (!expected.length) return true;
-  const actual = values(translation, /(?<![\p{L}\p{N}_.,])((?:[-−]|âm\s+)?\d+(?:[.,]\d+)?)\s*(?:%|phần\s+trăm(?!\p{L}))/giu);
+  const actual = values(translation, /(?<![\p{L}\p{N}_.,])((?:[-−]|âm\s+)?\d+(?:[.,]\d+)?)\s*(?:(điểm)\s+phần\s+trăm(?!\p{L})|%|phần\s+trăm(?!\p{L}))/giu);
   return expected.length === actual.length && expected.every((value, index) => value === actual[index]);
 }
 

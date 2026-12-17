@@ -51,3 +51,10 @@ test("preserves percentage values and units in Vietnamese subtitles", () => {
   assert.equal(preservesSubtitleFacts("The rate was minus 2.5%.", "Tỷ lệ là âm 2,5 phần trăm."), true);
   assert.equal(preservesSubtitleFacts("The rate was minus 2.5%.", "Tỷ lệ là 2,5 phần trăm."), false);
 });
+
+test("distinguishes percentage points from relative percentages", () => {
+  const source = "The rate rose by 5 percentage points, from 10% to 15%.";
+  assert.equal(preservesSubtitleFacts(source, "Tỷ lệ tăng 5 điểm phần trăm, từ 10% lên 15%."), true);
+  assert.equal(preservesSubtitleFacts(source, "Tỷ lệ tăng 5%, từ 10% lên 15%."), false);
+  assert.equal(preservesSubtitleFacts("The rate rose by 5 percent.", "Tỷ lệ tăng 5 điểm phần trăm."), false);
+});

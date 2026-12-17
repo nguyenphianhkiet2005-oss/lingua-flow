@@ -3,6 +3,10 @@
 **Updated:** 2026-12-10 (catalog, route-boundary, and diagnostic remediation pass)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Phân biệt phần trăm và điểm phần trăm (2026-12-16)
+
+- Bộ kiểm tra Anh–Việt giữ đúng đơn vị khi tỷ lệ thay đổi từ 10% lên 15% (5 điểm phần trăm). Tám kiểm thử gói ngôn ngữ đạt.
+
 ## Giữ tỷ lệ phần trăm trong phụ đề Anh–Việt (2026-12-16)
 
 - Kiểm tra giá trị và đơn vị phần trăm trước khi hiển thị phụ đề tự động. Chấp nhận `5%` và `5 phần trăm`, cảnh báo khi mất đơn vị, thay đổi giá trị hoặc đảo thứ tự. Bảy kiểm thử trong bộ gói ngôn ngữ đạt.
