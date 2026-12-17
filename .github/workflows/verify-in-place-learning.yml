@@ -180,7 +180,7 @@ jobs:
             assert.equal(page.url(), initial);
             assert.equal(await page.locator('video').getAttribute('data-mounted-for-test'), 'yes');
             console.log('Local AI returned a translated summary and timed playback kept the same player.');
-            const meaningCases = ["The train leaves at 7:15, not 7:50.","The package weighs 2.5 kilograms, not 25.","The bank is on the other side of the river."];
+            const meaningCases = ["The train leaves at 7:15, not 7:50.","The package weighs 2.5 kilograms, not 25.","The bus leaves at 8:10, not 8:30."];
             await page.locator('input[type=file][accept*=".srt"]').first().setInputFiles({
               name: 'meaning.srt', mimeType: 'application/x-subrip',
               buffer: Buffer.from(meaningCases.map((line, index) => (index + 1) + '\n00:00:0' + (index * 3 + 1) + ',000 --> 00:00:0' + (index * 3 + 3) + ',000\n' + line).join('\n\n')),
@@ -199,8 +199,9 @@ jobs:
                 assert.equal(await vietnamese.count(), 0);
                 continue;
               }
-              await vietnamese.waitFor({ timeout: 45000 });
-              console.log('EN → VI: ' + english + ' → ' + (await vietnamese.innerText()).trim());
+              await caption.getByText('Xe buýt rời bến lúc 8:10, không phải 8:30.', { exact: true }).waitFor({ timeout: 45000 });
+              assert.equal((await vietnamese.innerText()).trim(), 'Xe buýt rời bến lúc 8:10, không phải 8:30.');
+              console.log('OBSERVED EN → VI: ' + english + ' → ' + (await vietnamese.innerText()).trim());
             }
           } finally {
             await browser.close();
