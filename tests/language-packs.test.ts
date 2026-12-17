@@ -58,3 +58,9 @@ test("distinguishes percentage points from relative percentages", () => {
   assert.equal(preservesSubtitleFacts(source, "Tỷ lệ tăng 5%, từ 10% lên 15%."), false);
   assert.equal(preservesSubtitleFacts("The rate rose by 5 percent.", "Tỷ lệ tăng 5 điểm phần trăm."), false);
 });
+
+test("retains the rejected percentage in an explicit correction", () => {
+  const source = "The discount is 5%, not 10%.";
+  assert.equal(preservesSubtitleFacts(source, "Mức giảm giá là 5%, không phải 10%."), true);
+  assert.equal(preservesSubtitleFacts(source, "Mức giảm giá là 5% hoặc 10%."), false);
+});

@@ -3,6 +3,10 @@
 **Updated:** 2026-12-10 (catalog, route-boundary, and diagnostic remediation pass)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Giữ phủ định với tỷ lệ phần trăm (2026-12-16)
+
+- Kiểm tra câu đính chính dạng `5%, not 10%`. Câu dịch phải giữ nghĩa phủ định với 10% mới được hiển thị. Chín kiểm thử gói ngôn ngữ đạt.
+
 ## Phân biệt phần trăm và điểm phần trăm (2026-12-16)
 
 - Bộ kiểm tra Anh–Việt giữ đúng đơn vị khi tỷ lệ thay đổi từ 10% lên 15% (5 điểm phần trăm). Tám kiểm thử gói ngôn ngữ đạt.
