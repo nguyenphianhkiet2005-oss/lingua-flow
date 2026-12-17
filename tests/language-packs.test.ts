@@ -65,11 +65,40 @@ test("retains the rejected percentage in an explicit correction", () => {
   assert.equal(preservesSubtitleFacts(source, "Mức giảm giá là 5% hoặc 10%."), false);
 });
 
-test("repairs only the recorded schedule mistranslation", () => {
+test("repairs the recorded schedule mistranslation", () => {
   const source = "The train leaves at 7:15, not 7:50.";
   const raw = "Tàu khởi hành lúc 7:15, không phải là 1 giờ 50.";
   const revised = correctKnownTranslation(source, raw);
   assert.equal(revised, "Tàu khởi hành lúc 7:15, không phải 7:50.");
   assert.equal(preservesSubtitleFacts(source, revised), true);
   assert.equal(correctKnownTranslation("The train leaves at 7:15, not 1:50.", raw), raw);
+});
+
+test("recovers the truncated rejected clock time in an unseen bus cue", () => {
+  const source = "The bus leaves at 8:10, not 8:30.";
+  const raw = "Xe buýt rời bến lúc 8:10, không phải 8:";
+  const corrected = correctKnownTranslation(source, raw);
+  assert.equal(corrected, "Xe buýt rời bến lúc 8:10, không phải 8:30.");
+  assert.equal(preservesSubtitleFacts(source, corrected), true);
+});
+
+test("keeps the model output when the correction is already accurate", () => {
+  const source = "The meeting starts at 9:20, not 9:40.";
+  const raw = "Buổi họp bắt đầu lúc 9 giờ 20 phút, chứ không phải 9:40.";
+  assert.equal(correctKnownTranslation(source, raw), raw);
+  assert.equal(preservesSubtitleFacts(source, raw), true);
+});
+
+test("does not recover a rejected clock if the first time or rejection was lost", () => {
+  const source = "The bus leaves at 8:10, not 8:30.";
+  for (const raw of [
+    "Xe buýt rời bến lúc 6:10, không phải 8:",
+    "Xe buýt rời bến lúc 8:10 hoặc 8:",
+    "Xe buýt rời bến lúc 8:10, không phải 8:30 tại ga.",
+    "Xe buýt rời bến lúc 8:10, không phải 8:20 tại ga.",
+  ]) {
+    assert.equal(correctKnownTranslation(source, raw), raw);
+  }
+  const raw = "Xe buýt rời bến lúc 8:10, không phải 8:";
+  assert.equal(correctKnownTranslation("The bus leaves at 8:10 AM, not 8:30 PM.", raw), raw);
 });

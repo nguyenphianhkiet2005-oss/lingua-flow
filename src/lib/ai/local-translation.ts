@@ -137,11 +137,17 @@ export function correctKnownTranslation(source: string, translation: string): st
   if (normalize(source) === "the telescope uses a mirror" && normalize(translation) === "kính thiên văn trong gương") {
     return "Kính thiên văn sử dụng một tấm gương.";
   }
-  if (normalize(source) === "the train leaves at 7:15, not 7:50" &&
-      normalize(translation) === "tàu khởi hành lúc 7:15, không phải là 1 giờ 50") {
-    return "Tàu khởi hành lúc 7:15, không phải 7:50.";
-  }
-  return translation;
+
+  // Recover an explicitly rejected clock time only when the first clause already
+  // preserves its time and the translated tail contains only the rejection and a time.
+  const contrast = source.trim().match(/^(.+\bat\s+(?:[01]?\d|2[0-3]):[0-5]\d)\s*,\s*not\s+(?:at\s+)?((?:[01]?\d|2[0-3]):[0-5]\d)([.!?]?)$/i);
+  if (!contrast || preservesClockTimes(source, translation)) return translation;
+
+  const rejectedTime = translation.trim().match(/^(.+?),\s*(?:chứ\s+)?không\s+phải(?:\s+là)?(?:\s+lúc)?\s+\d{1,2}(?::\d{0,2}|\s+giờ\s+\d{1,2}(?:\s+phút)?)\s*[.!?]?$/iu);
+  if (!rejectedTime || !preservesClockTimes(contrast[1], rejectedTime[1])) return translation;
+
+  const repaired = `${rejectedTime[1]}, không phải ${contrast[2]}${contrast[3]}`;
+  return preservesSubtitleFacts(source, repaired) ? repaired : translation;
 }
 
 function cacheId(packId: string, revision: string, sourceLanguage: string, targetLanguage: string, sentence: string): string {
@@ -210,13 +216,13 @@ async function runTranslation(input: {
   onProgress?: TranslationProgress;
 }, id: string, packId: string, modelRevision: string): Promise<{ translation: string; cached: boolean; runtime: LanguagePackRuntime }> {
   const cached = await getStoreRecord<CachedTranslation>("ai_cache", id);
-  if (cached?.translation && preservesSubtitleFacts(input.sentence, cached.translation)) {
+  const cachedTranslation = cached?.translation && correctKnownTranslation(input.sentence, cached.translation);
+  if (cachedTranslation && preservesSubtitleFacts(input.sentence, cachedTranslation)) {
     const cachedRuntime = detectLanguagePackRuntime();
     if (cachedRuntime !== "unsupported-device") {
       activeRuntime = cachedRuntime;
-      const translation = correctKnownTranslation(input.sentence, cached.translation);
-      memoryTranslationCache.set(id, translation);
-      return { translation, cached: true, runtime: cachedRuntime };
+      memoryTranslationCache.set(id, cachedTranslation);
+      return { translation: cachedTranslation, cached: true, runtime: cachedRuntime };
     }
   }
 

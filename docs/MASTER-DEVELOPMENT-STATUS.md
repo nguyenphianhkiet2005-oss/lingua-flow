@@ -1,7 +1,14 @@
 # Master Development Status
 
-**Updated:** 2026-12-10 (catalog, route-boundary, and diagnostic remediation pass)
+**Updated:** 2026-12-17 (English–Vietnamese rejected clock correction)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Khôi phục giờ bị dịch sai hoặc cắt mất (2026-12-17)
+
+- Thay quy tắc riêng cho lịch tàu bằng quy tắc hẹp cho câu kết thúc `at HH:MM, not [at] HH:MM`: chỉ khôi phục giờ bị loại khi bản dịch giữ đúng giờ ở mệnh đề đầu và có phần đính chính rõ ràng. Kiểm tra lại toàn bộ dữ kiện sau sửa; áp dụng cả trước kiểm tra cache IndexedDB. Không mở rộng sang AM/PM hoặc câu thiếu phủ định.
+- OptimaMT q8 thực tế: `The bus leaves at 8:10, not 8:30.` → `Xe buýt rời bến lúc 8:10, không phải 8:` → bản tham chiếu/đầu ra sau sửa `Xe buýt rời bến lúc 8:10, không phải 8:30.`. Mẫu họp 9:20/9:40 đã đúng và không bị sửa.
+- Thử chuẩn hóa giờ, tách vế và diễn đạt lại số đo; các biến thể khối lượng vẫn sai nghĩa hoặc mất số với parcel/bag/salt, nên không áp dụng rộng. Giữ cảnh báo khi bộ kiểm tra dữ kiện phát hiện lỗi. Câu phủ định về cửa tàu đúng; mẫu river bank đúng nghĩa bờ sông nhưng watched dịch chưa tự nhiên. Chưa coi kiểm tra dữ kiện là kiểm tra đầy đủ ngữ nghĩa.
+- Bằng chứng: [Chromium trên bản trước](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50144213212) xác nhận kính thiên văn, lịch tàu, luồng học và fixture nhập phụ đề/media tại chỗ; [đối chiếu biến thể thực tế](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50144529689). Chạy toàn bộ `npm test` trên bản sửa: 77/77 đạt (13 ca gói ngôn ngữ). Chỉ kiểm chứng Anh–Việt trong phạm vi mẫu, không tuyên bố các cặp khác đã được xác minh. Không thêm API hay dịch vụ tính phí.
 
 ## Sửa lỗi lịch tàu đã tái hiện (2026-12-16)
 

@@ -1,6 +1,12 @@
 # LinguaFlow development progress
 
-Updated: 2026-12-10
+Updated: 2026-12-17
+
+## English–Vietnamese subtitle correction (2026-12-17)
+
+- Generalized the previous train-specific clock repair to explicit rejected clock times, including the newly reproduced truncated 8:30 bus cue; correct existing output is preserved and unsafe repairs are declined. Recovery now also precedes IndexedDB cache validation.
+- Ran OptimaMT q8 comparison of times, weights, negation and contextual wording. Weight paraphrases did not generalize and were not enabled. Earlier Chromium lesson flow confirmed the telescope and train references; additional production verification is required for this revision.
+- Full Node suite: 77/77 passing from repository test sources and dependencies retrieved at the current main revision. Live browser and deployment checks are separate; no new paid service.
 
 ## Technical correction pass (2026-12-10)
 
