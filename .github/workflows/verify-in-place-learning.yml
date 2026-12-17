@@ -213,18 +213,19 @@ jobs:
           node --input-type=module <<'JS'
           import { pipeline } from '@huggingface/transformers';
           const cases = [
-            ['The telescope uses a mirror.', 'The telescope makes use of a mirror.', 'Kính thiên văn sử dụng một tấm gương.'],
-            ['The train leaves at 7:15, not 7:50.', 'The train leaves at 7:15, not at 7:50.', 'Tàu khởi hành lúc 7:15, không phải 7:50.'],
-            ['The meeting starts at 9:20, not 9:40.', 'The meeting starts at 9:20, not at 9:40.', 'Cuộc họp bắt đầu lúc 9:20, không phải 9:40.'],
-            ['The package weighs 2.5 kilograms, not 25.', 'The package weighs 2.5 kilograms, not 25 kilograms.', 'Kiện hàng nặng 2,5 kg, không phải 25 kg.'],
-            ['The discount is 5%, not 10%.', 'The discount is 5%, not 10%.', 'Mức giảm giá là 5%, không phải 10%.'],
-            ['Do not open the door until the train stops.', 'Do not open the door until the train stops.', 'Đừng mở cửa cho đến khi tàu dừng.'],
-            ['We sat on the river bank and watched the boats.', 'We sat on the river bank and watched the boats.', 'Chúng tôi ngồi trên bờ sông và ngắm thuyền.'],
-            ['The crane lifted the load while a crane stood by the river.', 'The crane lifted the load while a crane stood by the river.', 'Cần cẩu nâng tải trong khi một con sếu đứng bên bờ sông.'],
+            ['The train leaves at 7:15, not 7:50.', 'Tàu khởi hành lúc 7:15, không phải 7:50.', ['The train leaves at 7:15, not 7:50.', 'The train leaves at 07:15, not 07:50.', 'The train leaves at 7:15, instead of 7:50.', 'The train leaves at 7:15, rather than 7:50.', 'The train leaves at 7:15. It does not leave at 7:50.']],
+            ['The bus leaves at 8:10, not 8:30.', 'Xe buýt khởi hành lúc 8:10, không phải 8:30.', ['The bus leaves at 8:10, not 8:30.', 'The bus leaves at 08:10, not 08:30.', 'The bus leaves at 8:10, instead of 8:30.', 'The bus leaves at 8:10, rather than 8:30.']],
+            ['The meeting starts at 9:20, not 9:40.', 'Cuộc họp bắt đầu lúc 9:20, không phải 9:40.', ['The meeting starts at 9:20, not 9:40.', 'The meeting starts at 09:20, not 09:40.', 'The meeting starts at 9:20, instead of 9:40.', 'The meeting starts at 9:20, rather than 9:40.']],
+            ['The package weighs 2.5 kilograms, not 25.', 'Kiện hàng nặng 2,5 kg, không phải 25 kg.', ['The package weighs 2.5 kilograms, not 25.', 'The package weighs 2.5 kg, not 25 kg.', 'The parcel weighs 2.5 kg, not 25 kg.', 'The weight of the package is 2.5 kg, not 25 kg.', 'The package weighs 2.5 kg, instead of 25 kg.']],
+            ['The parcel weighs 3.5 kilograms, not 35.', 'Kiện hàng nặng 3,5 kg, không phải 35 kg.', ['The parcel weighs 3.5 kilograms, not 35.', 'The parcel weighs 3.5 kg, not 35 kg.', 'The weight of the parcel is 3.5 kg, not 35 kg.', 'The parcel weighs 3.5 kg, instead of 35 kg.']],
+            ['The bag weighs 1.2 kilograms, not 12.', 'Chiếc túi nặng 1,2 kg, không phải 12 kg.', ['The bag weighs 1.2 kilograms, not 12.', 'The bag weighs 1.2 kg, not 12 kg.', 'The weight of the bag is 1.2 kg, not 12 kg.', 'The bag weighs 1.2 kg, instead of 12 kg.']],
+            ['She added 0.5 grams of salt, not 5.', 'Cô ấy thêm 0,5 gam muối, không phải 5 gam.', ['She added 0.5 grams of salt, not 5.', 'She added 0.5 g of salt, not 5 g.', 'She added 0.5 grams of salt, not 5 grams.']],
+            ['Do not open the door until the train stops.', 'Đừng mở cửa cho đến khi tàu dừng.', ['Do not open the door until the train stops.']],
+            ['We sat on the river bank and watched the boats.', 'Chúng tôi ngồi trên bờ sông và ngắm thuyền.', ['We sat on the river bank and watched the boats.']],
           ];
           const translator = await pipeline('translation','OptimaMT/en-vi',{dtype:'q8',device:'cpu'});
-          for (const [source, expanded, reference] of cases) {
-            for (const input of new Set([source, expanded])) {
+          for (const [source, reference, inputs] of cases) {
+            for (const input of inputs) {
               const started = performance.now();
               const [result] = await translator(input);
               console.log('BASELINE '+JSON.stringify({source,input,reference,translation:result.translation_text,milliseconds:Math.round(performance.now()-started)}));
