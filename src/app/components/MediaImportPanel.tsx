@@ -4,7 +4,7 @@ import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useMemo, u
 import { parseSubtitleFileName, parseSubtitleText, serializeSubtitleCues, type SubtitleCue } from "@/lib/media/subtitles";
 import { parseYouTubeUrl, type LocalVideoSource, type YouTubeSource, validateLocalVideoFile } from "@/lib/media/source";
 import type { SavedSentence } from "../lib/demoData";
-import { captionWork, savedCaptionTranslations } from "@/lib/media/caption-study";
+import { captionWork, savedCaptionTranslations, structuredCaptionTranslations } from "@/lib/media/caption-study";
 import { registerLessonRuntime } from "../lib/lessons";
 import { getLanguagePack, readLanguagePackState } from "@/lib/ai/language-packs";
 import { preservesSubtitleFacts, translateLocalSentence, TranslationFactMismatch } from "@/lib/ai/local-translation";
@@ -320,16 +320,21 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
   const translationOnly = subtitleMode === "Translated" || subtitleMode === "Translation only";
   const savedCaptions = useMemo(() => savedCaptionTranslations(cues, savedSentences, lessonId, sourceLanguage, targetLanguage), [cues, savedSentences, lessonId, sourceLanguage, targetLanguage]);
   const modelCaptions = useMemo(() => canTranslate ? translatedCues : {}, [canTranslate, translatedCues]);
-  const work = useMemo(() => captionWork(cues, modelCaptions, savedCaptions, canTranslate ? factMismatchCues : {}), [cues, modelCaptions, savedCaptions, factMismatchCues, canTranslate]);
+  const ruleCaptions = useMemo(() => structuredCaptionTranslations(cues, sourceLanguage, targetLanguage), [cues, sourceLanguage, targetLanguage]);
+  const automaticCaptions = useMemo(() => ({ ...modelCaptions, ...ruleCaptions }), [modelCaptions, ruleCaptions]);
+  const work = useMemo(() => captionWork(cues, automaticCaptions, savedCaptions, canTranslate ? factMismatchCues : {}), [cues, automaticCaptions, savedCaptions, factMismatchCues, canTranslate]);
   const batchRunning = batchRequested && canTranslate && work.pending.length > 0;
   const showTranslation = autoTranslate || batchRunning || translationOnly || subtitleMode === "Bilingual" || subtitleMode === "Both";
   function captionFor(cue: SubtitleCue) {
     const saved = savedCaptions[cue.id];
     if (saved) return saved.blocked ? "" : saved.text;
-    return modelCaptions[cue.id] ?? "";
+    return automaticCaptions[cue.id] ?? "";
   }
   function captionLabel(cue: SubtitleCue) {
-    return savedCaptions[cue.id]?.origin === "learner" ? "Bản dịch bạn nhập · chưa xác minh" : "Gợi ý mô hình · chưa xác minh";
+    const saved = savedCaptions[cue.id];
+    if (saved?.origin === "learner") return "Bản dịch bạn nhập · chưa xác minh";
+    if (saved?.origin === "rule" || (!saved && ruleCaptions[cue.id])) return "Bản dịch theo cấu trúc · chưa xác minh";
+    return "Gợi ý mô hình · chưa xác minh";
   }
   function captionWarning(cue: SubtitleCue) {
     if (savedCaptions[cue.id]?.blocked) return "Bản dịch đã lưu không giữ đúng dữ kiện; hãy chỉnh trong Học câu.";
@@ -339,6 +344,7 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
 
   async function enableAutomaticTranslation(batch = false) {
     if (!pack || !canTranslate || checkingTranslationPack) return;
+    if (!work.pending.length) { setAutoTranslate(!batch); return; }
     setCheckingTranslationPack(true);
     setTranslationError("");
     try {
@@ -663,7 +669,7 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       {!listeningMode && cues.length > 0 && subtitleMode !== "Off" && (
         <section className="caption-batch" aria-label="Dịch toàn bộ phụ đề">
           <strong>Dịch toàn bộ phụ đề</strong>
-          <p className="settings-help">Các bản dịch được lưu trên thiết bị. Bản dịch đã lưu từ đúng câu được ưu tiên; gợi ý AI chưa xác minh.</p>
+          <p className="settings-help">Bản dịch đã lưu từ đúng câu được ưu tiên. Các câu Anh–Việt khớp cấu trúc hẹp có gợi ý ngay, không tải mô hình; còn lại cần mô hình cục bộ. Cả hai đều chưa xác minh.</p>
           <p role="status" aria-live="polite">{work.available}/{cues.length} đoạn có bản dịch · {canTranslate ? work.blocked : 0} cần chỉnh · {work.pending.length} chưa dịch{batchRunning ? " · Đang dịch lần lượt…" : ""}</p>
           {canTranslate ? <div className="media-player-controls">
             {batchRunning ? <button type="button" className="secondary-button" onClick={() => setBatchRequested(false)}>Tạm dừng dịch</button> :

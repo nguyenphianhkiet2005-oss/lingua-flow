@@ -30,10 +30,10 @@ try {
  await page.waitForURL('**/learn/lesson-*');
  const batch=page.getByRole('region',{name:'Dịch toàn bộ phụ đề'});
  const items=page.locator('button.transcript-item');
- await batch.getByText('0/10 đoạn có bản dịch · 0 cần chỉnh · 10 chưa dịch',{exact:true}).waitFor();
- const start=batch.getByRole('button',{name:'Dịch toàn bộ',exact:true});
+ await batch.getByText('8/10 đoạn có bản dịch · 0 cần chỉnh · 2 chưa dịch',{exact:true}).waitFor();
+ const start=batch.getByRole('button',{name:'Dịch các đoạn còn lại',exact:true});
  await start.focus();assert(await start.evaluate(e=>e===document.activeElement));
- await start.press('Enter');await start.waitFor();await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent==='Dịch toàn bộ'&&!b.disabled));
+ await start.press('Enter');await start.waitFor();await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent==='Dịch các đoạn còn lại'&&!b.disabled));
  assert.equal(dialogs,1);assert.equal(requests,0);
  decline=false; await start.click();
  const pause=batch.getByRole('button',{name:'Tạm dừng dịch'});
@@ -53,10 +53,11 @@ try {
    actual.push({source:cases[i][0],reference:cases[i][1],shown,blocked:shown?undefined:blocked});
  }
  console.log('BATCH ACTUAL '+JSON.stringify(actual));
- assert.equal(actual[0].shown,cases[0][1]);assert.equal(actual[1].shown,cases[1][1]);assert.equal(actual[2].shown,null);
- assert(actual[3].shown!==cases[3][1]);
- // Correct a blocked quantity, and correct a semantically wrong displayed suggestion.
+ assert.equal(actual[0].shown,cases[0][1]);assert.equal(actual[1].shown,cases[1][1]);assert.equal(actual[2].shown,cases[2][1]);
+ assert.equal(actual[3].shown,cases[3][1]);
+ // Explicit learner edits of two structured suggestions take precedence.
  const editor=page.getByRole('region',{name:'Lưu bản dịch để ôn tập'});
+ cases[2][1]='Kiện hàng nặng 2,5 kg, chứ không phải 25 kg.'; cases[3][1]='Tường lửa ngăn chặn lưu lượng mạng trái phép.';
  for(const i of [2,3]){
    await items.nth(i).click();
    await editor.getByRole('textbox',{name:'Bản dịch bạn muốn lưu'}).fill(cases[i][1]);
