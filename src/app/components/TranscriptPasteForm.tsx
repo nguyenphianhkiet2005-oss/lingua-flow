@@ -19,7 +19,7 @@ export default function TranscriptPasteForm({videoId, sourceLanguage, disabled, 
   const [result, setResult] = useState<ReturnType<typeof parsePastedTranscript>>();
   return <section className="content-card youtube-playlist-picker transcript-paste" aria-label="Dán bản chép lời có mốc giờ">
     <h2 ref={heading} tabIndex={-1}>Dán bản chép lời có mốc giờ</h2>
-    <p>Trên <a href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noreferrer">video YouTube {videoId}</a>, nếu có mục bản chép lời, hãy bật mốc thời gian và sao chép phần lời thoại bạn có quyền sử dụng. Không cần tạo tệp SRT. Dữ liệu chỉ lưu trên máy này.</p>
+    <p>Trên <a href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noreferrer">video YouTube {videoId}</a>, nếu có mục bản chép lời, hãy bật mốc thời gian và sao chép phần lời thoại bạn có quyền sử dụng. Không cần tạo tệp SRT. Bản chép lời chỉ lưu trên thiết bị này; trình phát vẫn kết nối với YouTube.</p>
     <p>Ngôn ngữ gốc: {sourceLanguage}. Bản chép lời chỉ có mốc bắt đầu; mốc kết thúc dùng để hiển thị được ước tính từ mốc kế tiếp và thời điểm kết thúc bạn nhập.</p>
     <form className="transcript-paste-fields" onSubmit={event => { event.preventDefault(); setResult(parsePastedTranscript(text, end)); }}>
       <label htmlFor="paste-transcript-text">Bản chép lời</label>

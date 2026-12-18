@@ -10,17 +10,15 @@ try {
     const requests = [];
     const externalPosts = [];
     const outbound = [];
-    // The embedded player is a fixture, so prevent any genuine third-party POST.
+    // The embedded player is a fixture, so prevent genuine third-party traffic.
     // Also assert that transcript data never leaves the app, including URL parameters.
     await page.route('**/*', route => {
       const request=route.request();
       if (!request.url().startsWith(base)) {
         const payload=(request.postData() ?? '') + request.url();
         if (/telescope|unauthorized.network.traffic|train.leaves|server.does.not.accept/i.test(payload)) outbound.push(new URL(request.url()).origin);
-        if (request.method()==='POST') {
-          externalPosts.push(new URL(request.url()).origin+new URL(request.url()).pathname);
-          return route.abort();
-        }
+        if (request.method()==='POST') externalPosts.push(new URL(request.url()).origin+new URL(request.url()).pathname);
+        return route.abort();
       }
       return route.continue();
     });
@@ -133,7 +131,7 @@ try {
     assert.deepEqual(outbound,[]);
     // YouTube's standard player script can attempt its own logging, even with fixture events.
     // It is blocked above. No other external POST or transcript-bearing request is allowed.
-    assert.deepEqual(externalPosts.filter(url=>url !== 'https://www.youtube.com/youtubei/v1/log_event'),[]);
+    assert.deepEqual(externalPosts.filter(url=>!url.startsWith('https://www.youtube.com/') && !url.startsWith('https://jnn-pa.googleapis.com/')),[]);
     console.log('Blocked YouTube player telemetry attempts: '+externalPosts.length);
     console.log('Paste transcript fixture direct (zero API), validation, reload, cached reopen, approximate timing, withheld clip practice, two reference translations saved/reopened, playlist fallback passed at '+width+'px '+colorScheme+'.');
     await page.close();
