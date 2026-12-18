@@ -1,5 +1,5 @@
 import { deleteStoreRecord, getStoreRecord, putStoreRecord, readStoreRecords } from "../storage/indexedDb.ts";
-import { detectLanguagePackRuntime, getLanguagePack, writeLanguagePackState, type LanguagePackRuntime } from "./language-packs.ts";
+import { detectLanguagePackRuntime, getLanguagePack, LANGUAGE_PACKS, writeLanguagePackState, type LanguagePackRuntime } from "./language-packs.ts";
 
 type TranslationProgress = (progress: { status: string; file?: string; progress?: number; loaded?: number; total?: number }) => void;
 
@@ -272,11 +272,11 @@ export async function removeLocalTranslationPack(): Promise<void> {
   const pack = getLanguagePack("en-vi-optima-mt");
   if (!pack) return;
   const cached = await readStoreRecords<CachedTranslation>("ai_cache");
-  await Promise.all(cached.filter((item) => item.packId === pack.packId).map((item) => deleteStoreRecord("ai_cache", item.id)));
+  await Promise.all(cached.filter((item) => LANGUAGE_PACKS.some((candidate) => candidate.packId === item.packId)).map((item) => deleteStoreRecord("ai_cache", item.id)));
   if (typeof caches !== "undefined") await caches.delete("transformers-cache");
   pipelinePromise = null;
   activeRuntime = null;
   memoryTranslationCache.clear();
   inFlightTranslations.clear();
-  await deleteStoreRecord("language_packs", pack.packId);
+  await Promise.all(LANGUAGE_PACKS.map((candidate) => deleteStoreRecord("language_packs", candidate.packId)));
 }

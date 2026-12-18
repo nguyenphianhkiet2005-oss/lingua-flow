@@ -2,6 +2,12 @@
 
 Updated: 2026-12-18
 
+## Optional local translation comparison (2026-12-18)
+
+- The existing lightweight OptimaMT automatic subtitle workflow stays unchanged. Sentence study now offers an explicit M2M100 q8 comparison for the chosen English cue or joined sentence only. First use requires consent for the ~619 MiB download and warns about memory and inaccurate output; declining keeps the existing lesson. The alternate result is separate from the primary suggestion, with the same numeric guard, revision-specific IndexedDB cache, and a button to bring it into the editable answer before saving/review. M2M100's WASM session is released after inference. Settings shows both model states and provides explicit removal of cached packs and translations while preserving saved learning data.
+- [Real comparison on 12 samples](docs/reports/MULTILINGUAL-TRANSLATION-BENCHMARK.md): M2M100 improves the firewall examples and retains the parcel's numbers, but introduces a telescope error, mistranslates router forwarding/river bank and loses the temperature sign (blocked). Neither is a generally verified translator. No other language pair is enabled or claimed verified. Model cards and measured outputs are recorded with the benchmark script.
+- 89/89 Node tests, lint, Next typegen, typecheck, build, diff check and [Chromium candidate](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50240887887) verified on-device model inference from synthetic SRT: declining consent (no model download), comparing actual outputs, numeric guard, selecting/saving M2M100, cached reload, review and removal without deleting saved answer; mobile/dark, desktop/light, reduced motion and keyboard. Prior saved-translation flow regression also exercised. No new paid service or live YouTube check.
+
 ## Save and review actual translations (2026-12-18)
 
 - Sentence study now saves an actual local-model suggestion or a learner-edited answer, including after a numeric guard rejection. A complete joined sentence is saved separately from its original cue. Identity is lesson/source/pair-specific; updates retain existing review state. The notebook permits correction, and review/dashboard exclude unanswered or legacy placeholder sentences. Recovery retains a pending saved-sentence edit when immediate navigation interrupts the IndexedDB mirror. Saved suggestions remain labeled unverified, and learner corrections have separate provenance.

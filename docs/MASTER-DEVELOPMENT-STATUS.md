@@ -1,7 +1,13 @@
 # Master Development Status
 
-**Updated:** 2026-12-18 (Saved translation review)
+**Updated:** 2026-12-18 (Optional local translation comparison)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Dịch đối chiếu bằng mô hình cục bộ tùy chọn (2026-12-18)
+
+- Giữ nguyên OptimaMT nhẹ cho phụ đề tự động. Trong Học từng câu, người học chủ động thử M2M100 q8 cho đoạn đang chọn hoặc câu ghép, chỉ Anh→Việt. Lần đầu xác nhận tải khoảng 619 MiB, cảnh báo dùng nhiều RAM và có thể sai; từ chối vẫn học bình thường. Hai gợi ý riêng biệt, kiểm tra dữ kiện như cũ, cache theo mô hình/phiên bản. Có nút đưa gợi ý M2M100 vào bản dịch có thể chỉnh sửa trước khi lưu và ôn tập. Giải phóng phiên WASM lớn sau suy luận. Settings hiển thị trạng thái hai gói và cho phép xóa các gói/cache bằng xác nhận, giữ dữ liệu học đã lưu.
+- [So sánh 12 mẫu thực tế](reports/MULTILINGUAL-TRANSLATION-BENCHMARK.md): M2M100 cải thiện hai mẫu firewall, giữ số đo khối lượng, nhưng sai kính thiên văn, router, bờ sông; mất dấu âm ở nhiệt độ (bị chặn). Cả hai vẫn là gợi ý chưa xác minh, không tự động chọn mô hình/cặp mới. Đối chiếu mô hình nguyên bản và bản tham chiếu được ghi trong báo cáo.
+- **89/89 test Node**, lint, Next typegen, typecheck, build và diff check đạt. [Chromium ứng viên](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50240887887) dùng SRT fixture, chạy hai mô hình thật trên thiết bị: từ chối tải (không tải model), đối chiếu, chặn số sai, chọn và lưu gợi ý, tải lại cache, ôn và xóa gói vẫn giữ bản dịch đã lưu; mobile/dark, desktop/light, reduced motion, thao tác bàn phím. Có regression luồng lưu bản dịch trước. Không gọi API trả phí hoặc kiểm tra thêm nguồn YouTube.
 
 ## Lưu, chỉnh sửa và ôn bản dịch thực tế (2026-12-18)
 

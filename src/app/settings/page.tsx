@@ -6,7 +6,7 @@ import { Bell, Check, Moon, Sun } from "lucide-react";
 import { initialDailyGoal, initialHistory, initialSavedSentences, initialSettings, initialVocabulary, languages, STORAGE_KEYS, type LinguaSettings, type PracticeResult, type ReviewEvent, type DailyGoalSettings } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
 import { createDataExport, parseDataImport } from "../lib/dataTransfer";
-import { getLanguagePack, readLanguagePackState, type InstalledLanguagePack } from "@/lib/ai/language-packs";
+import { LANGUAGE_PACKS, readLanguagePackState, type InstalledLanguagePack } from "@/lib/ai/language-packs";
 import { removeLocalTranslationPack } from "@/lib/ai/local-translation";
 
 const sections = [
@@ -28,18 +28,17 @@ export default function SettingsPage() {
   const [saved, setSaved] = useState(false);
   const [formError, setFormError] = useState("");
   const [dataMessage, setDataMessage] = useState("");
-  const [translationPackState, setTranslationPackState] = useState<InstalledLanguagePack>();
-  const translationPack = getLanguagePack("en-vi-optima-mt");
+  const [translationPackStates, setTranslationPackStates] = useState<InstalledLanguagePack[]>([]);
 
   useEffect(() => {
-    void readLanguagePackState("en-vi-optima-mt").then(setTranslationPackState).catch(() => undefined);
+    void Promise.all(LANGUAGE_PACKS.map((pack) => readLanguagePackState(pack.packId))).then((states) => setTranslationPackStates(states.filter((state): state is InstalledLanguagePack => !!state))).catch(() => undefined);
   }, []);
 
   async function removeTranslationPack() {
-    if (!window.confirm("Remove the locally cached translation pack and its cached translations?")) return;
+    if (!window.confirm("Remove all locally cached translation packs and their cached translations? Saved learning data stays.")) return;
     await removeLocalTranslationPack();
-    setTranslationPackState(undefined);
-    setDataMessage("Local translation pack removed. Existing lessons and original subtitles were kept.");
+    setTranslationPackStates([]);
+    setDataMessage("Local translation packs removed. Existing lessons and original subtitles were kept.");
   }
 
   function update<K extends keyof LinguaSettings>(key: K, value: LinguaSettings[K]) {
@@ -109,7 +108,7 @@ export default function SettingsPage() {
             <label>Explanation language<select value={settings.explanationLanguage} onChange={(event) => update("explanationLanguage", event.target.value)}>{languages.map((language) => <option key={language}>{language}</option>)}</select></label>
             <label>Interface language<select value={settings.interfaceLanguage} onChange={(event) => update("interfaceLanguage", event.target.value)}>{languages.map((language) => <option key={language}>{language}</option>)}</select></label>
           </div></section>
-          <section className="settings-section" id="language-pack"><h2>Local language packs</h2><p className="settings-help">Translation runs on this device. A pack is downloaded only after you start it from a learning sentence.</p>{translationPack && <div className="settings-choice-row"><div><strong>{translationPack.sourceLanguage} → {translationPack.targetLanguage}</strong><span>{translationPack.modelId} · {translationPack.requiredDownloadMiB.toFixed(2)} MiB · {translationPackState?.status ?? "Not installed"}</span></div>{translationPackState?.status === "ready" ? <button className="secondary-button" type="button" onClick={() => void removeTranslationPack()}>Remove local pack</button> : <span className="settings-help">Install from Learn</span>}</div>}</section>
+          <section className="settings-section" id="language-pack"><h2>Local language packs</h2><p className="settings-help">Translation runs on this device. Packs download only after you request them from a learning sentence. M2M100 is an optional comparison for English → Vietnamese, not a verified automatic translator.</p>{LANGUAGE_PACKS.map((pack) => <div className="settings-choice-row" key={pack.packId}><div><strong>{pack.sourceLanguage} → {pack.targetLanguage}</strong><span>{pack.modelId} · ~{pack.requiredDownloadMiB.toFixed(0)} MiB · {translationPackStates.find((state) => state.packId === pack.packId)?.status ?? "Not installed"}</span></div><a href={pack.modelUrl} target="_blank" rel="noreferrer">Model info</a></div>)}{translationPackStates.length > 0 && <button className="secondary-button" type="button" onClick={() => void removeTranslationPack()}>Remove all local translation packs</button>}</section>
           <section className="settings-section" id="subtitles"><h2>Subtitle preferences</h2><div className="form-grid">
             <label>Default display mode<select value={settings.subtitleMode} onChange={(event) => update("subtitleMode", event.target.value as LinguaSettings["subtitleMode"])}><option value="Original">Original</option><option value="Translated">Translated</option><option value="Bilingual">Bilingual</option><option value="Adaptive">Adaptive</option><option value="Off">Off</option><option value="Both">Both (legacy)</option><option value="Original only">Original only (legacy)</option><option value="Translation only">Translation only (legacy)</option></select></label>
             <label>Subtitle position<select value={settings.subtitlePosition} onChange={(event) => update("subtitlePosition", event.target.value as LinguaSettings["subtitlePosition"])}><option>Top</option><option>Middle</option><option>Bottom</option></select></label>
