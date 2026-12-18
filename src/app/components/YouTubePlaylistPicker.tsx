@@ -2,15 +2,28 @@
 
 import { useEffect, useRef, useState } from "react";
 import { loadYouTubePlayerApi, type YouTubePlayer } from "@/lib/media/youtube-player";
+import { readYouTubePlaylistSelection, type YouTubePlaylistEntry } from "@/lib/media/source";
 
-export default function YouTubePlaylistPicker({ playlistId, preparing, onSelect }: {
+type PlaylistState = {
+  attempt: number;
+  status: "ready" | "error";
+  entries: YouTubePlaylistEntry[];
+  total: number;
+  selectedIndex: number | null;
+  manual: boolean;
+};
+
+export default function YouTubePlaylistPicker({ playlistId, preparing, onSelect, onSelectionChange }: {
   playlistId: string;
   preparing: boolean;
   onSelect: (videoId: string) => void;
+  onSelectionChange: () => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [video, setVideo] = useState<{ id: string; index: number; total: number }>();
-  const [unavailable, setUnavailable] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<PlaylistState>();
+  const current = state?.attempt === attempt ? state : undefined;
+  const selected = current?.entries.find((entry) => entry.index === current.selectedIndex);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -26,22 +39,34 @@ export default function YouTubePlaylistPicker({ playlistId, preparing, onSelect 
     frame.allowFullscreen = true;
     container.append(frame);
     let closed = false;
+    let failed = false;
     let player: YouTubePlayer | undefined;
-    const fail = () => { if (!closed) setUnavailable(true); };
+    const fail = () => {
+      if (closed || failed) return;
+      failed = true;
+      window.clearTimeout(timeout);
+      setState((previous) => previous?.attempt === attempt
+        ? { ...previous, status: "error" }
+        : { attempt, status: "error", entries: [], total: 0, selectedIndex: null, manual: false });
+    };
     const timeout = window.setTimeout(fail, 18000);
     const sync = ({ target }: { target: YouTubePlayer }) => {
-      if (closed) return;
-      const ids = target.getPlaylist();
-      const position = target.getPlaylistIndex();
-      const index = position >= 0 ? position : 0;
-      const id = ids?.[index];
-      if (!ids || !id || !/^[a-zA-Z0-9_-]{11}$/.test(id)) return;
-      window.clearTimeout(timeout);
-      setUnavailable(false);
-      setVideo({ id, index, total: ids.length });
+      if (closed || failed) return;
+      try {
+        const { entries, selectedIndex, total } = readYouTubePlaylistSelection(target.getPlaylist(), target.getPlaylistIndex());
+        if (!entries.length) return;
+        window.clearTimeout(timeout);
+        setState((previous) => {
+          const manual = previous?.attempt === attempt && previous.manual && entries.some((entry) =>
+            entry.index === previous.selectedIndex && entry.id === previous.entries.find((old) => old.index === previous.selectedIndex)?.id);
+          return { attempt, status: "ready", entries, total, selectedIndex: manual ? previous.selectedIndex : selectedIndex, manual };
+        });
+      } catch {
+        fail();
+      }
     };
     void loadYouTubePlayerApi().then((api) => {
-      if (!closed) {
+      if (!closed && !failed) {
         player = new api.Player(frame, { events: { onReady: sync, onStateChange: sync, onError: fail } });
       }
     }).catch(fail);
@@ -51,18 +76,42 @@ export default function YouTubePlaylistPicker({ playlistId, preparing, onSelect 
       player?.destroy();
       frame.remove();
     };
-  }, [playlistId]);
+  }, [playlistId, attempt]);
 
   return (
-    <section className="content-card" aria-label="Chọn video từ YouTube">
+    <section className="content-card youtube-playlist-picker" aria-label="Chọn video từ YouTube">
       <h2>Chọn video trong danh sách phát</h2>
-      <p>Chọn hoặc phát một video bằng nút danh sách trong trình phát, rồi bấm tạo bài.</p>
+      <p>Chọn video để tạo một bài học riêng. Không cần phát video trước.</p>
       <div className="imported-video-frame" ref={containerRef} />
-      {video && <button type="button" className="primary-button" disabled={preparing} onClick={() => onSelect(video.id)}>
-        Tạo bài từ video {video.index + 1}/{video.total}
-      </button>}
-      {!video && <p role="status">{unavailable ? "Chưa đọc được danh sách phát trong trình phát này." : "Đang chờ YouTube tải danh sách video…"}</p>}
-      <a className="text-button" href={`https://www.youtube.com/playlist?list=${playlistId}`} target="_blank" rel="noreferrer">Mở danh sách trên YouTube</a>
+      {!current && <p role="status">Đang chờ YouTube tải danh sách video…</p>}
+      {current?.status === "error" && (
+        <>
+          <p role="status">{selected ? "Trình phát không kết nối được. Bạn vẫn có thể tạo bài từ danh sách video đã đọc." : "Chưa đọc được danh sách phát. Bạn có thể thử lại hoặc mở YouTube, sao chép link một video rồi dán vào ô trên."}</p>
+          <button className="secondary-button" type="button" disabled={preparing} onClick={() => { onSelectionChange(); setAttempt((value) => value + 1); }}>Thử tải lại danh sách</button>
+        </>
+      )}
+      {current && selected && (
+        <>
+          <div className="playlist-video-select">
+            <label htmlFor="playlist-video">Video trong danh sách</label>
+            <select id="playlist-video" value={selected.index} disabled={preparing} onChange={(event) => {
+              const index = Number(event.target.value);
+              setState((previous) => previous && previous.attempt === attempt ? { ...previous, selectedIndex: index, manual: true } : previous);
+              onSelectionChange();
+            }}>
+              {current.entries.map((entry) => <option key={entry.index} value={entry.index}>Video {entry.index + 1}/{current.total} · {entry.id}</option>)}
+            </select>
+          </div>
+          <p>{current.entries.length}/{current.total} video có mã hợp lệ. Chọn theo thứ tự hoặc mã video; danh sách không cung cấp tiêu đề.</p>
+          <button type="button" className="primary-button" disabled={preparing} onClick={() => {
+            setState((previous) => previous && previous.attempt === attempt ? { ...previous, manual: true } : previous);
+            onSelect(selected.id);
+          }}>
+            Tạo bài từ video {selected.index + 1}/{current.total}
+          </button>
+        </>
+      )}
+      <a className="text-button" href={`https://www.youtube.com/playlist?list=${playlistId}`} target="_blank" rel="noopener noreferrer">Mở danh sách trên YouTube (tab mới)</a>
     </section>
   );
 }

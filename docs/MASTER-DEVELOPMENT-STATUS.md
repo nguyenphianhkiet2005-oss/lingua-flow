@@ -1,7 +1,12 @@
 # Master Development Status
 
-**Updated:** 2026-12-17 (YouTube player recovery)
+**Updated:** 2026-12-17 (Playlist selection)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Chọn video từ playlist và mở bài học (2026-12-17)
+
+- Dán playlist rồi chọn video bằng danh sách có thể dùng bàn phím, không cần phát trước. Chỉ nhận ID hợp lệ từ IFrame API và giữ đúng vị trí gốc; không tự tạo tiêu đề. Lựa chọn thủ công không bị thay đổi khi trình phát chuyển video. Khi sửa URL, picker cũ đóng ngay; khi lỗi, có nút thử lại và hướng dẫn mở YouTube nếu không đọc được danh sách. Những ID hợp lệ đã đọc vẫn có thể dùng sau lỗi kết nối. Chọn video khác sẽ xóa đề xuất gắn phụ đề của video trước.
+- **85/85 test Node đạt**, lint, Next typegen, typecheck, build và diff check đạt. [Chromium bản ứng viên](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50217104856) dùng fixture IFrame API cho danh sách phát, kiểm tra loading, lỗi, retry bằng bàn phím, callback cũ, bỏ ID sai, chọn đúng video, trạng thái dự phòng, đổi URL, kích thước 390/1280px với dark/light và reduced motion. Khi chọn video NASA, tải **live** 82 đoạn phụ đề tiếng Anh từ nhà xuất bản, kiểm tra ID video trong bài, lưu và mở lại không gọi API. Regression trình phát lần trước cũng đạt. Chưa kiểm chứng đọc playlist YouTube thật hoặc phát audio/video thật, chưa mở rộng phạm vi dịch. Không gọi provider tính phí.
 
 ## Khôi phục kết nối trình phát YouTube tại chỗ (2026-12-17)
 

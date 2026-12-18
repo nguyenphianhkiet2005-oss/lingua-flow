@@ -2,6 +2,11 @@
 
 Updated: 2026-12-17
 
+## Accessible playlist-to-lesson flow (2026-12-17)
+
+- Playlist import now offers an explicit keyboard-accessible video selector using the original positions and valid video IDs returned by YouTube's official embedded player. No need to play a video before importing. Manual selection remains stable if the player changes position; changing the URL immediately closes the old picker. Failed playlist discovery supports retry and ignores late callbacks; known valid IDs remain selectable when playback fails. Exact-video subtitle fallback clears when another video is selected. The picker deliberately does not invent video titles.
+- 85/85 Node tests, lint, Next typegen, typecheck, build and diff check passed. [Chromium candidate run](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50217104856) exercised playlist **fixture** events on 390px/dark and 1280px/light (reduced motion), keyboard selection, invalid IDs, retry, stale callbacks, exact unsupported-video recovery, editing the URL and cache reuse. Choosing the NASA video in the fixture fetched 82 real timed English cues from the publisher, opened and reloaded the lesson with the correct video ID. Prior player recovery regression also passed. Real arbitrary playlist discovery, actual video playback and additional language pairs remain unverified; no paid provider was called.
+
 ## YouTube player connection and recovery (2026-12-17)
 
 - Explicit connecting, connected and unavailable states for the imported player; replay waits for readiness, while sentence navigation and study remain available without playback. No delayed seek is queued for a failed connection. Retry reconnects only the player, preserves the selected sentence and ignores stale callbacks. An optional timestamped external link is available on failure.

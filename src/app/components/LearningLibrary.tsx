@@ -287,8 +287,8 @@ export default function LearningLibrary() {
         </header>
         <section className="learn-import-grid" aria-label="Create a lesson">
           <form className="learn-import-card learn-import-youtube" onSubmit={importYouTube}>
-            <div className="learn-import-icon"><Play size={20} /></div><div><span className="page-eyebrow">YOUTUBE</span><h2>Dán link video để học</h2><p>LinguaFlow tìm phụ đề có sẵn rồi mở bài học.</p></div>
-            <label className="learn-url-field"><Search size={16} /><input value={youtubeUrl} onChange={(event) => { setYoutubeUrl(event.target.value); setFailedVideoId(null); setOfferLocalVideo(false); setError(""); }} disabled={preparingLesson || readingSubtitles} placeholder="https://www.youtube.com/watch?v=..." aria-label="YouTube video URL" /></label>
+            <div className="learn-import-icon"><Play size={20} /></div><div><span className="page-eyebrow">YOUTUBE</span><h2>Dán link video hoặc playlist để học</h2><p>LinguaFlow tìm phụ đề có sẵn rồi mở bài học.</p></div>
+            <label className="learn-url-field"><Search size={16} /><input value={youtubeUrl} onChange={(event) => { setYoutubeUrl(event.target.value); setPlaylistId(null); setFailedVideoId(null); setOfferLocalVideo(false); setError(""); }} disabled={preparingLesson || readingSubtitles} placeholder="https://www.youtube.com/watch?v=..." aria-label="YouTube video URL" /></label>
             <button className="primary-button" type="submit" disabled={preparingLesson || readingSubtitles}><Play size={15} /> {preparingLesson ? "Đang chuẩn bị bài…" : "Bắt đầu học"}</button>
             <details>
               <summary>Chọn một video để học ngay</summary>
@@ -331,6 +331,7 @@ export default function LearningLibrary() {
           </div>
         </section>
         {playlistId && <YouTubePlaylistPicker key={playlistId} playlistId={playlistId} preparing={preparingLesson || readingSubtitles}
+          onSelectionChange={() => { setFailedVideoId(null); setOfferLocalVideo(false); setError(""); }}
           onSelect={(videoId) => void prepareYouTubeLesson(`https://www.youtube.com/watch?v=${videoId}`)} />}
         {error && <p className="form-message" role="alert">{error}</p>}
         {failedVideoId && !preparingLesson && (
