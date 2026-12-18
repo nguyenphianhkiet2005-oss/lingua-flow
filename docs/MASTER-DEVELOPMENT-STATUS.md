@@ -1,7 +1,12 @@
 # Master Development Status
 
-**Updated:** 2026-12-17 (NASA publisher-caption migration)
+**Updated:** 2026-12-17 (YouTube player recovery)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Khôi phục kết nối trình phát YouTube tại chỗ (2026-12-17)
+
+- Bài học thông báo đang kết nối, đã kết nối điều khiển hoặc không thể điều khiển video. Nút nghe lại chỉ khả dụng khi trình phát sẵn sàng; chọn câu và học phụ đề vẫn hoạt động khi kết nối lỗi. Không xếp hàng thao tác tua khi chưa sẵn sàng. Có nút kết nối lại mà không rời bài, giữ câu đang chọn và bỏ qua callback từ kết nối cũ; link YouTube tùy chọn mở đúng thời điểm trong tab mới.
+- 84 test Node, lint, Next typegen, typecheck, build và diff check đạt. [Chromium bản ứng viên](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50209663822) kiểm tra bằng fixture IFrame API: loading, thao tác tua/phát, đồng bộ câu theo đồng hồ, lỗi sau khi kết nối, học câu khi lỗi, retry bằng bàn phím, callback cũ và mở lại bài đã lưu; 390px/dark, 1280px/light và reduced motion. Cùng lượt chạy thử nguồn phụ đề NASA **live** 82/41/42 đoạn. Chưa chứng minh video/audio YouTube phát thật, chưa mở rộng hỗ trợ tự động mọi URL hay cặp ngôn ngữ. Không bật dịch vụ tính phí.
 
 ## Phục hồi nguồn phụ đề chính thức NASA (2026-12-17)
 

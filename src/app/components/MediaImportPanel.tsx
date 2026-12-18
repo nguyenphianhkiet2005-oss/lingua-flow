@@ -49,8 +49,9 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
   const videoRef = useRef<HTMLVideoElement>(null);
   const youtubeFrame = useRef<HTMLDivElement>(null);
   const youtubePlayer = useRef<YouTubePlayer | null>(null);
-  const pendingYouTubeSeek = useRef<number | null>(null);
-  const [youtubeControlsUnavailable, setYouTubeControlsUnavailable] = useState(false);
+  const [youtubeAttempt, setYouTubeAttempt] = useState(0);
+  const [youtubeState, setYouTubeState] = useState<{ source: YouTubeSource; attempt: number; status: "ready" | "error" } | null>(null);
+  const youtubeStatus = youtubeState?.source === youtube && youtubeState.attempt === youtubeAttempt ? youtubeState.status : "loading";
   const transcriptRef = useRef<HTMLDivElement>(null);
   const playbackRecorded = useRef(false);
   const [followPlayback, setFollowPlayback] = useState(true);
@@ -99,6 +100,7 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
     container.append(iframe);
 
     let disposed = false;
+    let failed = false;
     let player: YouTubePlayer | undefined;
     let playbackTimer: number | undefined;
     function stopTracking() {
@@ -106,26 +108,26 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       playbackTimer = undefined;
     }
     const unavailable = () => {
+      if (disposed || failed) return;
+      failed = true;
+      window.clearTimeout(timer);
       stopTracking();
-      if (!disposed) setYouTubeControlsUnavailable(true);
+      youtubePlayer.current = null;
+      setYouTubeState({ source: youtube, attempt: youtubeAttempt, status: "error" });
     };
     const timer = window.setTimeout(unavailable, 18000);
     void loadYouTubePlayerApi().then((api) => {
-      if (disposed) return;
+      if (disposed || failed) return;
       player = new api.Player(iframe, {
         events: {
           onReady: ({ target }) => {
-            if (disposed) return;
+            if (disposed || failed) return;
             window.clearTimeout(timer);
-            setYouTubeControlsUnavailable(false);
             youtubePlayer.current = target;
-            if (pendingYouTubeSeek.current !== null) {
-              target.seekTo(pendingYouTubeSeek.current, true);
-              pendingYouTubeSeek.current = null;
-            }
+            setYouTubeState({ source: youtube, attempt: youtubeAttempt, status: "ready" });
           },
           onStateChange: ({ target, data }) => {
-            if (disposed) return;
+            if (disposed || failed || youtubePlayer.current !== target) return;
             stopTracking();
             const syncTranscript = () => {
               const seconds = target.getCurrentTime();
@@ -148,11 +150,10 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       window.clearTimeout(timer);
       stopTracking();
       youtubePlayer.current = null;
-      pendingYouTubeSeek.current = null;
       player?.destroy();
       iframe.remove();
     };
-  }, [youtube]);
+  }, [youtube, youtubeAttempt]);
 
   useEffect(() => {
     function receiveExtensionCue(event: MessageEvent) {
@@ -360,7 +361,6 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
         youtubePlayer.current.seekTo(seconds, true);
         youtubePlayer.current.playVideo();
       }
-      else pendingYouTubeSeek.current = seconds;
     }
   }
 
@@ -476,12 +476,27 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
           {duration > 0 && <input aria-label="Imported video progress" type="range" min="0" max={duration} step="0.1" value={Math.min(currentTime, duration)} onChange={(event) => seekToTime(Number(event.target.value))} />}
         </>
       )}
-      {youtube && <div className="imported-video-frame" ref={youtubeFrame} />}
+      {youtube && (
+        <>
+          <div className="imported-video-frame" ref={youtubeFrame} />
+          <div className="media-player-status" role="status">
+            {youtubeStatus === "loading" && "Đang kết nối trình phát YouTube… Bạn vẫn có thể chọn câu để học."}
+            {youtubeStatus === "ready" && "Đã kết nối điều khiển video."}
+            {youtubeStatus === "error" && "Không thể điều khiển video YouTube trong trang này. Bạn vẫn có thể học từ phụ đề."}
+          </div>
+          {youtubeStatus === "error" && (
+            <div className="media-player-controls">
+              <button type="button" className="secondary-button" onClick={() => setYouTubeAttempt((attempt) => attempt + 1)}>Thử kết nối lại video</button>
+              <a className="secondary-button" href={`https://www.youtube.com/watch?v=${youtube.videoId}&t=${Math.floor((currentCue?.startMs ?? 0) / 1000)}s`} target="_blank" rel="noopener noreferrer">Mở trên YouTube (tab mới)</a>
+            </div>
+          )}
+        </>
+      )}
       {(localVideo || youtube) && cues.length > 0 && (
         <div className="media-player-controls" role="group" aria-label="Điều khiển theo câu">
-          <button type="button" className="secondary-button" onClick={() => selectCueAtOffset(-1)} disabled={activeCue === 0 || youtubeControlsUnavailable || (!!localVideo && videoStatus === "error")}>Câu trước</button>
-          <button type="button" className="secondary-button" onClick={replaySelectedCue} disabled={youtubeControlsUnavailable || (!!localVideo && videoStatus === "error")}>Nghe lại câu</button>
-          <button type="button" className="secondary-button" onClick={() => selectCueAtOffset(1)} disabled={activeCue === cues.length - 1 || youtubeControlsUnavailable || (!!localVideo && videoStatus === "error")}>Câu sau</button>
+          <button type="button" className="secondary-button" onClick={() => selectCueAtOffset(-1)} disabled={activeCue === 0 || (!!localVideo && videoStatus === "error")}>Câu trước</button>
+          <button type="button" className="secondary-button" onClick={replaySelectedCue} disabled={(!!youtube && youtubeStatus !== "ready") || (!!localVideo && videoStatus !== "ready")}>Nghe lại câu</button>
+          <button type="button" className="secondary-button" onClick={() => selectCueAtOffset(1)} disabled={activeCue === cues.length - 1 || (!!localVideo && videoStatus === "error")}>Câu sau</button>
         </div>
       )}
       {(localVideo || youtube) && cues.length > 0 && subtitleMode !== "Off" && (
@@ -503,7 +518,6 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
           {currentCue && <button type="button" className="secondary-button" onClick={() => (onStudyCue ?? onCueSelect)?.(currentCue)}>Học câu này</button>}
         </div>
       )}
-      {youtube && cues.length > 0 && youtubeControlsUnavailable && <p className="media-player-status" role="status">YouTube seeking is unavailable. You can still select a sentence to study.</p>}
       {youtube && extensionStatus !== "disconnected" && <p className="extension-caption-status" role="status">{extensionStatus === "captions" ? "Extension: visible captions connected" : extensionStatus === "connected" ? "Extension connected; waiting for a visible caption" : extensionStatus === "disabled" ? "Caption bridge disabled" : "No visible caption is currently rendered"}</p>}
       {realLesson && (localVideo || youtube) && !cues.length && <div className="learn-subtitle-empty"><strong>No subtitles available for this video.</strong><span>{localVideo ? "Chọn Tạo phụ đề bằng AI hoặc mở tệp SRT/VTT để bắt đầu." : "Mở tệp SRT hoặc VTT để bắt đầu học."}</span></div>}
       {youtube && !cues.length && !realLesson && <p className="settings-help">The embed may be unavailable for private, restricted, or non-embeddable videos. Subtitle data must be imported separately.</p>}

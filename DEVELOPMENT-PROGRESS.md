@@ -2,6 +2,11 @@
 
 Updated: 2026-12-17
 
+## YouTube player connection and recovery (2026-12-17)
+
+- Explicit connecting, connected and unavailable states for the imported player; replay waits for readiness, while sentence navigation and study remain available without playback. No delayed seek is queued for a failed connection. Retry reconnects only the player, preserves the selected sentence and ignores stale callbacks. An optional timestamped external link is available on failure.
+- 84 Node tests, lint, Next typegen, typecheck, build and diff check passed. [Chromium candidate run](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50209663822) verified the simulated iframe callback lifecycle, clock-driven cue highlighting, seek/replay, error, keyboard retry, stale callbacks and saved lesson reopen at 390px/dark and 1280px/light with reduced motion. The same run imported the three real NASA captions (82/41/42 cues), not mocked. Actual YouTube audio/video playback, arbitrary caption access and other language pairs remain unverified. No new paid API.
+
 ## Restored NASA publisher-caption import (2026-12-17)
 
 - NASA SVS moved to its new science.nasa.gov site on December 16; the prior production smoke test returned 502 twice. Updated the three exact publisher catalog entries to their official migrated asset links and added bounded, validated VTT-to-SRT recovery, without redirect following or third-party billing.
