@@ -9,7 +9,7 @@ import AiTutorPanel from "./components/AiTutorPanel";
 import MediaImportPanel, { type LessonPlaybackControls } from "./components/MediaImportPanel";
 import VideoStudyGuide from "./components/VideoStudyGuide";
 import { getLessonRuntime, hydrateLessonRuntime, readLessons, type LessonRecord } from "./lib/lessons";
-import type { SubtitleCue } from "@/lib/media/subtitles";
+import { buildCompleteSentenceContext, type SubtitleCue } from "@/lib/media/subtitles";
 import "./lesson-workspace.css";
 
 type DemoCue = { time: string; start: number; end: number; text: string; translation: string };
@@ -61,6 +61,7 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
   const realCue = selectedCue ?? lessonRuntime?.cues?.[0] ?? null;
   const demoIndex = Math.max(0, demoCues.findIndex((cue) => progress >= cue.start && progress < cue.end));
   const selectedSentence = isDemoLesson ? demoCues[demoIndex].text : (realCue?.text ?? "");
+  const sentenceContext = !isDemoLesson && realCue && videoCues && sourceLanguage === "English" && targetLanguage === "Vietnamese" ? buildCompleteSentenceContext(videoCues, realCue.id) : undefined;
   const selectedTranslation = isDemoLesson ? demoCues[demoIndex].translation : "Translation unavailable in local-only mode.";
   const sentenceSaved = selectedSentence ? savedSentences.some((item) => item.sourceText === selectedSentence && item.lessonId === lessonId) : false;
   const learnedVocabulary = savedWords.filter((item) => !item.isSample && item.language === sourceLanguage).map((item) => item.word.toLocaleLowerCase());
@@ -175,7 +176,7 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
           )}
           <div hidden={!focusMode && !!realCue && studyPane !== "sentence"}>
           {selectedSentence ?
-            <AiTutorPanel key={`${lessonId ?? "demo"}-${realCue?.id ?? demoIndex}-${selectedSentence}-${sourceLanguage}-${targetLanguage}`} lessonId={lessonId} sentenceId={realCue?.id ?? `demo-${demoIndex}`} sentence={selectedSentence} surroundingTranscript={lessonRuntime?.cues?.map((cue) => cue.text) ?? demoCues.map((cue) => cue.text)} targetLanguage={targetLanguage} sourceLanguage={sourceLanguage} explanationLanguage={explanationLanguage} sourceName={lesson?.title ?? "The Power of Consistency"} sourceCueId={realCue?.id} sentenceSaved={sentenceSaved} onSaveSentence={toggleSavedSentence} />
+            <AiTutorPanel key={`${lessonId ?? "demo"}-${realCue?.id ?? demoIndex}-${selectedSentence}-${sourceLanguage}-${targetLanguage}`} lessonId={lessonId} sentenceId={realCue?.id ?? `demo-${demoIndex}`} sentence={selectedSentence} sentenceContext={sentenceContext} surroundingTranscript={lessonRuntime?.cues?.map((cue) => cue.text) ?? demoCues.map((cue) => cue.text)} targetLanguage={targetLanguage} sourceLanguage={sourceLanguage} explanationLanguage={explanationLanguage} sourceName={lesson?.title ?? "The Power of Consistency"} sourceCueId={realCue?.id} sentenceSaved={sentenceSaved} onSaveSentence={toggleSavedSentence} />
             : <div className="learn-selection-empty"><strong>Chọn câu trong transcript</strong><span>Các công cụ dịch, ngữ pháp và luyện tập sẽ mở cho câu đó.</span></div>}
           </div>
           {!focusMode && videoCues ? (["overview", "practice"] as const).map((mode) => (

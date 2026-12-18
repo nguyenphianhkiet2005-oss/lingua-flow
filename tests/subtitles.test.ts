@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseSubtitleFileName, parseSubtitleText, serializeSubtitleCues } from "../src/lib/media/subtitles.ts";
+import { buildCompleteSentenceContext, parseSubtitleFileName, parseSubtitleText, serializeSubtitleCues } from "../src/lib/media/subtitles.ts";
 import { validateLanguageRoles } from "../src/lib/domain/validation.ts";
 import { parseNativeTranscript } from "../src/lib/media/native-transcript.ts";
 import { buildLessonOverview, pickOverviewCues } from "../src/lib/media/lesson-overview.ts";
@@ -109,4 +109,35 @@ test("serializes generated cues as valid SRT and VTT", () => {
   const cues = parseSubtitleText("1\n00:00:01,250 --> 00:00:02,500\nHello world.", "srt").cues;
   assert.equal(serializeSubtitleCues(cues, "srt"), "1\n00:00:01,250 --> 00:00:02,500\nHello world.\n");
   assert.equal(serializeSubtitleCues(cues, "vtt"), "WEBVTT\n\n00:00:01.250 --> 00:00:02.500\nHello world.\n");
+});
+
+test("joins only a complete, contiguous English sentence for study without modifying cue timing", () => {
+  const { cues } = parseNativeTranscript({content:[
+    {text:"The telescope", offset:1000, duration:2000},
+    {text:"uses a mirror to collect light.", offset:3000, duration:2000},
+    {text:"The train leaves at 7:15,", offset:6000, duration:2000},
+    {text:"not at 7:50.", offset:8500, duration:2000},
+    {text:"This sentence is complete.", offset:11000, duration:2000},
+  ]});
+  const original = JSON.stringify(cues);
+  for (const index of [0,1]) assert.deepEqual(buildCompleteSentenceContext(cues,cues[index].id),{text:"The telescope uses a mirror to collect light.",cueCount:2});
+  for (const index of [2,3]) assert.deepEqual(buildCompleteSentenceContext(cues,cues[index].id),{text:"The train leaves at 7:15, not at 7:50.",cueCount:2});
+  assert.equal(buildCompleteSentenceContext(cues,cues[4].id),undefined);
+  assert.equal(JSON.stringify(cues),original);
+});
+
+test("does not combine distant, overlapping, uncertain, or multi-speaker fragments", () => {
+  for (const [a,b,gap] of [
+    ["The telescope","uses a mirror.",1500],
+    ["The telescope","uses a mirror.",-100],
+    ["The telescope","The mirror is small.",0],
+    ["The telescope","[music] uses a mirror.",0],
+    ["The telescope","uses a mirror",0],
+    ["The telescope","uses a mirror. Another sentence.",0],
+    ["The telescope","- uses a mirror.",0],
+  ] as const) {
+    const {cues} = parseNativeTranscript({content:[{text:a,offset:0,duration:2000},{text:b,offset:2000+gap,duration:2000}]});
+    assert.equal(buildCompleteSentenceContext(cues,cues[0].id),undefined,a+" / "+b);
+    assert.equal(buildCompleteSentenceContext(cues,cues[1].id),undefined);
+  }
 });

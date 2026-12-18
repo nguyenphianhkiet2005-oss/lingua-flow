@@ -103,3 +103,34 @@ export function serializeSubtitleCues(cues: readonly SubtitleCue[], format: "srt
   const blocks = cues.map((cue, index) => `${format === "srt" ? index + 1 : ""}${format === "srt" ? "\n" : ""}${timestamp(cue.startMs, separator)} --> ${timestamp(cue.endMs, separator)}\n${cue.text}`);
   return `${format === "vtt" ? "WEBVTT\n\n" : ""}${blocks.join("\n\n")}\n`;
 }
+
+
+// A learning-only context, never a replacement for the timed source cues.
+// Join only a short, contiguous, clearly continued single sentence.
+export function buildCompleteSentenceContext(cues: readonly SubtitleCue[], selectedId: string): { text: string; cueCount: number } | undefined {
+  const selected = cues.findIndex((cue) => cue.id === selectedId);
+  if (selected < 0) return;
+  const normalized = (cue: SubtitleCue) => cue.text.replace(/\s+/g, " ").trim();
+  const terminal = /[.!?]["'”’)]?$/u;
+  const safeFragment = (text: string) => text.length > 0 &&
+    !/[[\]<>]|^(?:[-–—]|>>)|\.(?!\d|["'”’)]?$)|[!?](?!["'”’)]?$)/u.test(text);
+  const canJoin = (first: SubtitleCue, second: SubtitleCue) => {
+    const a = normalized(first), b = normalized(second);
+    const gap = second.startMs - first.endMs;
+    return gap >= 0 && gap <= 1000 && safeFragment(a) && safeFragment(b) && !terminal.test(a) && /^[a-z]/u.test(b);
+  };
+  let start = selected, end = selected;
+  while (start > 0 && canJoin(cues[start - 1], cues[start])) {
+    if (end - start + 1 >= 3) return;
+    start--;
+  }
+  while (end + 1 < cues.length && canJoin(cues[end], cues[end + 1])) {
+    if (end - start + 1 >= 3) return;
+    end++;
+  }
+  if (start === end || !/^[A-Z]/u.test(normalized(cues[start])) || !terminal.test(normalized(cues[end])) ||
+      cues[end].endMs - cues[start].startMs > 18000) return;
+  const text = cues.slice(start, end + 1).map(normalized).join(" ");
+  if (text.length > 240) return;
+  return { text, cueCount: end - start + 1 };
+}

@@ -30,6 +30,7 @@ const actionLabels: Record<AiTutorAction, string> = {
 
 type AiTutorPanelProps = {
   sentence: string;
+  sentenceContext?: { text: string; cueCount: number };
   sentenceId?: string;
   lessonId?: string;
   surroundingTranscript?: string[];
@@ -42,7 +43,7 @@ type AiTutorPanelProps = {
   onSaveSentence?: () => void;
 };
 
-export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundingTranscript = [], targetLanguage, sourceLanguage, explanationLanguage = targetLanguage, sourceName = "LinguaFlow lesson", sourceCueId, sentenceSaved, onSaveSentence }: AiTutorPanelProps) {
+export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, lessonId, surroundingTranscript = [], targetLanguage, sourceLanguage, explanationLanguage = targetLanguage, sourceName = "LinguaFlow lesson", sourceCueId, sentenceSaved, onSaveSentence }: AiTutorPanelProps) {
   const [action, setAction] = useState<AiTutorAction>("translate");
   const [result, setResult] = useState<AiTutorResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -52,6 +53,7 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
   const [translationProgress, setTranslationProgress] = useState<number | null>(null);
   const [translationError, setTranslationError] = useState("");
   const [selectedWord, setSelectedWord] = useState("");
+  const [translatedContext, setTranslatedContext] = useState(false);
   const [savedWords, setSavedWords] = usePersistentState(STORAGE_KEYS.vocabulary, initialVocabulary);
   const [, setPracticeResults] = usePersistentState<PracticeResult[]>(STORAGE_KEYS.practiceResults, []);
   const requestVersion = useRef(0);
@@ -60,6 +62,7 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
     const version = ++requestVersion.current;
     setAction(selectedAction);
     setSelectedWord("");
+    setTranslatedContext(false);
     setLoading(true);
     setError("");
     setResult(null);
@@ -80,7 +83,7 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
     }, 120);
   }
 
-  async function installAndTranslate(word = "") {
+  async function installAndTranslate(word = "", useContext = false) {
     const pack = getLanguagePack("en-vi-optima-mt");
     if (loading) return;
     if (!pack || sourceLanguage !== pack.sourceLanguage || targetLanguage !== pack.targetLanguage) {
@@ -89,6 +92,7 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
     }
     setAction("translate");
     setSelectedWord(word);
+    setTranslatedContext(useContext && !!sentenceContext);
     setResult(null);
     setLoading(true);
     setTranslationError("");
@@ -100,7 +104,7 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
         await markTranslationPackDownloading(0);
       }
       const translated = await translateLocalSentence({
-        sentence: word || sentence,
+        sentence: word || (useContext ? sentenceContext?.text : undefined) || sentence,
         sourceLanguage,
         targetLanguage,
         onProgress: (progress) => {
@@ -178,6 +182,13 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
         )}
       </blockquote>
       <p className="ai-tutor-hint">Bấm vào từ để xem nghĩa, hoặc chọn công cụ để học cả câu.</p>
+      {sentenceContext && (
+        <section className="tutor-result-card" aria-label="Ngữ cảnh câu đầy đủ">
+          <strong>Câu ghép từ {sentenceContext.cueCount} đoạn phụ đề</strong>
+          <p lang="en">{sentenceContext.text}</p>
+          <button type="button" className="secondary-button" disabled={loading} onClick={() => void installAndTranslate("", true)}>Dịch câu đầy đủ</button>
+        </section>
+      )}
       <div className="ai-action-grid" role="group" aria-label="Công cụ học câu">
         {workspaceActions.map((item) => {
           const Icon = toolIcons[item];
@@ -207,8 +218,8 @@ export default function AiTutorPanel({ sentence, sentenceId, lessonId, surroundi
         <div className="ai-tutor-result" aria-live="polite">
           {action === "translate" && (
             <section className="tutor-result-card">
-              <strong>{selectedWord ? `Nghĩa gợi ý của “${selectedWord}”` : `Bản dịch cả câu · ${targetLanguage}`}</strong>
-              <p className="tutor-translation">{actionResult.translation}</p>
+              <strong>{selectedWord ? `Nghĩa gợi ý của “${selectedWord}”` : translatedContext ? `Bản dịch câu đầy đủ · ${targetLanguage}` : `Bản dịch đoạn đã chọn · ${targetLanguage}`}</strong>
+              <p className="tutor-translation" lang={targetLanguage === "Vietnamese" ? "vi" : undefined}>{actionResult.translation}</p>
               {actionResult.capabilities?.translate !== "supported" && sourceLanguage === "English" && targetLanguage === "Vietnamese" && (
                 <button type="button" className="secondary-button" onClick={() => void installAndTranslate()}>{translationProgress === null ? "Install translation pack · 109.53 MiB" : `Downloading translation pack · ${Math.round(translationProgress)}%`}</button>
               )}
