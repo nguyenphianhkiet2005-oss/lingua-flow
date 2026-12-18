@@ -2,6 +2,7 @@ export type YouTubePlayer = {
   getPlaylist: () => string[] | undefined;
   getPlaylistIndex: () => number;
   playVideo: () => void;
+  pauseVideo: () => void;
   getCurrentTime: () => number;
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
   destroy: () => void;

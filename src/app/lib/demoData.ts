@@ -65,6 +65,8 @@ export type PracticeResult = {
   id: string;
   sentence: string;
   questionIndex: number;
+  activity?: "listening-dictation";
+  sourceCueId?: string;
   question?: string;
   selectedAnswerText?: string;
   correctAnswerText?: string;
