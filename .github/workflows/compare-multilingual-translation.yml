@@ -1,0 +1,17 @@
+name: Compare public local translation models
+on:
+  push:
+    branches: [research/compare-multilingual-translation-20261218]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: node --experimental-strip-types scripts/benchmark-multilingual-translation.mjs
