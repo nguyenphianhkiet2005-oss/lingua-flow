@@ -6,7 +6,7 @@ import { Check, Plus, Search, Trash2, Volume2 } from "lucide-react";
 import Link from "next/link";
 import { initialSavedSentences, initialVocabulary, languages, STORAGE_KEYS, type SavedSentence, type VocabularyItem } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
-import { savedSentenceAnswer, savedSentenceOrigin } from "../lib/savedSentences";
+import { savedSentenceAnswer, savedSentenceModelWarning, savedSentenceOrigin } from "../lib/savedSentences";
 import { vocabularyAnswer, vocabularyOrigin } from "../lib/savedVocabulary";
 import { getReviewStatus } from "../../lib/learning/scheduling";
 
@@ -155,7 +155,7 @@ export default function VocabularyPage() {
         <div className="sentence-toolbar"><label className="search-field"><Search size={16}/><input value={sentenceQuery} onChange={(event) => setSentenceQuery(event.target.value)} placeholder="Search saved sentences" aria-label="Search saved sentences" /></label><select value={sentenceStatus} onChange={(event) => setSentenceStatus(event.target.value)} aria-label="Filter sentence review status"><option>All statuses</option><option>New</option><option>Learning</option><option>Reviewing</option><option>Mastered</option><option>Due</option><option>Overdue</option><option>Upcoming</option></select><select value={sentenceSort} onChange={(event) => setSentenceSort(event.target.value as typeof sentenceSort)} aria-label="Sort saved sentences"><option value="recent">Recent</option><option value="oldest">Oldest</option><option value="next-review">Next review</option></select></div>
         {!sentencesReady ? <div className="empty-state">Loading saved sentences…</div> : filteredSentences.length ? filteredSentences.map((sentence) => (
           <article className="saved-sentence-row" key={sentence.id}>
-            <div><strong>{sentence.sourceText}</strong><small>{savedSentenceAnswer(sentence) || "Chưa có bản dịch"}</small><small>{savedSentenceOrigin(sentence)}</small><small>{sentence.source} · {sentence.language} → {sentence.targetLanguage}</small></div>
+            <div><strong>{sentence.sourceText}</strong><small>{savedSentenceAnswer(sentence) || "Chưa có bản dịch"}</small><small>{savedSentenceOrigin(sentence)}</small>{savedSentenceModelWarning(sentence) && <small role="status">{savedSentenceModelWarning(sentence)} Câu này tạm không đưa vào ôn tập.</small>}<small>{sentence.source} · {sentence.language} → {sentence.targetLanguage}</small></div>
             <details className="sentence-answer-editor"><summary className="secondary-button">Chỉnh bản dịch</summary>
               <form className="sentence-answer-form" onSubmit={(event) => {
                 event.preventDefault();

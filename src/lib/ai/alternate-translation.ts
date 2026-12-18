@@ -1,6 +1,6 @@
 import { getStoreRecord, putStoreRecord } from "../storage/indexedDb.ts";
 import { ALTERNATE_TRANSLATION_PACK_ID, getLanguagePack, writeLanguagePackState } from "./language-packs.ts";
-import { correctKnownTranslation, preservesSubtitleFacts, TranslationFactMismatch } from "./local-translation.ts";
+import { correctKnownTranslation, modelSemanticWarning, preservesSubtitleFacts, TranslationFactMismatch } from "./local-translation.ts";
 
 type AlternateCache = {
   id: string;
@@ -25,6 +25,8 @@ export function checkAlternateTranslation(source: string, raw: string): string {
   if (!preservesSubtitleFacts(source, result)) {
     throw new TranslationFactMismatch("Bản dịch đối chiếu không giữ đúng giờ, số liệu hoặc đơn vị. Hãy giữ câu gốc hoặc tự chỉnh nghĩa.");
   }
+  const warning = modelSemanticWarning(source, result);
+  if (warning) throw new TranslationFactMismatch(warning);
   return result;
 }
 
@@ -44,7 +46,7 @@ async function translate(sentence: string, onProgress?: Progress): Promise<{ tra
   if (!sentence.trim() || sentence.length > 4000) throw new Error("Hãy chọn câu từ 1 đến 4000 ký tự.");
   const id = alternateTranslationCacheId(pack.revision, sentence);
   const cached = await getStoreRecord<AlternateCache>("ai_cache", id);
-  if (cached?.translation && preservesSubtitleFacts(sentence, cached.translation)) return { translation: cached.translation, cached: true };
+  if (cached?.translation && preservesSubtitleFacts(sentence, cached.translation) && !modelSemanticWarning(sentence, cached.translation)) return { translation: cached.translation, cached: true };
   const update = (status: "downloading" | "ready" | "failed", error?: string) =>
     writeLanguagePackState({ id: pack.packId, packId: pack.packId, status, progress: status === "ready" ? 100 : 0, modelRevision: pack.revision, runtime: "wasm", updatedAt: new Date().toISOString(), error });
   await update("downloading");

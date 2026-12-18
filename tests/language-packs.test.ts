@@ -115,3 +115,25 @@ test("alternate model is opt-in, separate from the primary cache, and rejects lo
   assert.throws(() => checkAlternateTranslation("The temperature fell to minus 2.5 degrees Celsius.", "Nhiệt độ giảm xuống mức thấp hơn 2.5 độ C."), /số liệu/);
   assert.throws(() => checkAlternateTranslation("A sentence.", ""), /không trả về/);
 });
+
+test("detects missing terms observed in real model output without claiming full semantic verification", async () => {
+  const { modelSemanticWarning } = await import("../src/lib/ai/local-translation.ts");
+  const examples = [
+    ["The river bank was flooded after heavy rain.", "Nước sông ngập tràn sau cơn mưa lớn.", "Bờ sông bị ngập sau trận mưa lớn.", "river bank"],
+    ["We saw the bright star through a small optical instrument.", "Chúng ta thấy ngôi sao sáng thông qua một thiết bị nhỏ.", "Chúng tôi nhìn thấy ngôi sao sáng qua một dụng cụ quang học nhỏ.", "optical instrument"],
+    ["The file was not encrypted before it was sent.", "Tập tin không được ghi lại trước khi nó được gửi.", "Tệp không được mã hóa trước khi được gửi.", "encrypt"],
+    ["The battery contains no mercury.", "Pin không chứa nguyên liệu.", "Pin không chứa thủy ngân.", "mercury"],
+    ["The pressure dropped from 120 to 95 kilopascals.", "Áp suất giảm từ 120 xuống 95kg.", "Áp suất giảm từ 120 xuống 95 kPa.", "kilopascal"],
+    ["The sensor measured 3.75 volts, not 37.5 volts.", "Đo 3.75, không phải 37.5.", "Cảm biến đo được 3,75 vôn, không phải 37,5 vôn.", "volt"],
+  ];
+  for (const [source, raw, reference, term] of examples) {
+    assert(modelSemanticWarning(source, raw)?.includes(term));
+    assert.equal(modelSemanticWarning(source, reference), undefined);
+    assert.throws(() => checkAlternateTranslation(source, raw));
+  }
+  assert.equal(modelSemanticWarning("The bank approved her loan yesterday.", "Ngân hàng đã đồng ý cho cô ta vay vào hôm qua."), undefined);
+  assert.equal(modelSemanticWarning("Mercury is close to the Sun.", "Sao Thủy ở gần Mặt Trời."), undefined);
+  assert.equal(modelSemanticWarning("Do not open the door until the train stops.", "Đừng mở cửa cho đến khi tàu dừng lại."), undefined);
+  assert.equal(modelSemanticWarning("The river banks were muddy.", "Ven sông lầy lội."), undefined);
+  assert.equal(modelSemanticWarning("The battery contains no mercury.", "Pin không chứa Hg."), undefined);
+});
