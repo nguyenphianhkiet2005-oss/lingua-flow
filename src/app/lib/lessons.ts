@@ -12,6 +12,8 @@ export type LessonRecord = {
   sourceUrl?: string;
   captionSourceUrl?: string;
   generatedFromAudio?: boolean;
+  /** Associated YouTube URL is reference only; transcript timing belongs to the local file. */
+  localPlaybackOnly?: boolean;
   overview?: LessonOverview;
   language: string;
   sourceLanguage?: string;

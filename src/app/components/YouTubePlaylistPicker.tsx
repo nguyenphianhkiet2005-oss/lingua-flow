@@ -14,11 +14,12 @@ type PlaylistState = {
   manual: boolean;
 };
 
-export default function YouTubePlaylistPicker({ playlistId, preparing, onSelect, onPaste, onSelectionChange }: {
+export default function YouTubePlaylistPicker({ playlistId, preparing, onSelect, onPaste, onLocalAudio, onSelectionChange }: {
   playlistId: string;
   preparing: boolean;
   onSelect: (videoId: string, session: PlaylistSession) => void;
   onPaste: (videoId: string, session: PlaylistSession) => void;
+  onLocalAudio: (videoId: string, session: PlaylistSession) => void;
   onSelectionChange: () => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -115,6 +116,10 @@ export default function YouTubePlaylistPicker({ playlistId, preparing, onSelect,
             setState(previous => previous && previous.attempt === attempt ? { ...previous, manual: true } : previous);
             onPaste(selected.id, { playlistId, entries: current.entries, total: current.total, selectedIndex: selected.index });
           }}>Dán bản chép lời cho video đã chọn</button>
+          <button type="button" className="secondary-button" disabled={preparing} onClick={() => {
+            setState(previous => previous && previous.attempt === attempt ? { ...previous, manual: true } : previous);
+            onLocalAudio(selected.id, { playlistId, entries: current.entries, total: current.total, selectedIndex: selected.index });
+          }}>Tạo phụ đề từ tệp của video đã chọn</button>
         </>
       )}
       <a className="text-button" href={`https://www.youtube.com/playlist?list=${playlistId}`} target="_blank" rel="noopener noreferrer">Mở danh sách trên YouTube (tab mới)</a>

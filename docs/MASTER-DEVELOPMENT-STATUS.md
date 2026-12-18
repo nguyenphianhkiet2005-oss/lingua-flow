@@ -1,7 +1,13 @@
 # Master Development Status
 
-**Updated:** 2026-12-18 (Unified direct sentence translation)
+**Updated:** 2026-12-18 (Linked local audio recovery)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Duy trì bài YouTube/playlist khi tạo phụ đề từ tệp trên thiết bị (2026-12-18)
+
+- Từ link video, picker playlist, danh sách đã lưu hoặc lỗi thiếu phụ đề, chọn tệp âm thanh/video có quyền sử dụng, giữ đúng ID YouTube, vị trí playlist và cặp ngôn ngữ. Không gọi provider khi chọn trực tiếp đường này. Mở cùng workspace học, tải Whisper chỉ khi đồng ý, tạo bản nháp có mốc thời gian, nghe/chỉnh/chấp nhận trước khi học; lưu đúng nguồn AI và mở lại bài/tệp qua thư viện hoặc playlist. Link nguồn YouTube chỉ tham chiếu: luôn phát tệp cục bộ, không tự đồng bộ mốc với bản YouTube, không trộn phụ đề extension hoặc trình phát NASA; nếu tệp không còn thì cảnh báo và giữ văn bản đã lưu. Tệp khác cần tạo bài mới để không gắn mốc cũ vào audio khác. Không tự tải audio YouTube và không phát sinh chi phí. Tệp vẫn lưu IndexedDB như luồng nhập local có sẵn; chưa có backup toàn bộ media.
+- **120/120 test Node**, lint, Next typegen/typecheck, build, diff check, [7 Chromium scripts](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50401811707) đạt. Fixture playlist và API báo catalog_only; tệp WAV được trích từ WebM chính thức NASA (không phải tải từ YouTube). Tiny.en thực sự nhận dạng đúng 19 từ tham chiếu, chỉ khác viết hoa Moon/moon; kiểm tra quyền sử dụng, từ chối tải model, tệp rỗng, đổi URL/video hủy chọn cũ, nghe từ mốc, sửa/xác nhận, reload, quay lại playlist không gọi provider lại, không nhúng YouTube vào bài local, bàn phím, 390px/dark và 1280px/light, reduced motion, không POST ngoài trong fixture. Hồi quy nhận dạng local, SRT fallback, playlist (82 cue NASA live) và dịch/lưu/ôn đạt. Không xác minh đồng bộ mốc với YouTube live, mọi URL hay ASR các ngôn ngữ khác.
+- Đối chiếu đầu ra thật trong Chromium: 11 câu cấu trúc khớp tham chiếu; 8/10 câu fixture batch khớp chính xác (kính thiên văn, lịch tàu 7:15/7:50, phủ định, số đo, thuật ngữ), OptimaMT thực sự dịch đúng nghĩa câu cấm mở cửa tàu, trường hợp river bank bị chặn rõ thay vì hiện dịch sai, hai nghĩa charge khớp tham chiếu. Đây là hồi quy của cách dịch hiện có, không thêm model hoặc công bố thêm cặp dịch tự động. Kết quả mẫu không phải tỷ lệ chính xác tổng quát.
 
 ## Đồng nhất Dịch trong Học câu với phụ đề (2026-12-18)
 

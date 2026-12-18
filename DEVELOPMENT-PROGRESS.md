@@ -2,6 +2,12 @@
 
 Updated: 2026-12-18
 
+## Linked local audio recovery for YouTube and playlist (2026-12-18)
+
+- One local recovery flow retains the exact video URL, selected playlist position and language pair. Accessible explicit rights checkbox and file selection from direct link, picker, saved playlist or failed caption preparation. Existing consent-gated Whisper draft/replay/edit/confirm remains in the lesson; timestamps belong to local media only. YouTube remains a reference link, never a second player for that local lesson. Reopen from cached local file, preserve captions if missing, create a separate lesson for different media. No automatic stream extraction, external audio transfer, or paid service.
+- [Verified candidate](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50401811707): 120/120 Node checks, lint, typegen/typecheck, diff check, build, seven Chromium scripts passed. Real NASA publisher speech excerpt and Tiny.en actual result matched the 19-word reference ignoring case (Moon/moon); fixture playlist/caption failure, permission, invalid file, cancellation/selection changes, consent, staged draft, timed playback, acceptance, reload/cache, playlist continuation, 390px dark/1280px light/reduced motion and no external POST in fixture. Legacy local and SRT fallback passed; NASA live 82 captions in playlist regression. No verification of arbitrary live YouTube audio or timing alignment with the linked video.
+- Translation regression: actual direct outputs match 11 authored structured references and both contextual charge senses; batch matches 8/10 exact references, real OptimaMT door prohibition preserves meaning, river-bank mistranslation blocked. No model change or general accuracy/multilingual claim.
+
 ## Unified direct sentence translation with shared caption rules (2026-12-18)
 
 - Direct Translate now prefers the exact usable saved answer, the same bounded structure/context rules as captions, then the existing consent-gated OptimaMT fallback. Recognized groups default to full-sentence translation with an explicit fragment-only action. Display provenance/evidence, preserve existing edits and blocked old answers for explicit correction, do not overwrite data automatically. Unavailable automatic pair clearly labeled, optional M2M100 remains available. Shared saved-answer and rule selection helpers prevent drift between tutor and caption.

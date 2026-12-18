@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { BookOpen, FileText, Languages, Play, Plus, Search, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import AppShell from "./AppShell";
@@ -91,6 +91,15 @@ export default function LearningLibrary() {
   const [offerLocalVideo, setOfferLocalVideo] = useState(false);
   const [failedVideoId, setFailedVideoId] = useState<string | null>(null);
   const localVideoInput = useRef<HTMLInputElement>(null);
+  const [audioSelection, setAudioSelection] = useState<{ videoId: string; playlist?: PlaylistSession }>();
+  const [audioPermission, setAudioPermission] = useState(false);
+  const audioFormRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (audioSelection) {
+      audioFormRef.current?.focus({ preventScroll: true });
+      audioFormRef.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [audioSelection]);
   const [readingSubtitles, setReadingSubtitles] = useState(false);
   const [preparingLesson, setPreparingLesson] = useState(false);
   const [preparationMessage, setPreparationMessage] = useState("");
@@ -107,14 +116,21 @@ export default function LearningLibrary() {
   }, [lessons, query]);
 
   function openLesson(lesson: LessonRecord, playlist?: PlaylistSession) {
+    if (lesson.localPlaybackOnly) {
+      const runtime = getLessonRuntime(lesson.id);
+      if (runtime?.localVideo?.blob) {
+        URL.revokeObjectURL(runtime.localVideo.objectUrl);
+        registerLessonRuntime(lesson.id, { ...runtime, localVideo: { ...runtime.localVideo, objectUrl: URL.createObjectURL(runtime.localVideo.blob) } });
+      }
+    }
     if (playlist) setSavedPlaylist({ ...playlist, openedLessonId: lesson.id });
     const lastOpenedAt = new Date().toISOString();
     setLessons((current) => current.map((item) => item.id === lesson.id ? { ...item, lastOpenedAt } : item));
     router.push(`/learn/${lesson.id}`);
   }
 
-  function createLesson(sourceType: LessonRecord["sourceType"], title: string, source: string, sourceUrl?: string, captionSourceUrl?: string, language = settings.sourceLanguage, generatedFromAudio = false): LessonRecord {
-    const lesson = { id: `lesson-${Date.now()}`, title, source, sourceType, sourceUrl, captionSourceUrl, language, sourceLanguage: language, targetLanguage: settings.targetLanguage, generatedFromAudio, createdAt: new Date().toISOString() };
+  function createLesson(sourceType: LessonRecord["sourceType"], title: string, source: string, sourceUrl?: string, captionSourceUrl?: string, language = settings.sourceLanguage, generatedFromAudio = false, localPlaybackOnly = false): LessonRecord {
+    const lesson = { id: `lesson-${Date.now()}`, title, source, sourceType, sourceUrl, captionSourceUrl, language, sourceLanguage: language, targetLanguage: settings.targetLanguage, generatedFromAudio, localPlaybackOnly, createdAt: new Date().toISOString() };
     setLessons((current) => [lesson, ...current]);
     return lesson;
   }
@@ -123,6 +139,7 @@ export default function LearningLibrary() {
     event.preventDefault();
     if (preparingLessonRef.current) return;
     setPasteSelection(undefined);
+    setAudioSelection(undefined);
     setOfferLocalVideo(false);
     setFailedVideoId(null);
     const playlist = parseYouTubePlaylistUrl(youtubeUrl);
@@ -143,6 +160,7 @@ export default function LearningLibrary() {
     }
     const publisher = findPublisherLesson(parsed.videoId);
     setPasteSelection(undefined);
+    setAudioSelection(undefined);
     if (playlist) setSavedPlaylist({ ...playlist, openedLessonId: undefined });
     setFailedPlaylist(playlist);
     preparingLessonRef.current = true;
@@ -158,7 +176,7 @@ export default function LearningLibrary() {
         lesson.sourceUrl && parseYouTubeUrl(lesson.sourceUrl)?.videoId === parsed.videoId);
       for (const lesson of matches) {
         const runtime = getLessonRuntime(lesson.id) ?? await hydrateLessonRuntime(lesson.id).catch(() => undefined);
-        if (runtime?.cues?.length) {
+        if (lesson.localPlaybackOnly ? !!runtime?.localVideo?.blob && lesson.sourceLanguage === settings.sourceLanguage : !!runtime?.cues?.length) {
           saveAudioJob(jobKey);
           openLesson(lesson, playlist);
           return;
@@ -215,7 +233,7 @@ export default function LearningLibrary() {
       setPreparationMessage("Đang tạo bài học từ lời thoại…");
       const tag = language?.toLowerCase() ?? "";
       const captionLanguage = captionLanguages[tag] ?? captionLanguages[tag.split("-")[0]] ?? language;
-      const existing = matches[0];
+      const existing = matches.find(item => !item.localPlaybackOnly);
       const lesson = existing ?? createLesson(
         "youtube", publisher?.title ?? "Video YouTube", publisher?.publisher ?? "YouTube",
         `https://www.youtube.com/watch?v=${parsed.videoId}`, publisher?.sourceUrl, captionLanguage, generatedFromAudio,
@@ -239,6 +257,7 @@ export default function LearningLibrary() {
 
   function openPaste(videoId: string, playlist?: PlaylistSession) {
     if (preparingLessonRef.current) return;
+    setAudioSelection(undefined);
     setPasteSelection({ videoId, playlist });
   }
 
@@ -256,6 +275,28 @@ export default function LearningLibrary() {
     setPasteSelection(undefined);
     setFailedVideoId(null);
     setOfferLocalVideo(false);
+    openLesson(lesson, playlist);
+  }
+
+  function openLocalAudio(videoId: string, playlist?: PlaylistSession) {
+    if (preparingLessonRef.current) return;
+    setPasteSelection(undefined);
+    setAudioPermission(false);
+    setAudioSelection({ videoId, playlist });
+  }
+
+  function importLinkedAudio(file: File) {
+    if (!audioSelection || !audioPermission || preparingLessonRef.current) return;
+    const invalid = validateLocalVideoFile(file);
+    if (invalid) { setError(invalid); return; }
+    const { videoId, playlist } = audioSelection;
+    const lesson = createLesson("youtube", findPublisherLesson(videoId)?.title ?? (file.name.replace(/\.[^.]+$/, "") || "Video YouTube"),
+      "YouTube · Tệp trên thiết bị", `https://www.youtube.com/watch?v=${videoId}`, undefined, settings.sourceLanguage, false, true);
+    registerLessonRuntime(lesson.id, { localVideo: { fileName: file.name, blob: file, objectUrl: URL.createObjectURL(file) } });
+    saveAudioJob(audioJobPrefix + videoId);
+    setAudioSelection(undefined);
+    setAudioPermission(false);
+    setError("");
     openLesson(lesson, playlist);
   }
 
@@ -323,11 +364,12 @@ export default function LearningLibrary() {
         <section className="learn-import-grid" aria-label="Create a lesson">
           <form className="learn-import-card learn-import-youtube" onSubmit={importYouTube}>
             <div className="learn-import-icon"><Play size={20} /></div><div><span className="page-eyebrow">YOUTUBE</span><h2>Dán link video hoặc playlist để học</h2><p>LinguaFlow tìm phụ đề có sẵn rồi mở bài học.</p></div>
-            <label className="learn-url-field"><Search size={16} /><input value={youtubeUrl} onChange={(event) => { setYoutubeUrl(event.target.value); setPlaylistId(null); setFailedVideoId(null); setFailedPlaylist(undefined); setPasteSelection(undefined); setOfferLocalVideo(false); setError(""); }} disabled={preparingLesson || readingSubtitles} placeholder="https://www.youtube.com/watch?v=..." aria-label="YouTube video URL" /></label>
+            <label className="learn-url-field"><Search size={16} /><input value={youtubeUrl} onChange={(event) => { setYoutubeUrl(event.target.value); setPlaylistId(null); setFailedVideoId(null); setFailedPlaylist(undefined); setPasteSelection(undefined); setAudioSelection(undefined); setOfferLocalVideo(false); setError(""); }} disabled={preparingLesson || readingSubtitles} placeholder="https://www.youtube.com/watch?v=..." aria-label="YouTube video URL" /></label>
             <button className="primary-button" type="submit" disabled={preparingLesson || readingSubtitles}><Play size={15} /> {preparingLesson ? "Đang chuẩn bị bài…" : "Bắt đầu học"}</button>
             {directVideo && !playlistId && <button className="secondary-button" type="button" disabled={preparingLesson || readingSubtitles} onClick={() => openPaste(directVideo.videoId)}>
               Dán bản chép lời thay vì tìm phụ đề
             </button>}
+            {directVideo && !playlistId && <button className="secondary-button" type="button" disabled={preparingLesson || readingSubtitles} onClick={() => openLocalAudio(directVideo.videoId)}>Tạo phụ đề từ tệp âm thanh/video của bạn</button>}
             <details>
               <summary>Chọn một video để học ngay</summary>
               <ul>
@@ -369,8 +411,8 @@ export default function LearningLibrary() {
           </div>
         </section>
         {playlistId && <YouTubePlaylistPicker key={playlistId} playlistId={playlistId} preparing={preparingLesson || readingSubtitles}
-          onSelectionChange={() => { setFailedVideoId(null); setFailedPlaylist(undefined); setPasteSelection(undefined); setOfferLocalVideo(false); setError(""); }}
-          onSelect={(videoId, session) => void prepareYouTubeLesson(`https://www.youtube.com/watch?v=${videoId}`, session)} onPaste={openPaste} />}
+          onSelectionChange={() => { setFailedVideoId(null); setFailedPlaylist(undefined); setPasteSelection(undefined); setAudioSelection(undefined); setOfferLocalVideo(false); setError(""); }}
+          onSelect={(videoId, session) => void prepareYouTubeLesson(`https://www.youtube.com/watch?v=${videoId}`, session)} onPaste={openPaste} onLocalAudio={openLocalAudio} />}
         {!playlistId && playlistSession && playlistEntry && (
           <section className="content-card youtube-playlist-picker" aria-label="Danh sách học đã lưu">
             <h2>Tiếp tục danh sách học</h2>
@@ -379,7 +421,7 @@ export default function LearningLibrary() {
               <label htmlFor="saved-playlist-video">Video tiếp theo muốn học</label>
               <select id="saved-playlist-video" value={playlistEntry.index} disabled={preparingLesson || readingSubtitles} onChange={event => {
                 setSavedPlaylist(selectPlaylistEntry(playlistSession, Number(event.target.value)));
-                setFailedVideoId(null); setFailedPlaylist(undefined); setPasteSelection(undefined); setOfferLocalVideo(false); setError("");
+                setFailedVideoId(null); setFailedPlaylist(undefined); setPasteSelection(undefined); setAudioSelection(undefined); setOfferLocalVideo(false); setError("");
               }}>
                 {playlistSession.entries.map(entry => <option key={entry.index} value={entry.index}>Video {entry.index + 1}/{playlistSession.total} · {entry.id}</option>)}
               </select>
@@ -389,10 +431,11 @@ export default function LearningLibrary() {
               Mở bài video {playlistEntry.index + 1}/{playlistSession.total}
             </button>
             <button type="button" className="secondary-button" disabled={preparingLesson || readingSubtitles} onClick={() => openPaste(playlistEntry.id, playlistSession)}>Dán bản chép lời cho video đã chọn</button>
+            <button type="button" className="secondary-button" disabled={preparingLesson || readingSubtitles} onClick={() => openLocalAudio(playlistEntry.id, playlistSession)}>Tạo phụ đề từ tệp của video đã chọn</button>
             <button type="button" className="secondary-button" disabled={preparingLesson || readingSubtitles} onClick={() => {
               setYoutubeUrl(`https://www.youtube.com/playlist?list=${playlistSession.playlistId}`);
               setPlaylistId(playlistSession.playlistId);
-              setFailedVideoId(null); setFailedPlaylist(undefined); setPasteSelection(undefined); setOfferLocalVideo(false); setError("");
+              setFailedVideoId(null); setFailedPlaylist(undefined); setPasteSelection(undefined); setAudioSelection(undefined); setOfferLocalVideo(false); setError("");
             }}>Cập nhật danh sách từ YouTube</button>
           </section>
         )}
@@ -417,8 +460,21 @@ export default function LearningLibrary() {
         {pasteSelection && <TranscriptPasteForm key={pasteSelection.videoId + ":" + (pasteSelection.playlist?.selectedIndex ?? "direct")}
           videoId={pasteSelection.videoId} sourceLanguage={settings.sourceLanguage} disabled={preparingLesson || readingSubtitles}
           onImport={importPastedTranscript} onCancel={() => setPasteSelection(undefined)} />}
-        {offerLocalVideo && !preparingLesson && (
-          <button className="secondary-button" type="button" disabled={preparingLesson || readingSubtitles} onClick={() => localVideoInput.current?.click()}>
+        {audioSelection && <section ref={audioFormRef} tabIndex={-1} className="content-card" aria-label="Tạo phụ đề từ tệp cho video YouTube">
+          <h2>Tạo phụ đề từ tệp của video đã chọn</h2>
+          <p>Liên kết: <a href={`https://www.youtube.com/watch?v=${audioSelection.videoId}`} target="_blank" rel="noreferrer">{audioSelection.videoId}</a>. AI sẽ nghe tệp trên thiết bị của bạn, không tự tải âm thanh từ YouTube. Mốc giờ chỉ áp dụng cho tệp này, không đồng bộ với trình phát YouTube.</p>
+          <label><input type="checkbox" checked={audioPermission} onChange={event => setAudioPermission(event.target.checked)} /> Tôi có quyền sử dụng tệp này và đây là nội dung tôi muốn học.</label>
+          <div className="learn-file-actions">
+            <label className="secondary-button focus-within:outline-2"><Upload size={15} aria-hidden="true" /> Chọn tệp cho video này
+              <input aria-label="Chọn tệp cho video này" type="file" className="sr-only" accept="video/*,audio/*,.mp4,.webm,.ogg,.mov,.m4v,.mp3,.wav,.m4a,.aac" disabled={!audioPermission || preparingLesson || readingSubtitles} onChange={event => {
+                const file = event.target.files?.[0]; if (file) importLinkedAudio(file); event.currentTarget.value = "";
+              }} />
+            </label>
+            <button type="button" className="secondary-button" onClick={() => { setAudioSelection(undefined); setAudioPermission(false); }}>Hủy chọn tệp</button>
+          </div>
+        </section>}
+        {offerLocalVideo && !preparingLesson && failedVideoId && (
+          <button className="secondary-button" type="button" disabled={preparingLesson || readingSubtitles} onClick={() => openLocalAudio(failedVideoId, failedPlaylist)}>
             Chọn video hoặc âm thanh trên máy để tạo phụ đề
           </button>
         )}
