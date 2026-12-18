@@ -63,7 +63,7 @@ try {
  const legacy=notebook.locator('article').filter({hasText:'A candidate applies.'});
  await legacy.getByText('Chưa có nghĩa để ôn tập',{exact:true}).first().waitFor();
  const phraseRow=notebook.locator('article').filter({hasText:lines[0]});
- await phraseRow.getByText('lưu lượng mạng',{exact:true}).waitFor();
+ await phraseRow.locator('.vocab-answer > strong').filter({hasText:'lưu lượng mạng'}).waitFor();
  const btn=phraseRow.getByText('Chỉnh nghĩa',{exact:true}); await btn.scrollIntoViewIfNeeded(); const bounds=await btn.boundingBox(); assert(bounds&&bounds.x>=0&&bounds.x+bounds.width<=391);
  await btn.click(); await phraseRow.getByLabel('Nghĩa của network traffic').fill('lưu lượng mạng máy tính'); await phraseRow.getByRole('button',{name:'Lưu nghĩa'}).click();
  await phraseRow.locator('.vocab-answer > strong').filter({hasText:'lưu lượng mạng máy tính'}).waitFor();
