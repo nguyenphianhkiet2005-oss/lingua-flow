@@ -1,13 +1,15 @@
-// Real NASA-hosted MP4 and real publisher captions; no media or API fixture.
+// Real NASA-hosted WebM and real publisher captions; no media or API fixture.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
 const base = process.env.LINGUAFLOW_TEST_URL || 'http://localhost:3000';
-const browser = await chromium.launch({headless:true});
+const browser = await chromium.launch({headless:true,channel:"chromium"});
 try {
   const page = await browser.newPage({viewport:{width:390,height:844}, reducedMotion:'reduce',colorScheme:'dark'});
   // Simulate YouTube being unavailable without replacing the actual NASA media.
   await page.route('https://www.youtube.com/**', route => route.abort());
+  page.on('response', r=>{if(r.url().includes('assets.science.nasa.gov')) console.log('Media response',r.status(),r.url());});
+  page.on('requestfailed', r=>{if(r.url().includes('assets.science.nasa.gov')) console.log('Media failed',r.failure(),r.url());});
   await page.goto(base + '/learn');
   await page.getByLabel('Ngôn ngữ học', {exact:true}).selectOption('English');
   await page.getByLabel('Ngôn ngữ giải thích').selectOption('Vietnamese');
@@ -26,7 +28,10 @@ try {
   await page.waitForFunction(() => {
     const v = document.querySelector('video.imported-video');
     return v?.readyState >= 1 && Number.isFinite(v.duration);
-  },null,{timeout:90000});
+  },null,{timeout:45000}).catch(async error=>{
+    console.log('Media state',await video.evaluate(v=>({readyState:v.readyState,networkState:v.networkState,error:v.error?.message,canPlay:v.canPlayType('video/webm'),src:v.currentSrc})));
+    throw error;
+  });
   const duration = await video.evaluate(v=>v.duration);
   assert(duration > cues.at(-1).endMs / 1000 - 1, 'publisher captions must fit actual media');
   await video.evaluate(v=>{v.muted=true;});
@@ -44,6 +49,6 @@ try {
   await page.locator('iframe[title="Imported YouTube video"]').waitFor();
   assert.equal(await video.count(),0);
   assert.equal(await page.locator('button.transcript-item').count(), cues.length);
-  console.log('LIVE publisher MP4: NASA duration '+duration+'s; '+cues.length+' live cues; real time advanced to '+played+'s after selecting cue 3; switch back and mobile layout passed.');
+  console.log('LIVE publisher WebM: NASA duration '+duration+'s; '+cues.length+' live cues; real time advanced to '+played+'s after selecting cue 3; switch back and mobile layout passed.');
   await page.close();
 } finally { await browser.close(); }

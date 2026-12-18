@@ -34,7 +34,7 @@ export function findPublisherPlayback(videoId: string) {
   return {
     sourceUrl: nasaMoonLesson.sourceUrl,
     title: nasaMoonLesson.title,
-    mediaUrl: "https://assets.science.nasa.gov/content/dam/science/cds/svs/a010000/a014300/a014383/14383_LunarDiscoveriesLRO_YouTubeHD.mp4",
+    mediaUrl: "https://assets.science.nasa.gov/content/dam/science/cds/svs/a010000/a014300/a014383/14383_LunarDiscoveriesLRO_YouTubeHD.webm",
   };
 }
 

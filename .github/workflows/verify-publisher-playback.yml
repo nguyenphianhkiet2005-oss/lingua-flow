@@ -24,6 +24,11 @@ jobs:
       - run: npm run build
       - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.55.0
       - run: npx playwright install --with-deps chromium
+      - run: command -v espeak || (sudo apt-get update && sudo apt-get install -y espeak)
+      - run: |
+          for ext in mp4 webm; do
+            curl -sS -L --max-time 15 --max-filesize 1048576 --range 0-1023 -o /dev/null -D - "https://assets.science.nasa.gov/content/dam/science/cds/svs/a010000/a014300/a014383/14383_LunarDiscoveriesLRO_YouTubeHD.$ext" || true
+          done
       - run: |
           npm run start > /tmp/linguaflow.log 2>&1 &
           for i in $(seq 1 30); do
