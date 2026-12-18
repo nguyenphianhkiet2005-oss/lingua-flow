@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Award, Clock3, Flame, Play, TrendingUp, Trophy, Volume2 } from "lucide-react";
 import { initialDailyGoal, initialHistory, initialSavedSentences, initialVocabulary, STORAGE_KEYS, type DailyGoalSettings, type ReviewEvent } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
+import { hasVocabularyAnswer } from "../lib/savedVocabulary";
 import { hasSavedSentenceAnswer } from "../lib/savedSentences";
 import { getRecentActivityMinutes } from "../lib/progress";
 import { calculateRecallRate, calculateReviewStreak, countReviewStatuses, getReviewsOnDay } from "../../lib/learning/metrics";
@@ -28,7 +29,7 @@ export default function DashboardPage() {
   const [sentences] = usePersistentState(STORAGE_KEYS.savedSentences, initialSavedSentences);
   const [reviewEvents] = usePersistentState<ReviewEvent[]>(STORAGE_KEYS.reviewEvents, []);
   const [dailyGoal, setDailyGoal] = usePersistentState<DailyGoalSettings>(STORAGE_KEYS.dailyGoal, initialDailyGoal);
-  const userVocabulary = vocabulary.filter((item) => !item.isSample);
+  const userVocabulary = vocabulary.filter((item) => !item.isSample && hasVocabularyAnswer(item));
   const userHistory = history.filter((session) => !session.isSample);
   const totalMinutes = userHistory.reduce((total, session) => total + session.durationMinutes, 0);
   const recentWords = userVocabulary.slice(0, 4);
@@ -60,7 +61,7 @@ export default function DashboardPage() {
 
       <section className="stats-grid">
         <article className="stat-card"><span className="stat-icon indigo"><Clock3 size={18}/></span><div><span>Total learning time</span><strong>{Math.floor(totalMinutes / 60)}h {totalMinutes % 60}m</strong><small>Based on recorded sessions</small></div></article>
-        <article className="stat-card"><span className="stat-icon violet"><TrendingUp size={18}/></span><div><span>Words saved</span><strong>{userVocabulary.length}</strong><small>Sample terms excluded</small></div></article>
+        <article className="stat-card"><span className="stat-icon violet"><TrendingUp size={18}/></span><div><span>Words saved</span><strong>{userVocabulary.length}</strong><small>Only words with a saved meaning</small></div></article>
         <article className="stat-card"><span className="stat-icon green"><Play size={18}/></span><div><span>Reviews today</span><strong>{reviewsToday}</strong><small>Target: {dailyGoal.dailyReviewTarget}</small></div></article>
         <article className="stat-card"><span className="stat-icon orange"><Flame size={18}/></span><div><span>Review streak</span><strong>{currentStreak} days</strong><small>Calculated from review events</small></div></article>
         <article className="stat-card"><span className="stat-icon indigo"><TrendingUp size={18}/></span><div><span>Recall rate</span><strong>{recallRate}%</strong><small>Good, hard, and easy ratings</small></div></article>

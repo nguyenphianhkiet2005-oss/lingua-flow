@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { hasVocabularyAnswer } from "./lib/savedVocabulary";
 import { SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { initialHistory, initialSavedSentences, initialSettings, initialVocabulary, languages, STORAGE_KEYS, type LearningSession, type SavedSentence, type VocabularyItem } from "./lib/demoData";
@@ -67,7 +68,7 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
   const savedSentence = savedSentences.find((item) => matchingSavedSentence(item, { lessonId, sourceText: selectedSentence, language: sourceLanguage, targetLanguage }));
   const savedContextSentence = sentenceContext && savedSentences.find((item) => matchingSavedSentence(item, { lessonId, sourceText: sentenceContext.text, language: sourceLanguage, targetLanguage }));
   const sentenceSaved = !!savedSentence;
-  const learnedVocabulary = savedWords.filter((item) => !item.isSample && item.language === sourceLanguage).map((item) => item.word.toLocaleLowerCase());
+  const learnedVocabulary = savedWords.filter((item) => !item.isSample && hasVocabularyAnswer(item) && item.language === sourceLanguage).map((item) => item.word.toLocaleLowerCase());
 
   useEffect(() => {
     if (!playing || !isDemoLesson) return;

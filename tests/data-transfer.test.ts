@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { hasSavedSentenceAnswer, matchingSavedSentence, savedSentenceAnswer, upsertSavedSentence } from "../src/app/lib/savedSentences.ts";
+import { hasVocabularyAnswer, matchesStudyVocabulary, studyPhraseOptions, upsertStudyVocabulary, usableWordSuggestion, vocabularyAnswer } from "../src/app/lib/savedVocabulary.ts";
+import type { VocabularyItem } from "../src/app/lib/demoData.ts";
 import { createDataExport, parseDataImport } from "../src/app/lib/dataTransfer.ts";
 
 test("round-trips saved sentences in a versioned export", () => {
@@ -55,4 +57,36 @@ test("saved sentence correction preserves identity, review evidence and language
   assert(!matchingSavedSentence(base,differentPair));
   assert.equal(upsertSavedSentence(updated,differentPair).length,2);
   assert.equal(base.translation,"Translation unavailable in local-only mode.");
+});
+
+test("word meaning filters legacy placeholders without deleting records", () => {
+  const placeholder = "Candidate noun: local engine found the term in the selected sentence; a dictionary definition is not bundled.";
+  assert.equal(vocabularyAnswer({translation: placeholder}), "");
+  assert(!hasVocabularyAnswer({translation:""}));
+  assert(hasVocabularyAnswer({translation:"tường lửa"}));
+  assert(!usableWordSuggestion("Kính kính kính kính"));
+  assert(!usableWordSuggestion(" ".repeat(4)));
+  assert(usableWordSuggestion("lưu lượng mạng"));
+});
+
+test("word and phrase identities retain context, pair and review history", () => {
+  const item: VocabularyItem = {id:"bank1",word:"bank",translation:"bờ",meaning:"bờ",pronunciation:"",partOfSpeech:"Từ",example:"We sat by the river bank.",exampleTranslation:"",source:"Fixture",language:"English",targetLanguage:"Vietnamese",difficulty:"Intermediate",dateSaved:"2026-12-18T00:00:00Z",lessonId:"lesson1",sourceCueId:"cue1",reviewState:{status:"learning",dueAt:"2026-12-19T00:00:00Z",reviewCount:2,intervalDays:1,easeFactor:2.5} as VocabularyItem["reviewState"]};
+  const edit = {...item,id:"new",translation:"bờ sông",translationOrigin:"learner" as const};
+  assert(matchesStudyVocabulary(item,edit));
+  const changed = upsertStudyVocabulary([item],edit);
+  assert.equal(changed[0].id,"bank1");
+  assert.equal(changed[0].translation,"bờ sông");
+  assert.deepEqual(changed[0].reviewState,item.reviewState);
+  assert.equal(upsertStudyVocabulary(changed,{...edit,id:"bank2",example:"The bank approved the loan.",sourceCueId:"cue2",translation:"ngân hàng"}).length,2);
+  assert.equal(upsertStudyVocabulary(changed,{...edit,id:"bank3",targetLanguage:"French"}).length,2);
+  assert.deepEqual(parseDataImport({app:"linguaflow",version:1,data:{vocabulary:changed,history:[],settings:{}}}).data.vocabulary,changed);
+});
+
+test("phrase choices use exact contiguous source words and never cross punctuation", () => {
+  const options = studyPhraseOptions("The firewall blocks unauthorized network traffic.", "network");
+  assert(options.includes("network traffic"));
+  assert(options.includes("unauthorized network traffic"));
+  assert(!options.includes("firewall network"));
+  assert(!studyPhraseOptions("We saw a bank, then left.", "bank").includes("bank, then"));
+  assert(studyPhraseOptions("The Bank is open.", "bank").includes("The Bank"));
 });

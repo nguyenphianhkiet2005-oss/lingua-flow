@@ -7,6 +7,7 @@ import Link from "next/link";
 import { initialSavedSentences, initialVocabulary, languages, STORAGE_KEYS, type SavedSentence, type VocabularyItem } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
 import { savedSentenceAnswer, savedSentenceOrigin } from "../lib/savedSentences";
+import { vocabularyAnswer, vocabularyOrigin } from "../lib/savedVocabulary";
 import { getReviewStatus } from "../../lib/learning/scheduling";
 
 export default function VocabularyPage() {
@@ -34,7 +35,8 @@ export default function VocabularyPage() {
     return [...matches].sort((a, b) => {
       if (sortMode === "review-count") return (b.reviewState?.reviewCount ?? 0) - (a.reviewState?.reviewCount ?? 0);
       if (sortMode === "next-review") return new Date(a.reviewState?.dueAt ?? 0).getTime() - new Date(b.reviewState?.dueAt ?? 0).getTime();
-      const order = a.id.localeCompare(b.id);
+      const aDate = Date.parse(a.dateSaved), bDate = Date.parse(b.dateSaved);
+      const order = Number.isFinite(aDate) && Number.isFinite(bDate) ? aDate - bDate : a.id.localeCompare(b.id);
       return sortMode === "oldest" ? order : -order;
     });
   }, [words, query, language, difficulty, reviewStatus, sortMode, now]);
@@ -62,7 +64,7 @@ export default function VocabularyPage() {
     const data = new FormData(event.currentTarget);
     const word = String(data.get("word") ?? "").trim();
     const translation = String(data.get("translation") ?? "").trim();
-    if (!word || !translation) {
+    if (!word || !vocabularyAnswer({translation})) {
       setFormError("Enter both a word and its translation.");
       return;
     }
@@ -70,6 +72,8 @@ export default function VocabularyPage() {
       id: `${word.toLowerCase().replace(/\s+/g, "-")}-${Date.now()}`,
       word,
       translation,
+      translationOrigin: "learner",
+      targetLanguage: String(data.get("targetLanguage") ?? "Vietnamese"),
       pronunciation: String(data.get("pronunciation") ?? "").trim() || "Not added",
       partOfSpeech: "Saved word",
       meaning: translation,
@@ -106,6 +110,7 @@ export default function VocabularyPage() {
           <label>Translation<input name="translation" required placeholder="Meaning in your language"/></label>
           <label>Pronunciation<input name="pronunciation" placeholder="Optional"/></label>
           <label>Language<select name="language" defaultValue="English">{languages.map((item) => <option key={item}>{item}</option>)}</select></label>
+          <label>Translation language<select name="targetLanguage" defaultValue="Vietnamese">{languages.map(item => <option key={item}>{item}</option>)}</select></label>
           <div className="form-message">{formError}</div>
           <button className="primary-button" type="submit">Save word</button>
         </form>
@@ -122,11 +127,24 @@ export default function VocabularyPage() {
         {!ready ? <div className="empty-state"><strong>Loading vocabulary…</strong></div> : filtered.length ? filtered.map((item) => (
           <article className={item.learned ? "vocab-row learned" : "vocab-row"} key={item.id}>
             <div className="vocab-word"><button onClick={() => pronounce(item.word)} aria-label={`Pronounce ${item.word}`}><Volume2 size={14}/></button><div><strong>{item.word}</strong><small>{item.pronunciation}</small></div></div>
-            <div><strong>{item.translation}</strong><small>{item.example || item.partOfSpeech}</small></div>
+            <div className="vocab-answer"><strong>{vocabularyAnswer(item) || "Chưa có nghĩa để ôn tập"}</strong><small>{item.example || item.partOfSpeech}</small><small>{vocabularyOrigin(item)}{item.targetLanguage ? ` · ${item.language} → ${item.targetLanguage}` : " · Chưa ghi nhận ngôn ngữ đích"}</small>
+              {!item.isSample && <details className="sentence-answer-editor"><summary className="secondary-button">Chỉnh nghĩa</summary>
+                <form className="sentence-answer-form" onSubmit={event => {
+                  event.preventDefault();
+                  const answer = String(new FormData(event.currentTarget).get("meaning") ?? "").trim();
+                  if (answer && answer.length <= 1000 && vocabularyAnswer({translation:answer})) {
+                    setWords(current => current.map(word => word.id === item.id ? {...word, translation: answer, meaning: answer, translationOrigin: answer === vocabularyAnswer(word) ? word.translationOrigin : "learner"} : word));
+                  }
+                }}>
+                  <label>Nghĩa của {item.word}<textarea name="meaning" defaultValue={vocabularyAnswer(item)} required maxLength={1000} rows={2}/></label>
+                  <button className="secondary-button" type="submit">Lưu nghĩa</button>
+                </form>
+              </details>}
+            </div>
             <div><span className={`level-pill ${item.difficulty.toLowerCase()}`}>{item.difficulty}</span></div>
-            <div><strong>{item.source}</strong><small>{item.dateSaved}</small></div>
+            <div><strong>{item.source}</strong><small>{/^\d{4}-\d{2}-\d{2}T/.test(item.dateSaved) ? item.dateSaved.slice(0,10) : item.dateSaved}</small></div>
             <div className="row-actions">
-              <button title={item.learned ? "Mark not learned" : "Mark learned"} aria-label={item.learned ? `Unmark ${item.word} as learned` : `Mark ${item.word} learned`} onClick={() => setWords((current) => current.map((word) => word.id === item.id ? {...word, learned: !word.learned} : word))}><Check size={16}/></button>
+              <button title={item.learned ? "Mark not learned" : "Mark learned"} aria-label={item.learned ? `Unmark ${item.word} as learned` : `Mark ${item.word} learned`} disabled={!vocabularyAnswer(item)} onClick={() => setWords((current) => current.map((word) => word.id === item.id ? {...word, learned: !word.learned} : word))}><Check size={16}/></button>
               <button title="Delete" aria-label={`Delete ${item.word}`} onClick={() => window.confirm(`Delete ${item.word}?`) && setWords((current) => current.filter((word) => word.id !== item.id))}><Trash2 size={16}/></button>
             </div>
           </article>
