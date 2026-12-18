@@ -94,7 +94,7 @@ try {
  await legacy.getByText('Chỉnh bản dịch',{exact:true}).click();
  await legacy.getByLabel('Bản dịch của câu '+cases[5][0]).fill(cases[5][1]);
  await legacy.getByRole('button',{name:'Lưu chỉnh sửa'}).click();
- await legacy.getByText(cases[5][1],{exact:true}).waitFor();
+ await legacy.locator('small').filter({hasText:cases[5][1]}).waitFor();
  assert.equal(await legacy.getByText(/tạm không đưa vào ôn tập/).count(),0);
  await page.goto(base+'/review');
  await page.getByText(/Câu có bản dịch mô hình cần kiểm tra thuật ngữ/).waitFor({state:'hidden'});
