@@ -29,3 +29,10 @@ try {
  await model.dispose();
 }catch(e){console.log('FAIL',id,String(e))}
 }
+
+const model=await pipeline('translation','Xenova/m2m100_418M',{dtype:'q8',device:'cpu',revision:'9c374f0b7aca709787cea97b047bfbbd1559d177'});
+for(const [source,reference] of cases) {
+ const [r]=await model(source,{src_lang:'en',tgt_lang:'vi'});
+ console.log('SAMPLE '+JSON.stringify({id:'Xenova/m2m100_418M',prefix:'',source,reference,raw:r.translation_text}));
+}
+await model.dispose();
