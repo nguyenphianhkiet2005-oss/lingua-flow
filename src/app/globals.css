@@ -2413,7 +2413,7 @@ html, body { background: var(--lf-bg); color: var(--lf-text); }
 .flashcard-context { overflow-wrap: anywhere; max-width: 100%; }
 @media (max-width: 600px) {
   .vocab-row { grid-template-columns: minmax(0, 1fr) 72px; }
-  .vocab-row > .vocab-answer { display: block; grid-column: 1 / -1; grid-row: 2; }
+  .vocab-row > div.vocab-answer:nth-child(2) { display: block; grid-column: 1 / -1; grid-row: 2; }
   .vocab-row > .row-actions { grid-column: 2; grid-row: 1; }
 }
 .flashcard-context { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; padding-inline: 12px; }

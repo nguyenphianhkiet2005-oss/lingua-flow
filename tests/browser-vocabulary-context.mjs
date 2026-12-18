@@ -66,7 +66,7 @@ try {
  await phraseRow.getByText('lưu lượng mạng',{exact:true}).waitFor();
  const btn=phraseRow.getByText('Chỉnh nghĩa',{exact:true}); await btn.scrollIntoViewIfNeeded(); const bounds=await btn.boundingBox(); assert(bounds&&bounds.x>=0&&bounds.x+bounds.width<=391);
  await btn.click(); await phraseRow.getByLabel('Nghĩa của network traffic').fill('lưu lượng mạng máy tính'); await phraseRow.getByRole('button',{name:'Lưu nghĩa'}).click();
- await phraseRow.getByText('lưu lượng mạng máy tính',{exact:true}).waitFor();
+ await phraseRow.locator('.vocab-answer > strong').filter({hasText:'lưu lượng mạng máy tính'}).waitFor();
  await page.setViewportSize({width:1280,height:844}); await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
  await page.goto(base+'/review');
  await page.getByText('Từ chưa có nghĩa không được đưa vào ôn tập.',{exact:false}).waitFor();
@@ -86,7 +86,7 @@ try {
  assert(cards.some(([w,c,a])=>w==='bank'&&c===lines[3]&&a==='ngân hàng'));
  await page.goto(base+'/vocabulary');
  await legacy.getByText('Chỉnh nghĩa',{exact:true}).click(); await legacy.getByLabel('Nghĩa của candidate').fill('ứng viên'); await legacy.getByRole('button',{name:'Lưu nghĩa'}).click();
- await legacy.getByText('ứng viên',{exact:true}).waitFor();
+ await legacy.locator('.vocab-answer > strong').filter({hasText:'ứng viên'}).waitFor();
  await page.goto(base+'/review');
  await page.getByText('5 due · 0 reviewed this session',{exact:true}).waitFor();
  console.log('Legacy placeholder excluded, recovered in notebook; real word/phrase inference, context-separated answers and navigation persistence verified.');
