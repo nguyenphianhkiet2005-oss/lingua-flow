@@ -24,6 +24,15 @@ export function parseYouTubePlaylistUrl(value: string): string | null {
   }
 }
 
+export type YouTubePlaylistEntry = { id: string; index: number };
+
+export function readYouTubePlaylistSelection(ids: unknown, position: number): { entries: YouTubePlaylistEntry[]; selectedIndex: number | null; total: number } {
+  if (!Array.isArray(ids)) return { entries: [], selectedIndex: null, total: 0 };
+  const entries = ids.flatMap((id, index) => typeof id === "string" && /^[a-zA-Z0-9_-]{11}$/.test(id) ? [{ id, index }] : []);
+  const selectedIndex = entries.find((entry) => entry.index === position)?.index ?? entries[0]?.index ?? null;
+  return { entries, selectedIndex, total: ids.length };
+}
+
 export function parseYouTubeUrl(value: string): YouTubeSource | null {
   try {
     const url = new URL(value.trim());

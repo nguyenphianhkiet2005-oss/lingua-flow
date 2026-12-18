@@ -1,0 +1,36 @@
+name: Verify playlist selection
+on:
+  push:
+    branches: [research/verify-playlist-selection]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run lint
+      - run: npx next typegen
+      - run: npx tsc --noEmit --incremental false
+      - run: git diff --check HEAD^ HEAD
+      - run: npm run build
+      - run: |
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - run: |
+          npm run start > /tmp/linguaflow.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/learn >/dev/null; then break; fi
+            sleep 2
+          done
+          node tests/browser-youtube-playlist.mjs
+          node tests/browser-youtube-player.mjs

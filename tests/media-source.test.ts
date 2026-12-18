@@ -3,7 +3,7 @@ import test from "node:test";
 import { readSubtitleImport } from "../src/lib/media/subtitle-import.ts";
 import { loadPublisherCaptions } from "../src/lib/media/publisher-captions.ts";
 import { findPublisherLesson, nasaMoonLesson, publisherLessons } from "../src/lib/media/publisher-lessons.ts";
-import { MAX_LOCAL_VIDEO_BYTES, parseYouTubePlaylistUrl, parseYouTubeUrl, validateLocalVideoFile } from "../src/lib/media/source.ts";
+import { MAX_LOCAL_VIDEO_BYTES, parseYouTubePlaylistUrl, parseYouTubeUrl, readYouTubePlaylistSelection, validateLocalVideoFile } from "../src/lib/media/source.ts";
 
 test("recognizes a playlist while preserving watch links within a playlist", () => {
   const list = "PLG49S3nxzAnl4QDVqK-hOnoqcSKEIDDuv";
@@ -123,4 +123,15 @@ test("publisher loader tries official SRT when VTT is missing, invalid or unavai
 test("publisher loader rejects invalid or oversized captions in both formats", async () => {
   await assert.rejects(() => loadPublisherCaptions(nasaMoonLesson, async () => new Response("<html>unavailable</html>")), /unavailable/);
   await assert.rejects(() => loadPublisherCaptions(nasaMoonLesson, async () => new Response("a".repeat(250001))), /unavailable/);
+});
+
+test("playlist selection keeps original positions and ignores malformed video IDs", () => {
+  const ids = ["vUQAc0RYjzc", "invalid", "eigL8om7ulM", "vUQAc0RYjzc"];
+  assert.deepEqual(readYouTubePlaylistSelection(ids, 2), {
+    entries: [{ id: ids[0], index: 0 }, { id: ids[2], index: 2 }, { id: ids[3], index: 3 }],
+    selectedIndex: 2, total: 4,
+  });
+  for (const position of [-1, 1, 44, NaN, 1.5]) assert.equal(readYouTubePlaylistSelection(ids, position).selectedIndex, 0);
+  assert.deepEqual(readYouTubePlaylistSelection(undefined, -1), { entries: [], selectedIndex: null, total: 0 });
+  assert.deepEqual(readYouTubePlaylistSelection(["bad"], 0), { entries: [], selectedIndex: null, total: 1 });
 });
