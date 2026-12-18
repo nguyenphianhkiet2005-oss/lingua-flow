@@ -1,0 +1,35 @@
+name: Verify publisher playback
+on:
+  push:
+    branches: [research/verify-publisher-playback-20261218]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run lint
+      - run: npx next typegen
+      - run: npx tsc --noEmit --incremental false
+      - run: git diff --check cf40dbeb3bd2728e14d55d0189237b42d141dd92 HEAD
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.55.0
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npm run start > /tmp/linguaflow.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/learn >/dev/null; then break; fi
+            sleep 2
+          done
+          node tests/browser-publisher-playback.mjs
+          node tests/browser-youtube-fallback.mjs
+          node tests/browser-listening-practice.mjs
