@@ -1,0 +1,17 @@
+name: Compare translation models on new cues
+on:
+  push:
+    branches: [research/benchmark-caption-batch-20261218]
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: node --experimental-strip-types scripts/benchmark-caption-batch.mjs
