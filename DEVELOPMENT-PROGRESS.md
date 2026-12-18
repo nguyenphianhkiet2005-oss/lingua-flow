@@ -2,6 +2,12 @@
 
 Updated: 2026-12-18
 
+## Bounded adjacent-context translation and cue-specific saved answers (2026-12-18)
+
+- Added original closed contextual rules for bank/current/port/charge, using only immediately adjacent cues with at most 1.5s nonoverlapping gaps. Ambiguous, distant, unknown syntax and unsupported pairs abstain. Immediate captions, evidence in sentence editor and small contextual glossary; independently saved meanings for repeated text at separate timestamps, joined-group identity preserves existing review data. No network/model request for rules; unverified suggestions.
+- [Actual CPU comparison](docs/reports/CONTEXTUAL-TRANSLATION-BENCHMARK.md): 15 original cases OptimaMT q8 vs Qwen2.5-0.5B-Instruct q4, including regression and new context, time, negation, quantity and technical samples. 8/8 targeted rule outputs match references, six repair semantic errors and two retain acceptable meanings. Reject Qwen, which confuses terms even with context and changes time. Not a general accuracy rate; no new verified pair or paid service.
+- **111/111 Node tests**, lint, typegen/typecheck, build, diff check and [Chromium candidate](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50328391977) passed. Original timed SRT fixture, two identical port cues with distinct adjacent contexts, immediate suggestions, keyboard, independent saved corrections, reload, distant-context abstention, responsive light/dark/reduced motion and no model transfer. Glossary verified by unit test. Existing structured fixture and real OptimaMT + saved corrections/joined context/review passed; no new live YouTube verification.
+
 ## Local audio transcription review and measured English model (2026-12-18)
 
 - The local media lesson now stages model-generated timed text before replacing any transcript: explicit model download consent, English-only Tiny.en option for English audio and existing multilingual Tiny fallback, playable timestamp validation, listening from a draft cue, editing, explicit acceptance or cancellation. Empty edited text cannot be applied; old captions stay intact until explicit acceptance and provenance survives reload. Drafts are session-only; no audio upload. English sessions are disposed after inference. Other languages and the speaking tool keep the existing model.

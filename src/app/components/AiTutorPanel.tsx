@@ -15,6 +15,7 @@ import {
 import { createLocalTutorResponse } from "@/lib/ai/local-tutor";
 import { ALTERNATE_TRANSLATION_PACK_ID, getLanguagePack, readLanguagePackState } from "@/lib/ai/language-packs";
 import { translateAlternateSentence } from "@/lib/ai/alternate-translation";
+import { translateContextualSentence } from "@/lib/ai/contextual-translation";
 import { translateStructuredSentence } from "@/lib/ai/structured-translation";
 import { markTranslationPackDownloading, preservesSubtitleFacts, translateLocalSentence } from "@/lib/ai/local-translation";
 
@@ -40,6 +41,7 @@ type AiTutorPanelProps = {
   sentenceId?: string;
   lessonId?: string;
   surroundingTranscript?: string[];
+  nearbyTranscript?: string[];
   targetLanguage: string;
   sourceLanguage: string;
   explanationLanguage?: string;
@@ -52,7 +54,7 @@ type AiTutorPanelProps = {
   onSaveTranslation?: (sourceText: string, translation: string, origin: SavedSentence["translationOrigin"]) => void;
 };
 
-export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, lessonId, surroundingTranscript = [], targetLanguage, sourceLanguage, explanationLanguage = targetLanguage, sourceName = "LinguaFlow lesson", sourceCueId, sentenceSaved, onSaveSentence, savedSentence, savedContextSentence, onSaveTranslation }: AiTutorPanelProps) {
+export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, lessonId, surroundingTranscript = [], nearbyTranscript = [], targetLanguage, sourceLanguage, explanationLanguage = targetLanguage, sourceName = "LinguaFlow lesson", sourceCueId, sentenceSaved, onSaveSentence, savedSentence, savedContextSentence, onSaveTranslation }: AiTutorPanelProps) {
   const [action, setAction] = useState<AiTutorAction>("translate");
   const [analysisContext, setAnalysisContext] = useState(false);
   const [result, setResult] = useState<AiTutorResponse | null>(null);
@@ -110,7 +112,7 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
   async function installAndTranslate(word = "", useContext = false, anchor = word) {
     const pack = getLanguagePack("en-vi-optima-mt");
     if (loading || alternateLoading) return;
-    if (word && lookupStudyGlossary(word, sentence, sourceLanguage, targetLanguage)) {
+    if (word && lookupStudyGlossary(word, sentence, sourceLanguage, targetLanguage, nearbyTranscript)) {
       setAction("translate"); setSelectedWord(word); setWordAnchor(anchor); setWordError(""); setResult(null); setError(""); setTranslationError("");
       return;
     }
@@ -184,7 +186,7 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
   const wordIdentity = { word: selectedWord, language: sourceLanguage, targetLanguage, lessonId, sourceCueId, example: sentence };
   const savedWord = selectedWord ? savedWords.find(item => matchesStudyVocabulary(item, wordIdentity)) : undefined;
   const savedWordAnswer = savedWord ? vocabularyAnswer(savedWord) : "";
-  const glossarySuggestion = selectedWord ? lookupStudyGlossary(selectedWord, sentence, sourceLanguage, targetLanguage) : undefined;
+  const glossarySuggestion = selectedWord ? lookupStudyGlossary(selectedWord, sentence, sourceLanguage, targetLanguage, nearbyTranscript) : undefined;
   const modelWordSuggestion = selectedWord && result?.capabilities?.translate === "supported" && usableWordSuggestion(result.translation) ? result.translation : "";
   const wordSuggestion = glossarySuggestion?.meaning ?? modelWordSuggestion;
   const phraseOptions = studyPhraseOptions(sentence, wordAnchor);
@@ -215,7 +217,8 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
   const alternatePack = getLanguagePack(ALTERNATE_TRANSLATION_PACK_ID);
   const canCompare = alternatePack?.sourceLanguage === sourceLanguage && alternatePack?.targetLanguage === targetLanguage;
   const alternateForSource = alternate?.source === editSource ? alternate : undefined;
-  const ruleCandidate = translateStructuredSentence(editSource, sourceLanguage, targetLanguage);
+  const contextualRule = !editContext ? translateContextualSentence(editSource, nearbyTranscript, sourceLanguage, targetLanguage) : undefined;
+  const ruleCandidate = translateStructuredSentence(editSource, sourceLanguage, targetLanguage) ?? contextualRule;
   const ruleSuggestion = ruleCandidate && preservesSubtitleFacts(editSource, ruleCandidate.translation) ? ruleCandidate : undefined;
 
   async function compareTranslation() {
@@ -431,7 +434,7 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
         </label>}
         <p><strong lang={sourceLanguage === "English" ? "en" : undefined}>{selectedWord}</strong> · {sourceLanguage} → {targetLanguage}</p>
         <p className="tutor-example"><em>{sentence}</em></p>
-        {glossarySuggestion && <div><strong>Gợi ý thuật ngữ Anh–Việt</strong><p lang="vi">{glossarySuggestion.meaning}</p><p>{glossarySuggestion.note}</p><p className="settings-help">Từ bảng thuật ngữ nhỏ do LinguaFlow biên soạn, không phải kết quả AI hoặc từ điển toàn diện.</p></div>}
+        {glossarySuggestion && <div><strong>Gợi ý thuật ngữ Anh–Việt</strong><p lang="vi">{glossarySuggestion.meaning}</p><p>{glossarySuggestion.note}</p>{glossarySuggestion.evidence && <p className="settings-help">Dựa vào đoạn liền kề: {glossarySuggestion.evidence}</p>}<p className="settings-help">Từ bảng thuật ngữ nhỏ do LinguaFlow biên soạn, không phải kết quả AI hoặc từ điển toàn diện.</p></div>}
         <form className="sentence-answer-form" key={selectedWord + "|" + (savedWordAnswer || wordSuggestion)} onSubmit={saveSelectedVocabulary}>
           <label>Nghĩa bạn muốn lưu
             <textarea name="meaning" defaultValue={savedWordAnswer || wordSuggestion} required maxLength={1000} rows={2} placeholder="Nhập hoặc chỉnh nghĩa theo câu gốc" />
@@ -452,11 +455,12 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
             </select>
           </label>}
           <p lang={sourceLanguage === "English" ? "en" : undefined}>{editSource}</p>
-          {ruleSuggestion && <div className="tutor-comparison" aria-label="Dịch theo cấu trúc">
-            <strong>Bản dịch theo cấu trúc</strong>
+          {ruleSuggestion && <div className="tutor-comparison" aria-label={contextualRule ? "Dịch theo ngữ cảnh gần" : "Dịch theo cấu trúc"}>
+            <strong>{contextualRule ? "Bản dịch theo ngữ cảnh gần" : "Bản dịch theo cấu trúc"}</strong>
+            {contextualRule && <p className="settings-help">Dựa vào đoạn liền kề: {contextualRule.evidence}</p>}
             <p lang="vi">{ruleSuggestion.translation}</p>
             <p className="settings-help">Quy tắc câu và thuật ngữ do LinguaFlow biên soạn cho phạm vi hẹp. Không tải mô hình, không phải bản dịch đã xác minh.</p>
-            <button type="button" className="secondary-button" disabled={loading || alternateLoading} onClick={() => setChosenSuggestion({ sourceText: editSource, translation: ruleSuggestion.translation, origin: "local-rule" })}>Dùng bản dịch cấu trúc</button>
+            <button type="button" className="secondary-button" disabled={loading || alternateLoading} onClick={() => setChosenSuggestion({ sourceText: editSource, translation: ruleSuggestion.translation, origin: "local-rule" })}>{contextualRule ? "Dùng bản dịch ngữ cảnh" : "Dùng bản dịch cấu trúc"}</button>
             {chosenSuggestion?.sourceText === editSource && chosenSuggestion.origin === "local-rule" && <button type="button" className="text-button" onClick={() => setChosenSuggestion(undefined)}>Quay lại bản dịch trước</button>}
           </div>}
           {canCompare && <div className="tutor-comparison" aria-label="Dịch đối chiếu">

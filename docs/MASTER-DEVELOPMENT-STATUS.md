@@ -1,7 +1,13 @@
 # Master Development Status
 
-**Updated:** 2026-12-18 (Local audio transcription review)
+**Updated:** 2026-12-18 (Bounded adjacent-context translation)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Dịch theo ngữ cảnh gần và lưu nghĩa theo mốc (2026-12-18)
+
+- Gợi ý Anh–Việt hẹp cho bank/current/port/charge theo đoạn liền kề cách tối đa 1,5 giây, không chồng lấn, câu ngắn; mâu thuẫn, xa hoặc cấu trúc ngoài phạm vi không đoán. Hiển thị ngay trong phụ đề và cho chọn/chỉnh/lưu trong bài, có đoạn làm căn cứ ở Học câu; nghĩa từ dùng bảng thuật ngữ nhỏ. Câu giống nhau ở hai mốc lưu riêng nghĩa; câu ghép giữ ID nhóm và lịch ôn tập đã có. Không tải model hoặc gọi API cho quy tắc; gợi ý chưa xác minh.
+- [Đối chiếu 15 câu thật](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50328391977) ([bảng kết quả](reports/CONTEXTUAL-TRANSLATION-BENCHMARK.md)): OptimaMT q8 và Qwen2.5-0.5B-Instruct q4 CPU, có các câu kính thiên văn, giờ tàu, phủ định, số đo và thuật ngữ. 8/8 câu chủ đích thuộc phạm vi quy tắc khớp tham chiếu, 6 sửa lỗi nghĩa từ mô hình cũ; 2 vốn có nghĩa chấp nhận được. Qwen sai kính thiên văn, tàu, giờ và nghĩa theo ngữ cảnh nên không tích hợp. Không phải tỷ lệ chính xác chung; không thêm cặp ngôn ngữ xác minh.
+- **111/111 test Node**, lint, Next typegen, typecheck, build, diff check, Chromium ứng viên đạt: fixture SRT hai câu port giống nhau, chọn gợi ý bằng bàn phím, sửa/lưu độc lập, reload, đoạn xa từ chối, 390px/dark và 1280px/light, reduced motion, không truyền model; nghĩa từ kiểm chứng unit test. Hồi quy lưu câu ghép, model OptimaMT thật, sửa sai, ôn tập và quy tắc cấu trúc đạt. Không kiểm chứng YouTube live mới; dịch tổng quát và cặp khác vẫn chưa đạt.
 
 ## Tạo và duyệt phụ đề từ âm thanh cục bộ thật (2026-12-18)
 

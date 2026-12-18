@@ -19,14 +19,15 @@ export function savedSentenceOrigin(item: SavedSentence): string {
   return "Nguồn bản dịch chưa ghi nhận";
 }
 
-type SentenceIdentity = Pick<SavedSentence, "lessonId" | "sourceText" | "language" | "targetLanguage">;
-export function matchingSavedSentence(item: SavedSentence, identity: SentenceIdentity): boolean {
+type SentenceIdentity = Pick<SavedSentence, "lessonId" | "sourceText" | "language" | "targetLanguage" | "sourceCueId">;
+export function matchingSavedSentence(item: SavedSentence, identity: SentenceIdentity, groupCueIds?: readonly string[]): boolean {
   return item.lessonId === identity.lessonId && item.sourceText === identity.sourceText &&
-    item.language === identity.language && item.targetLanguage === identity.targetLanguage;
+    item.language === identity.language && item.targetLanguage === identity.targetLanguage &&
+    (groupCueIds ? !!item.sourceCueId && groupCueIds.includes(item.sourceCueId) : item.sourceCueId === identity.sourceCueId);
 }
 
-export function upsertSavedSentence(items: readonly SavedSentence[], next: SavedSentence): SavedSentence[] {
-  const existing = items.find((item) => matchingSavedSentence(item, next));
+export function upsertSavedSentence(items: readonly SavedSentence[], next: SavedSentence, groupCueIds?: readonly string[]): SavedSentence[] {
+  const existing = items.find((item) => matchingSavedSentence(item, next, groupCueIds));
   if (!existing) return [next, ...items];
   return items.map((item) => item.id === existing.id ? {
     ...item,
