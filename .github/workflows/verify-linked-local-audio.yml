@@ -22,6 +22,7 @@ jobs:
       - run: git diff --check e4c07482ff30b6534ec6fe29bc39cb07513c82d8 HEAD
       - run: npm run build
       - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.55.0
+      - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
       - run: npx playwright install --with-deps chromium
       - run: |
           npm run start >/tmp/lingua.log 2>&1 &

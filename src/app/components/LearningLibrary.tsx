@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { BookOpen, FileText, Languages, Play, Plus, Search, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import AppShell from "./AppShell";
@@ -93,6 +93,13 @@ export default function LearningLibrary() {
   const localVideoInput = useRef<HTMLInputElement>(null);
   const [audioSelection, setAudioSelection] = useState<{ videoId: string; playlist?: PlaylistSession }>();
   const [audioPermission, setAudioPermission] = useState(false);
+  const audioFormRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (audioSelection) {
+      audioFormRef.current?.focus({ preventScroll: true });
+      audioFormRef.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [audioSelection]);
   const [readingSubtitles, setReadingSubtitles] = useState(false);
   const [preparingLesson, setPreparingLesson] = useState(false);
   const [preparationMessage, setPreparationMessage] = useState("");
@@ -283,7 +290,7 @@ export default function LearningLibrary() {
     const invalid = validateLocalVideoFile(file);
     if (invalid) { setError(invalid); return; }
     const { videoId, playlist } = audioSelection;
-    const lesson = createLesson("youtube", findPublisherLesson(videoId)?.title ?? file.name.replace(/\.[^.]+$/, "") ?? "Video YouTube",
+    const lesson = createLesson("youtube", findPublisherLesson(videoId)?.title ?? (file.name.replace(/\.[^.]+$/, "") || "Video YouTube"),
       "YouTube · Tệp trên thiết bị", `https://www.youtube.com/watch?v=${videoId}`, undefined, settings.sourceLanguage, false, true);
     registerLessonRuntime(lesson.id, { localVideo: { fileName: file.name, blob: file, objectUrl: URL.createObjectURL(file) } });
     saveAudioJob(audioJobPrefix + videoId);
@@ -453,7 +460,7 @@ export default function LearningLibrary() {
         {pasteSelection && <TranscriptPasteForm key={pasteSelection.videoId + ":" + (pasteSelection.playlist?.selectedIndex ?? "direct")}
           videoId={pasteSelection.videoId} sourceLanguage={settings.sourceLanguage} disabled={preparingLesson || readingSubtitles}
           onImport={importPastedTranscript} onCancel={() => setPasteSelection(undefined)} />}
-        {audioSelection && <section className="content-card" aria-label="Tạo phụ đề từ tệp cho video YouTube">
+        {audioSelection && <section ref={audioFormRef} tabIndex={-1} className="content-card" aria-label="Tạo phụ đề từ tệp cho video YouTube">
           <h2>Tạo phụ đề từ tệp của video đã chọn</h2>
           <p>Liên kết: <a href={`https://www.youtube.com/watch?v=${audioSelection.videoId}`} target="_blank" rel="noreferrer">{audioSelection.videoId}</a>. AI sẽ nghe tệp trên thiết bị của bạn, không tự tải âm thanh từ YouTube. Mốc giờ chỉ áp dụng cho tệp này, không đồng bộ với trình phát YouTube.</p>
           <label><input type="checkbox" checked={audioPermission} onChange={event => setAudioPermission(event.target.checked)} /> Tôi có quyền sử dụng tệp này và đây là nội dung tôi muốn học.</label>
