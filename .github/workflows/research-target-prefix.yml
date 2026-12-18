@@ -1,0 +1,17 @@
+name: Free local translation experiment
+on:
+  push:
+    branches: [research/translation-prefix-20261218]
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/benchmark-target-prefix.mjs
