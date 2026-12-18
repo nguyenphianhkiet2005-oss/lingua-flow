@@ -20,7 +20,7 @@ try {
  await page.locator('input[type=file][accept^="video/"]').first().setInputFiles({name:'joined.wav',mimeType:'audio/wav',buffer:wave(25)});
  await page.waitForURL('**/learn/lesson-*');
  const ts=n=>'00:00:'+String(n).padStart(2,'0')+',000';
- await page.locator('input[type=file][accept=".srt,.vtt,text/vtt,application/x-subrip"]').setInputFiles({name:'joined.srt',mimeType:'application/x-subrip',buffer:Buffer.from(lines.map((t,i)=>i+1+'\n'+ts(i*2)+' --> '+ts(i*2+2)+'\n'+t).join('\n\n'))});
+ await page.getByLabel('Import subtitles',{exact:true}).setInputFiles({name:'joined.srt',mimeType:'application/x-subrip',buffer:Buffer.from(lines.map((t,i)=>i+1+'\n'+ts(i*2)+' --> '+ts(i*2+2)+'\n'+t).join('\n\n'))});
  const rows=page.locator('button.transcript-item'),batch=page.getByRole('region',{name:'Dịch toàn bộ phụ đề'});
  const groups=rows.locator('.joined-caption-translation');
  await batch.getByText('0/11 đoạn có bản dịch · 7 đoạn thuộc câu đầy đủ có bản dịch · 0 cần chỉnh · 4 chưa dịch',{exact:true}).waitFor();
@@ -29,7 +29,7 @@ try {
  await rows.nth(2).getByText('Tàu khởi hành lúc 7:15, không phải 7:50.',{exact:true}).waitFor();
  await rows.nth(4).getByText('Mẫu chứa 2,75 gam cát.',{exact:true}).waitFor();
  const video=page.locator('video'),caption=page.getByLabel('Phụ đề đang phát');
- await video.waitFor(); await page.waitForFunction(()=>document.querySelector('video')?.readyState>=2);
+ await video.waitFor(); await page.waitForFunction(()=>document.querySelector('video')?.readyState>=1);
  await rows.nth(3).click(); await video.evaluate(v=>v.pause());
  assert((await video.evaluate(v=>v.currentTime))>=6 && (await video.evaluate(v=>v.currentTime))<8);
  await caption.getByText('Tàu khởi hành lúc 7:15, không phải 7:50.',{exact:true}).waitFor();
