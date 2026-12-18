@@ -27,6 +27,17 @@ export const publisherLessons = [
   },
 ];
 
+// Only the specific publisher-hosted edition listed alongside the matching
+// YouTube video and timed captions on its official page. Never proxy user URLs.
+export function findPublisherPlayback(videoId: string) {
+  if (videoId !== nasaMoonLesson.videoId) return undefined;
+  return {
+    sourceUrl: nasaMoonLesson.sourceUrl,
+    title: nasaMoonLesson.title,
+    mediaUrl: "https://assets.science.nasa.gov/content/dam/science/cds/svs/a010000/a014300/a014383/14383_LunarDiscoveriesLRO_YouTubeHD.webm",
+  };
+}
+
 export function findPublisherLesson(videoId: string) {
   return publisherLessons.find((lesson) => lesson.videoId === videoId);
 }

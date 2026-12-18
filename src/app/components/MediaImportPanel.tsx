@@ -11,6 +11,7 @@ import { preservesSubtitleFacts, translateLocalSentence, TranslationFactMismatch
 import { decodeAudioBlob, transcribeLocalAudio } from "@/lib/ai/local-transcription";
 import { LOCAL_SPEECH_PACK } from "@/lib/ai/speech-packs";
 import { createStableId } from "@/lib/domain/ids";
+import { findPublisherPlayback } from "@/lib/media/publisher-lessons";
 import { loadYouTubePlayerApi, YOUTUBE_PLAYING, type YouTubePlayer } from "@/lib/media/youtube-player";
 
 import { listeningCues, type ClipAvailability, type ClipPlayback } from "@/lib/media/listening-practice";
@@ -48,6 +49,11 @@ type MediaImportPanelProps = {
 export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscriptChange, playbackControls, onActiveCueChange, onPlaybackStart, listeningMode = false, onClipAvailability, onClipPlayback, realLesson = false, lessonId, sourceLanguage = "English", targetLanguage = "Vietnamese", subtitleMode = "Original", initialLocalVideo, initialYouTubeUrl, initialCues, initialTranslatedCues, knownVocabulary = [], savedSentences = [] }: MediaImportPanelProps) {
   const [localVideo, setLocalVideo] = useState<LocalVideoSource | null>(() => initialLocalVideo ?? null);
   const [youtube, setYoutube] = useState<YouTubeSource | null>(() => initialYouTubeUrl ? parseYouTubeUrl(initialYouTubeUrl) : null);
+  const [publisherVideoId, setPublisherVideoId] = useState<string | null>(null);
+  const publisherPlayback = youtube ? findPublisherPlayback(youtube.videoId) : undefined;
+  const usePublisherPlayer = !!publisherPlayback && publisherVideoId === youtube?.videoId;
+  const nativeVideoUrl = localVideo?.objectUrl ?? (usePublisherPlayer ? publisherPlayback?.mediaUrl : undefined);
+  const showYoutube = !!youtube && !usePublisherPlayer;
   const [youtubeInput, setYoutubeInput] = useState("");
   const [cues, setCues] = useState<SubtitleCue[]>(() => initialCues ?? []);
   const [activeCue, setActiveCue] = useState<number | null>(() => initialCues?.length ? 0 : null);
@@ -59,6 +65,7 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
   const [videoStatus, setVideoStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const switchPosition = useRef<number | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const youtubeFrame = useRef<HTMLDivElement>(null);
   const youtubePlayer = useRef<YouTubePlayer | null>(null);
@@ -96,9 +103,9 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
   }, [finishClip]);
 
   useEffect(() => {
-    onClipAvailability?.(youtube ? (youtubeStatus === "ready" ? "ready" : youtubeStatus) :
-      localVideo ? (videoStatus === "idle" ? "loading" : videoStatus) : "none");
-  }, [youtube, youtubeStatus, localVideo, videoStatus, onClipAvailability]);
+    onClipAvailability?.(showYoutube ? youtubeStatus :
+      nativeVideoUrl ? (videoStatus === "idle" ? "loading" : videoStatus) : "none");
+  }, [showYoutube, youtubeStatus, nativeVideoUrl, videoStatus, onClipAvailability]);
   useEffect(() => {
     if (!listeningMode) finishClip("idle", true);
   }, [listeningMode, finishClip]);
@@ -146,7 +153,7 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
 
   useEffect(() => {
     const container = youtubeFrame.current;
-    if (!youtube || !container) return;
+    if (!showYoutube || !youtube || !container) return;
     const url = new URL(youtube.embedUrl);
     url.searchParams.set("enablejsapi", "1");
     url.searchParams.set("origin", window.location.origin);
@@ -184,6 +191,11 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
             window.clearTimeout(timer);
             youtubePlayer.current = target;
             setYouTubeState({ source: youtube, attempt: youtubeAttempt, status: "ready" });
+            if (switchPosition.current !== null) {
+              const position = switchPosition.current;
+              switchPosition.current = null;
+              try { target.seekTo(position, true); target.pauseVideo(); } catch { /* manual playback remains available */ }
+            }
           },
           onStateChange: ({ target, data }) => {
             if (disposed || failed || youtubePlayer.current !== target) return;
@@ -219,7 +231,7 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       player?.destroy();
       iframe.remove();
     };
-  }, [youtube, youtubeAttempt, finishClip, markClipPlaying, observeClip]);
+  }, [showYoutube, youtube, youtubeAttempt, finishClip, markClipPlaying, observeClip]);
 
   useEffect(() => {
     function receiveExtensionCue(event: MessageEvent) {
@@ -285,6 +297,8 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
     }
     if (localVideo) URL.revokeObjectURL(localVideo.objectUrl);
     setYoutube(null);
+    setPublisherVideoId(null);
+    switchPosition.current = null;
     setVideoStatus("loading");
     setCurrentTime(0);
     setDuration(0);
@@ -450,7 +464,23 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       setLocalVideo(null);
     }
     setError("");
+    finishClip("idle", true);
+    setPublisherVideoId(null);
+    switchPosition.current = null;
     setYoutube(source);
+  }
+
+  function switchPlayer(toPublisher: boolean) {
+    if (!youtube || !publisherPlayback) return;
+    finishClip("idle", true);
+    if (videoRef.current) videoRef.current.pause();
+    else youtubePlayer.current?.pauseVideo();
+    switchPosition.current = currentTime;
+    setDuration(0);
+    setError("");
+    setVideoStatus("loading");
+    setPublisherVideoId(toPublisher ? youtube.videoId : null);
+    if (!toPublisher) setYouTubeAttempt(attempt => attempt + 1);
   }
 
   function seekToCue(cue: SubtitleCue, index: number, selectForStudy = true) {
@@ -575,14 +605,21 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       </form>}
       </details>
       {error && <p className="form-message" role="alert">{error}</p>}
-      {localVideo && (
+      {publisherPlayback && <div className="media-player-controls">
+        <button type="button" className="secondary-button" onClick={() => switchPlayer(!usePublisherPlayer)}>
+          {usePublisherPlayer ? "Quay lại YouTube" : "Phát từ NASA"}
+        </button>
+        <a className="text-button" href={publisherPlayback.sourceUrl} target="_blank" rel="noopener noreferrer">Nguồn video NASA</a>
+      </div>}
+      {nativeVideoUrl && (
         <>
           <video
+            key={nativeVideoUrl}
             ref={videoRef}
             className="imported-video"
             controls
             preload="metadata"
-            src={localVideo.objectUrl}
+            src={nativeVideoUrl}
             onPlay={() => {
               if (!playbackRecorded.current) {
                 playbackRecorded.current = true;
@@ -591,7 +628,12 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
             }}
             onLoadStart={() => setVideoStatus("loading")}
             onLoadedMetadata={(event) => {
-              setDuration(event.currentTarget.duration);
+              const video = event.currentTarget;
+              setDuration(video.duration);
+              if (switchPosition.current !== null) {
+                video.currentTime = Math.min(switchPosition.current, video.duration);
+                switchPosition.current = null;
+              }
               setVideoStatus("ready");
             }}
             onPlaying={markClipPlaying}
@@ -608,9 +650,9 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
             onError={() => {
               finishClip("error", false);
               setVideoStatus("error");
-              setError("This media could not be decoded by the browser. Try a playable MP4, WebM, OGG, MOV, M4V, MP3, WAV, or M4A file.");
+              setError(usePublisherPlayer ? "Không tải được video từ NASA. Quay lại YouTube hoặc tiếp tục học từ phụ đề." : "This media could not be decoded by the browser. Try a playable MP4, WebM, OGG, MOV, M4V, MP3, WAV, or M4A file.");
             }}
-            aria-label={localVideo.fileName}
+            aria-label={localVideo?.fileName ?? publisherPlayback?.title}
           />
           <div className="media-player-status" role="status">
             {videoStatus === "loading" && "Loading video metadata…"}
@@ -620,7 +662,7 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
           {duration > 0 && <input aria-label="Imported video progress" type="range" min="0" max={duration} step="0.1" value={Math.min(currentTime, duration)} onChange={(event) => seekToTime(Number(event.target.value))} />}
         </>
       )}
-      {youtube && (
+      {showYoutube && youtube && (
         <>
           <div className="imported-video-frame" ref={youtubeFrame} />
           <div className="media-player-status" role="status">
@@ -638,9 +680,9 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       )}
       {!listeningMode && (localVideo || youtube) && cues.length > 0 && (
         <div className="media-player-controls" role="group" aria-label="Điều khiển theo câu">
-          <button type="button" className="secondary-button" onClick={() => selectCueAtOffset(-1)} disabled={activeCue === 0 || (!!localVideo && videoStatus === "error")}>Câu trước</button>
-          <button type="button" className="secondary-button" onClick={replaySelectedCue} disabled={(!!youtube && youtubeStatus !== "ready") || (!!localVideo && videoStatus !== "ready")}>Nghe lại câu</button>
-          <button type="button" className="secondary-button" onClick={() => selectCueAtOffset(1)} disabled={activeCue === cues.length - 1 || (!!localVideo && videoStatus === "error")}>Câu sau</button>
+          <button type="button" className="secondary-button" onClick={() => selectCueAtOffset(-1)} disabled={activeCue === 0 || (!!nativeVideoUrl && videoStatus === "error")}>Câu trước</button>
+          <button type="button" className="secondary-button" onClick={replaySelectedCue} disabled={(showYoutube && youtubeStatus !== "ready") || (!!nativeVideoUrl && videoStatus !== "ready")}>Nghe lại câu</button>
+          <button type="button" className="secondary-button" onClick={() => selectCueAtOffset(1)} disabled={activeCue === cues.length - 1 || (!!nativeVideoUrl && videoStatus === "error")}>Câu sau</button>
         </div>
       )}
       {!listeningMode && (localVideo || youtube) && cues.length > 0 && subtitleMode !== "Off" && (

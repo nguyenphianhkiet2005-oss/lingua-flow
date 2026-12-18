@@ -1,7 +1,13 @@
 # Master Development Status
 
-**Updated:** 2026-12-18 (Structured translation for bounded English cues)
+**Updated:** 2026-12-18 (Official publisher playback option)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Phát video trực tiếp từ nguồn nhà xuất bản khi YouTube bị chặn (2026-12-18)
+
+- Với **How NASA Unlocks the Moon’s Mysteries** (YouTube `vUQAc0RYjzc`), dán link như cũ rồi chọn “Phát từ NASA” trong bài. Dùng đúng WebM do [NASA công bố cạnh bản YouTube và phụ đề](https://science.nasa.gov/svs/how-nasa-unlocks-the-moons-mysteries/), giữ nguồn và transcript, đồng bộ thời gian, seek theo câu và dùng cùng trình phát luyện nghe; chuyển lại YouTube không tạo bài mới. Không tải YouTube, không proxy URL tùy ý, không lưu media vào hệ thống, không gọi dịch vụ tính phí. Chỉ mở nguồn NASA sau thao tác người học; nếu lỗi, có thông báo và vẫn học phụ đề/chuyển lại YouTube.
+- MP4 gốc trả HTTP 206 nhưng 455 MB và không tải được metadata trong Chromium 90 giây. WebM chính thức trả HTTP 206, khoảng 31,4 MB; **Chromium thật** tải metadata 226,824 giây, lấy 82 cue live, chọn câu thứ ba phát đến 6,098 giây, không dùng fixture cho NASA; mô phỏng YouTube bị chặn, kiểm tra chuyển ngược và bố cục mobile 390px/dark/reduced motion. Chỉ thêm cho video có nguồn đối ứng này; hai video NASA khác có credit nhạc bên thứ ba, không mở rộng nguồn media. Chưa kiểm chứng Safari/Firefox, phát YouTube live, luyện nghe live NASA hoặc các link khác.
+- **107/107 test Node**, lint, Next typegen, typecheck, build, diff check và [Chromium ứng viên](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50305623847) đạt. Hồi quy video không phụ đề (fixture API) trên 390px/dark và 1280px/light, tệp WAV giọng tổng hợp gốc thực sự phát đoạn nghe có giới hạn, lưu kết quả, hủy và IFrame fixture đều đạt. Không thay môi trường, model dịch hoặc công bố cặp ngôn ngữ mới.
 
 ## Dịch theo cấu trúc Anh–Việt hẹp cho phụ đề chuyên ngành (2026-12-18)
 

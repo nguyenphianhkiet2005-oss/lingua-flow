@@ -2,6 +2,12 @@
 
 Updated: 2026-12-18
 
+## Official publisher playback option (2026-12-18)
+
+- Added a source-specific native player option for the NASA Goddard Moon video `vUQAc0RYjzc`. It uses the [official publisher WebM](https://science.nasa.gov/svs/how-nasa-unlocks-the-moons-mysteries/) beside the matching caption and YouTube links, preserves the same lesson and cue controls, and offers return to YouTube or study-only fallback. No media proxy, arbitrary URL, secret, paid service or new language claim. Only this exact video is mapped; other entries include third-party music credits and are not expanded.
+- Actual range checks: original 455,030,032-byte MP4 and 31,364,694-byte WebM both returned 206; MP4 metadata timed out in Chromium after 90 seconds. The WebM succeeded in full Chromium: real 226.824-second video, 82 live timed cues, selecting cue 3 advanced clock to 6.098s, return to original iframe and 390px layout passed. YouTube blocking was simulated; NASA media and captions were not. Safari/Firefox, live YouTube and bounded NASA listening are not verified.
+- **107/107 Node tests**, lint, Next typegen, typecheck, build, diff check and [Chromium candidate](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50305623847) passed; regressions include invalid and valid fallback SRT (fixture), real generated-speech WAV listening, and YouTube IFrame callbacks (fixture), light/dark, mobile/desktop and reduced motion. No change to translation model or additional verified pair.
+
 ## Bounded structured English–Vietnamese caption suggestions (2026-12-18)
 
 - Added original closed compositional rules for exact declarative technical actions (including negation), time contrasts and mass statements. Unknown modifiers, fragments, questions, tenses and unsupported pairs abstain. Numeric guard retained. Bilingual captions show matching structured suggestions immediately without model download and with unverified origin; the existing model path remains for everything else, with consent and optional M2M100 comparison. Explicit exact cue/pair saved translations take precedence. The sentence editor can use/edit/save the rule suggestion with dedicated provenance; never map joined sentences onto a single timed cue.
