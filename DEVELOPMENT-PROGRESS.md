@@ -2,6 +2,12 @@
 
 Updated: 2026-12-17
 
+## YouTube fallback with user-provided subtitles (2026-12-17)
+
+- When automatic preparation fails, retain the exact selected video and offer a local SRT/VTT upload with explicit provenance and chosen language, instead of forcing a separate transcript-only lesson. Invalid files stay on the form; successful import opens the video with timed cues, persists the lesson and reuses it on later paste. The local media picker accepts audio as well.
+- All 80 Node tests, lint, Next type generation, TypeScript, build and diff check passed; [Chromium fixture workflow](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50192578472) verified the recovery, rejected file retry, reload and duplicate request avoidance on mobile and desktop. The browser regression is available in `tests/browser-youtube-fallback.mjs` (install Playwright locally separately to run it). This is not a live YouTube caption-provider test; no new paid API enabled.
+- Prior deployment of clock correction was subsequently verified in [production Chromium run](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50145707588).
+
 ## English–Vietnamese subtitle correction (2026-12-17)
 
 - Generalized the previous train-specific clock repair to explicit rejected clock times, including the newly reproduced truncated 8:30 bus cue; correct existing output is preserved and unsafe repairs are declined. Recovery now also precedes IndexedDB cache validation.

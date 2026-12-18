@@ -37,7 +37,7 @@ export function parseYouTubeUrl(value: string): YouTubeSource | null {
       if (url.pathname === "/watch") videoId = url.searchParams.get("v") ?? "";
       if (pathParts.length === 2 && ["shorts", "embed", "live"].includes(pathParts[0])) videoId = pathParts[1];
     }
-    if (!/^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) return null;
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return null;
     return { videoId, embedUrl: "https://www.youtube.com/embed/" + videoId };
   } catch {
     return null;

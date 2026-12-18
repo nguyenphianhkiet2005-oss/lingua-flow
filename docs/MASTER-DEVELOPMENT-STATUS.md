@@ -1,7 +1,13 @@
 # Master Development Status
 
-**Updated:** 2026-12-17 (English–Vietnamese rejected clock correction)
+**Updated:** 2026-12-17 (YouTube subtitle recovery)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Khôi phục bài học YouTube bằng phụ đề có sẵn (2026-12-17)
+
+- Khi tìm phụ đề tự động thất bại, giao diện cho phép gắn tệp SRT/VTT hợp lệ trực tiếp vào **video đã chọn**, kể cả video chọn từ playlist. Hiển thị rõ mã/link video và ngôn ngữ do người học chọn; chỉ tạo bài khi đọc được mốc thời gian. Tệp không được gửi lên máy chủ.
+- Bài học giữ URL YouTube chuẩn hóa, nguồn phụ đề từ tệp và tổng quan từ câu thật. Lưu vào bộ nhớ trình duyệt; dán lại cùng video/cặp ngôn ngữ sẽ mở bài đã lưu. Lỗi tệp giữ nguyên màn hình để thử lại, không tạo bài trống. Nút chọn tệp trên máy cũng nhận âm thanh; không thay đổi điều kiện chuyển giọng nói từ YouTube hay bật dịch vụ trả phí.
+- Kiểm tra giới hạn mã video 11 ký tự thống nhất với API; giới hạn nhập phụ đề 2 MB, 10.000 đoạn. 80/80 kiểm thử Node, lint, Next typegen, typecheck, build và diff check đạt. [Chromium trên bản build ứng viên](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50192578472) xác nhận luồng lỗi giả lập (không gọi dịch vụ phụ đề), tệp lỗi/thử lại, video nhúng đúng ID, lưu/mở lại sau tải trang, dán lại không gửi yêu cầu API mới, focus bàn phím và bố cục 390/1280 px với color preference dark/light, reduced motion. Không khẳng định đã phát YouTube thật, đã kiểm tra toàn bộ giao diện hay đã tự tải được mọi video; đây là luồng dự phòng dùng tệp hợp lệ do người học cung cấp.
 
 ## Khôi phục giờ bị dịch sai hoặc cắt mất (2026-12-17)
 
