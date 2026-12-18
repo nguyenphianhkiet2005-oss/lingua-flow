@@ -67,12 +67,12 @@ try {
  await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
  await page.goto(base+'/vocabulary');
  const notebook=page.getByRole('region',{name:'Saved sentences'});
- await notebook.getByText(corrected,{exact:true}).waitFor();
+ await notebook.locator('small').filter({hasText:corrected}).waitFor();
  const record=notebook.locator('article').filter({hasText:lines[3]});
  await record.getByText('Chỉnh bản dịch',{exact:true}).click();
  await record.getByLabel('Bản dịch của câu '+lines[3]).fill('Tường lửa ngăn chặn lưu lượng mạng trái phép.');
  await record.getByRole('button',{name:'Lưu chỉnh sửa'}).click();
- await record.getByText('Tường lửa ngăn chặn lưu lượng mạng trái phép.',{exact:true}).waitFor();
+ await record.locator('small').filter({hasText:'Tường lửa ngăn chặn lưu lượng mạng trái phép.'}).waitFor();
  await page.goto(base+'/review');
  await page.getByText('Câu chưa có bản dịch không được đưa vào ôn tập.',{exact:false}).waitFor();
  const flashed=[];
