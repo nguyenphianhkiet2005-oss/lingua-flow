@@ -9,7 +9,7 @@ import { initialSettings, languages, STORAGE_KEYS } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
 import { parseYouTubePlaylistUrl, parseYouTubeUrl, validateLocalVideoFile } from "../../lib/media/source";
 import YouTubePlaylistPicker from "./YouTubePlaylistPicker";
-import { parseSubtitleFileName, parseSubtitleText } from "../../lib/media/subtitles";
+import { readSubtitleImport } from "../../lib/media/subtitle-import";
 import { findPublisherLesson, publisherLessons } from "../../lib/media/publisher-lessons";
 import type { SubtitleCue } from "../../lib/media/subtitles";
 import { buildLessonOverview } from "../../lib/media/lesson-overview";
@@ -28,6 +28,7 @@ const videoErrors: Record<string, string> = {
   busy: "Dịch vụ phụ đề đang bận hoặc đã hết lượt. Hãy thử lại sau.",
   audio_unavailable: "AI chưa nhận dạng được lời nói cho video này.",
   audio_expired: "Thời gian chuẩn bị bài đã hết.",
+  source_unavailable: "Chưa tải được phụ đề từ nguồn gốc. Hãy thử lại sau ít phút.",
 };
 
 const audioJobPrefix = "linguaflow:audio-job:";
@@ -80,6 +81,7 @@ export default function LearningLibrary() {
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [offerLocalVideo, setOfferLocalVideo] = useState(false);
+  const [failedVideoId, setFailedVideoId] = useState<string | null>(null);
   const localVideoInput = useRef<HTMLInputElement>(null);
   const [readingSubtitles, setReadingSubtitles] = useState(false);
   const [preparingLesson, setPreparingLesson] = useState(false);
@@ -110,7 +112,9 @@ export default function LearningLibrary() {
 
   function importYouTube(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (preparingLessonRef.current) return;
     setOfferLocalVideo(false);
+    setFailedVideoId(null);
     const playlist = parseYouTubePlaylistUrl(youtubeUrl);
     setPlaylistId(playlist);
     if (playlist) {
@@ -130,6 +134,7 @@ export default function LearningLibrary() {
     const publisher = findPublisherLesson(parsed.videoId);
     preparingLessonRef.current = true;
     setOfferLocalVideo(false);
+    setFailedVideoId(null);
     setError("");
     setPreparingLesson(true);
     setPreparationMessage("Đang tìm lời thoại của video…");
@@ -189,7 +194,8 @@ export default function LearningLibrary() {
       if (code === "audio_expired" || code === "audio_unavailable" || code === "audio_disabled") saveAudioJob(jobKey);
       if (!response.ok && code && Object.hasOwn(videoErrors, code)) {
         setError(videoErrors[code]);
-        setOfferLocalVideo(code === "no_captions" || code === "catalog_only" || code === "audio_unavailable");
+        setOfferLocalVideo(true);
+        setFailedVideoId(parsed.videoId);
         return;
       }
       if (!response.ok || !cues?.length) throw new Error("No transcript cues");
@@ -210,6 +216,8 @@ export default function LearningLibrary() {
       openLesson(lesson);
     } catch {
       setError("Chưa tải được phụ đề từ nguồn gốc. Hãy thử lại sau ít phút.");
+      setOfferLocalVideo(true);
+      setFailedVideoId(parsed.videoId);
     } finally {
       preparingLessonRef.current = false;
       setPreparingLesson(false);
@@ -217,39 +225,43 @@ export default function LearningLibrary() {
   }
 
   function importLocalVideo(file: File) {
-    setOfferLocalVideo(false);
+    if (preparingLessonRef.current) return;
     const validationError = validateLocalVideoFile(file);
     if (validationError) {
       setError(validationError);
       return;
     }
+    setOfferLocalVideo(false);
+    setFailedVideoId(null);
     const lesson = createLesson("local", file.name.replace(/\.[^.]+$/, "") || "Local video", "Local video");
     registerLessonRuntime(lesson.id, { localVideo: { fileName: file.name, blob: file, objectUrl: URL.createObjectURL(file) } });
     setError("");
     router.push(`/learn/${lesson.id}`);
   }
 
-  async function importSubtitles(file: File) {
-    setOfferLocalVideo(false);
-    const format = parseSubtitleFileName(file.name);
-    if (!format) {
-      setError("Choose an SRT or VTT subtitle file.");
-      return;
-    }
+  async function importSubtitles(file: File, videoId?: string) {
+    if (preparingLessonRef.current) return;
+    preparingLessonRef.current = true;
     setError("");
     setReadingSubtitles(true);
     try {
-      const parsed = parseSubtitleText(await file.text(), format);
-      if (parsed.cues.length === 0) {
-        setError("This subtitle file has no readable cues. Check that it contains text and valid timestamps.");
+      const imported = await readSubtitleImport(file, videoId);
+      if (!imported.ok) {
+        setError(imported.error);
         return;
       }
-      const lesson = createLesson("local", file.name.replace(/\.[^.]+$/, "") || "Subtitle lesson", "Imported subtitles");
-      registerLessonRuntime(lesson.id, { cues: parsed.cues });
-      router.push(`/learn/${lesson.id}`);
-    } catch {
-      setError("Could not read this subtitle file. Choose the file again and retry.");
+      const publisher = videoId ? findPublisherLesson(videoId) : undefined;
+      const lesson = createLesson(imported.sourceType, publisher?.title ?? imported.title, imported.source,
+        imported.sourceUrl, undefined, settings.sourceLanguage);
+      const overview = buildLessonOverview(imported.cues, settings.sourceLanguage);
+      setLessons((current) => current.map((item) => item.id === lesson.id ? { ...item, overview } : item));
+      registerLessonRuntime(lesson.id, { cues: imported.cues });
+      if (videoId) saveAudioJob(audioJobPrefix + videoId);
+      setOfferLocalVideo(false);
+      setFailedVideoId(null);
+      openLesson(lesson);
     } finally {
+      preparingLessonRef.current = false;
       setReadingSubtitles(false);
     }
   }
@@ -276,20 +288,20 @@ export default function LearningLibrary() {
         <section className="learn-import-grid" aria-label="Create a lesson">
           <form className="learn-import-card learn-import-youtube" onSubmit={importYouTube}>
             <div className="learn-import-icon"><Play size={20} /></div><div><span className="page-eyebrow">YOUTUBE</span><h2>Dán link video để học</h2><p>LinguaFlow tìm phụ đề có sẵn rồi mở bài học.</p></div>
-            <label className="learn-url-field"><Search size={16} /><input value={youtubeUrl} onChange={(event) => setYoutubeUrl(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." aria-label="YouTube video URL" /></label>
-            <button className="primary-button" type="submit" disabled={preparingLesson}><Play size={15} /> {preparingLesson ? "Đang chuẩn bị bài…" : "Bắt đầu học"}</button>
+            <label className="learn-url-field"><Search size={16} /><input value={youtubeUrl} onChange={(event) => { setYoutubeUrl(event.target.value); setFailedVideoId(null); setOfferLocalVideo(false); setError(""); }} disabled={preparingLesson || readingSubtitles} placeholder="https://www.youtube.com/watch?v=..." aria-label="YouTube video URL" /></label>
+            <button className="primary-button" type="submit" disabled={preparingLesson || readingSubtitles}><Play size={15} /> {preparingLesson ? "Đang chuẩn bị bài…" : "Bắt đầu học"}</button>
             <details>
               <summary>Chọn một video để học ngay</summary>
               <ul>
                 {publisherLessons.map((lesson) => (
                   <li key={lesson.videoId}>
-                    <button className="text-button" type="button" disabled={preparingLesson} onClick={() => void prepareYouTubeLesson(`https://youtu.be/${lesson.videoId}`)}>{lesson.title}</button>
+                    <button className="text-button" type="button" disabled={preparingLesson || readingSubtitles} onClick={() => void prepareYouTubeLesson(`https://youtu.be/${lesson.videoId}`)}>{lesson.title}</button>
                   </li>
                 ))}
               </ul>
             </details>
             {preparingLesson && <p role="status">{preparationMessage}</p>}
-            {pendingVideo && !preparingLesson && (
+            {pendingVideo && !preparingLesson && !readingSubtitles && (
               <button className="secondary-button" type="button" onClick={() => void prepareYouTubeLesson(`https://youtu.be/${pendingVideo}`)}>
                 Tiếp tục tạo bài
               </button>
@@ -299,8 +311,8 @@ export default function LearningLibrary() {
             <div className="learn-import-icon cyan"><Upload size={20} /></div><div><h2>Học từ tệp trên máy</h2><p>Mở video rồi tạo phụ đề bằng AI ngay trong bài học. Bạn cũng có thể mở tệp phụ đề SRT hoặc VTT.</p></div>
             <div className="learn-file-actions">
               <label className="secondary-button focus-within:outline-2">
-                <Upload size={15} aria-hidden="true" /> Chọn video
-                <input ref={localVideoInput} type="file" className="sr-only" accept="video/*,.mp4,.webm,.ogg,.mov,.m4v" disabled={readingSubtitles} onChange={(event) => {
+                <Upload size={15} aria-hidden="true" /> Chọn video / âm thanh
+                <input ref={localVideoInput} type="file" className="sr-only" accept="video/*,audio/*,.mp4,.webm,.ogg,.mov,.m4v,.mp3,.wav,.m4a,.aac" disabled={preparingLesson || readingSubtitles} onChange={(event) => {
                   const file = event.target.files?.[0];
                   if (file) importLocalVideo(file);
                   event.currentTarget.value = "";
@@ -308,22 +320,37 @@ export default function LearningLibrary() {
               </label>
               <label className="secondary-button focus-within:outline-2">
                 <FileText size={15} aria-hidden="true" /> SRT / VTT
-                <input type="file" className="sr-only" accept=".srt,.vtt,text/vtt,application/x-subrip" disabled={readingSubtitles} onChange={(event) => {
+                <input type="file" className="sr-only" accept=".srt,.vtt,text/vtt,application/x-subrip" disabled={preparingLesson || readingSubtitles} onChange={(event) => {
                   const file = event.target.files?.[0];
                   if (file) void importSubtitles(file);
                   event.currentTarget.value = "";
                 }} />
               </label>
             </div>
-            {readingSubtitles && <p role="status">Reading subtitles…</p>}
+            {readingSubtitles && <p role="status">Đang đọc phụ đề…</p>}
           </div>
         </section>
-        {playlistId && <YouTubePlaylistPicker key={playlistId} playlistId={playlistId} preparing={preparingLesson}
+        {playlistId && <YouTubePlaylistPicker key={playlistId} playlistId={playlistId} preparing={preparingLesson || readingSubtitles}
           onSelect={(videoId) => void prepareYouTubeLesson(`https://www.youtube.com/watch?v=${videoId}`)} />}
         {error && <p className="form-message" role="alert">{error}</p>}
+        {failedVideoId && !preparingLesson && (
+          <section className="content-card" aria-labelledby="subtitle-fallback-title">
+            <h2 id="subtitle-fallback-title">Học video này với tệp phụ đề</h2>
+            <p>Chọn tệp SRT hoặc VTT đúng với <a href={`https://www.youtube.com/watch?v=${failedVideoId}`} target="_blank" rel="noreferrer">video YouTube {failedVideoId}</a> và có quyền sử dụng. Video và phụ đề sẽ mở cùng một bài học, không tải tệp lên máy chủ.</p>
+            <p>Ngôn ngữ phụ đề: {settings.sourceLanguage}. Bạn có thể đổi ngôn ngữ học ở trên.</p>
+            <label className="secondary-button focus-within:outline-2">
+              <FileText size={15} aria-hidden="true" /> Gắn phụ đề cho video này
+              <input aria-label="Gắn phụ đề cho video này" type="file" className="sr-only" accept=".srt,.vtt,text/vtt,application/x-subrip" disabled={readingSubtitles || preparingLesson} onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void importSubtitles(file, failedVideoId);
+                event.currentTarget.value = "";
+              }} />
+            </label>
+          </section>
+        )}
         {offerLocalVideo && !preparingLesson && (
-          <button className="secondary-button" type="button" disabled={readingSubtitles} onClick={() => localVideoInput.current?.click()}>
-            Chọn tệp video để tạo phụ đề
+          <button className="secondary-button" type="button" disabled={preparingLesson || readingSubtitles} onClick={() => localVideoInput.current?.click()}>
+            Chọn video hoặc âm thanh trên máy để tạo phụ đề
           </button>
         )}
         <section className="learn-library-section" aria-labelledby="continue-learning-title">
