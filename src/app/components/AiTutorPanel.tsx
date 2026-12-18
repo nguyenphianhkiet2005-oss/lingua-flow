@@ -17,6 +17,7 @@ import { ALTERNATE_TRANSLATION_PACK_ID, getLanguagePack, readLanguagePackState }
 import { translateAlternateSentence } from "@/lib/ai/alternate-translation";
 import { markTranslationPackDownloading, translateLocalSentence } from "@/lib/ai/local-translation";
 
+const emptyPracticeResults: PracticeResult[] = [];
 const workspaceActions: AiTutorAction[] = ["translate", "vocabulary", "grammar", "structure", "expression", "practice"];
 const toolIcons = {
   translate: Languages, explain: MessageCircle, vocabulary: BookOpen, grammar: TextCursorInput,
@@ -52,6 +53,7 @@ type AiTutorPanelProps = {
 
 export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, lessonId, surroundingTranscript = [], targetLanguage, sourceLanguage, explanationLanguage = targetLanguage, sourceName = "LinguaFlow lesson", sourceCueId, sentenceSaved, onSaveSentence, savedSentence, savedContextSentence, onSaveTranslation }: AiTutorPanelProps) {
   const [action, setAction] = useState<AiTutorAction>("translate");
+  const [analysisContext, setAnalysisContext] = useState(false);
   const [result, setResult] = useState<AiTutorResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -71,10 +73,13 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
   const [alternateLoading, setAlternateLoading] = useState(false);
   const [chosenSuggestion, setChosenSuggestion] = useState<{ sourceText: string; translation: string }>();
   const [savedWords, setSavedWords] = usePersistentState(STORAGE_KEYS.vocabulary, initialVocabulary);
-  const [, setPracticeResults] = usePersistentState<PracticeResult[]>(STORAGE_KEYS.practiceResults, []);
+  const [, setPracticeResults] = usePersistentState<PracticeResult[]>(STORAGE_KEYS.practiceResults, emptyPracticeResults);
   const requestVersion = useRef(0);
 
-  function generate(selectedAction: AiTutorAction) {
+  function generate(selectedAction: AiTutorAction, useContext = false) {
+    const fullContext = !!sentenceContext && useContext && ["grammar", "structure", "practice"].includes(selectedAction);
+    const analysisSentence = fullContext ? sentenceContext.text : sentence;
+    setAnalysisContext(fullContext);
     const version = ++requestVersion.current;
     setAction(selectedAction);
     setSelectedWord("");
@@ -91,7 +96,7 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
     window.setTimeout(() => {
       if (version !== requestVersion.current) return;
       try {
-        const request: AiTutorRequest = { lessonId, sentenceId, sentence, surroundingTranscript, sourceLanguage, targetLanguage, explanationLanguage };
+        const request: AiTutorRequest = { lessonId, sentenceId, sentence: analysisSentence, surroundingTranscript, sourceLanguage, targetLanguage, explanationLanguage };
         setResult(createLocalTutorResponse(request));
       } catch (requestError) {
         setError(requestError instanceof Error ? requestError.message : "The local tutor could not prepare this lesson.");
@@ -157,17 +162,20 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
 
   function submitAnswer(event: FormEvent<HTMLFormElement>, questionIndex: number) {
     event.preventDefault();
-    if (answers[questionIndex] === undefined) return;
+    if (answers[questionIndex] === undefined || submittedAnswers.includes(questionIndex) || !result?.questions[questionIndex]) return;
     setSubmittedAnswers((current) => [...current, questionIndex]);
     const selectedAnswer = answers[questionIndex];
-    const question = result?.questions[questionIndex];
+    const question = result.questions[questionIndex];
     setPracticeResults((current) => [...current, {
-      id: "practice-" + Date.now() + "-" + questionIndex,
-      sentence,
+      id: crypto.randomUUID(),
+      sentence: analysisContext && sentenceContext ? sentenceContext.text : sentence,
       questionIndex,
+      question: question.question, selectedAnswerText: question.choices[selectedAnswer],
+      correctAnswerText: question.choices[question.correctAnswer],
+      lessonId, sourceLanguage, explanationLanguage,
       selectedAnswer,
-      correctAnswer: question?.correctAnswer ?? -1,
-      isCorrect: selectedAnswer === question?.correctAnswer,
+      correctAnswer: question.correctAnswer,
+      isCorrect: selectedAnswer === question.correctAnswer,
       answeredAt: new Date().toISOString(),
     }]);
   }
@@ -275,7 +283,7 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
             type="button"
             disabled={loading || alternateLoading}
             aria-pressed={action === item}
-            onClick={() => item === "translate" ? void installAndTranslate() : generate(item)}
+            onClick={() => item === "translate" ? void installAndTranslate() : generate(item, analysisContext)}
           >
             <Icon size={19} aria-hidden="true" />
             <span>{actionLabels[item]}</span>
@@ -283,12 +291,20 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
           );
         })}
       </div>
+      {sentenceContext && ["grammar", "structure", "practice"].includes(action) && (
+        <label className="sentence-answer-select">Phân tích
+          <select value={analysisContext ? "context" : "cue"} disabled={loading || alternateLoading} onChange={event => generate(action, event.target.value === "context")}>
+            <option value="cue">Đoạn đã chọn</option>
+            <option value="context">Câu đầy đủ</option>
+          </select>
+        </label>
+      )}
       {error && <p className="ai-tutor-error" role="alert">{error}</p>}
       {translationError && !actionResult && <p className="ai-tutor-error" role="alert">{translationError}</p>}
       {loading ? (
         <div className="ai-tutor-loading" role="status">
           <LoaderCircle size={18} className="ai-spinner" />
-          <span>Preparing your {actionLabels[action].toLowerCase()} lesson…</span>
+          <span>Đang chuẩn bị: {actionLabels[action].toLowerCase()}…</span>
         </div>
       ) : actionResult ? (
         <div className="ai-tutor-result" aria-live="polite">
@@ -334,25 +350,28 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
             </div>
           )}
           {action === "grammar" && (
-            <div className="tutor-result-stack">
+            <section className="tutor-result-stack" aria-label="Phân tích ngữ pháp">
+              <p className="settings-help">Quy tắc tiếng Anh giới hạn, không phải phân tích AI toàn diện. {explanationLanguage !== "English" && explanationLanguage !== "Vietnamese" && "Chưa hỗ trợ giải thích ngữ pháp bằng ngôn ngữ đã chọn; dùng tiếng Anh."}</p>
+              {analysisContext && sentenceContext && <p lang="en">{sentenceContext.text}</p>}
               {actionResult.grammar.map((item) => (
                 <section className="tutor-result-card" key={item.structure}>
                   <strong>{item.structure}</strong>
                   <p>{item.explanation}</p>
-                  <p><b>Vì sao dùng ở đây:</b> {item.whyHere}</p>
-                  <p className="tutor-example"><em>{item.example}</em><br />{item.exampleTranslation}</p>
+                  <p>{item.whyHere} {item.evidence && <strong lang="en">{item.evidence}</strong>}</p>
+                  {item.example && <p className="tutor-example"><b>Ví dụ:</b> <em lang="en">{item.example}</em>{item.exampleTranslation && <><br /><span lang="vi">{item.exampleTranslation}</span></>}</p>}
                 </section>
               ))}
-            </div>
+              {actionResult.grammar.some(item => item.evidence) && <button type="button" className="secondary-button" onClick={() => generate("practice", analysisContext)}>Luyện mẫu ngữ pháp này</button>}
+            </section>
           )}
           {action === "structure" && (
             <div className="tutor-result-stack">
               {[
-                ["Subject", actionResult.structure.subject],
-                ["Predicate", actionResult.structure.predicate],
-                ["Objects", actionResult.structure.objects],
-                ["Clauses", actionResult.structure.clauses],
-                ["Analysis", actionResult.structure.explanation],
+                ["Chủ ngữ (gợi ý)", actionResult.structure.subject],
+                ["Vị ngữ (gợi ý)", actionResult.structure.predicate],
+                ["Tân ngữ", actionResult.structure.objects],
+                ["Mệnh đề", actionResult.structure.clauses],
+                ["Giới hạn phân tích", actionResult.structure.explanation],
               ].map(([title, text]) => <section className="tutor-result-card" key={title}><strong>{title}</strong><p>{text}</p></section>)}
             </div>
           )}
@@ -363,6 +382,7 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
           )}
           {action === "practice" && (
             <div className="tutor-result-stack">
+              {analysisContext && sentenceContext && <p lang="en">{sentenceContext.text}</p>}
               {actionResult.questions.length === 0 && <p>Câu này quá ngắn để tạo bài điền từ. Hãy chọn câu khác.</p>}
               {actionResult.questions.map((item, index) => {
                 const submitted = submittedAnswers.includes(index);
@@ -384,10 +404,10 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
                       ))}
                     </fieldset>
                     {!submitted ? (
-                      <button className="tutor-check-answer" type="submit" disabled={answers[index] === undefined}>Check answer</button>
+                      <button className="tutor-check-answer" type="submit" disabled={answers[index] === undefined}>Kiểm tra đáp án</button>
                     ) : (
                       <p className={isCorrect ? "tutor-feedback correct" : "tutor-feedback incorrect"} role="status">
-                        {isCorrect ? "Correct!" : `Not quite. The answer is: ${item.choices[item.correctAnswer]}.`} {item.explanation}
+                        {isCorrect ? "Chính xác!" : `Chưa đúng. Đáp án: ${item.choices[item.correctAnswer]}.`} {item.explanation}
                       </p>
                     )}
                   </form>
@@ -397,7 +417,7 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
           )}
         </div>
       ) : !selectedWord ? (
-        <p className="ai-tutor-hint">Choose a learning tool to explore this subtitle with AI.</p>
+        <p className="ai-tutor-hint">Chọn công cụ để học đoạn phụ đề này ngay tại đây.</p>
       ) : null}
       {selectedWord && <section className="tutor-result-card" aria-label="Lưu từ vựng theo ngữ cảnh">
         <strong>Học và lưu từ/cụm từ</strong>

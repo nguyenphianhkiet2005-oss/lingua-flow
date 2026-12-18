@@ -1,5 +1,6 @@
 import type { AiTutorRequest, AiTutorResponse } from "@/types/ai-tutor";
 import { analyzeSentence } from "./language-engine.ts";
+import { studyGrammar } from "./study-grammar.ts";
 
 export function createLocalTutorResponse(request: AiTutorRequest): AiTutorResponse {
   const { sentence, targetLanguage } = request;
@@ -10,6 +11,20 @@ export function createLocalTutorResponse(request: AiTutorRequest): AiTutorRespon
     ? [...new Set(words.map((word) => word[0].toLowerCase()))].filter((word) => word !== target[0].toLowerCase()).slice(0, 3)
     : [];
   const choices = target ? [target[0], ...alternatives].sort((a, b) => a.localeCompare(b)) : [];
+  const vietnamese = request.explanationLanguage.toLowerCase() === "vietnamese";
+  const grammarQuestions = analysis.metadata.language === "English"
+    ? studyGrammar(sentence, vietnamese).map((item, index) => {
+      const question = item.practice;
+      const offset = (sentence.length + index) % question.choices.length;
+      const options = [...question.choices.slice(offset), ...question.choices.slice(0, offset)];
+      return { ...question, choices: options, correctAnswer: options.indexOf(question.choices[question.correctAnswer]) };
+    }) : [];
+  const cloze = target && choices.length >= 2 ? [{
+      question: `Điền từ còn thiếu: ${sentence.slice(0, target.index)}____${sentence.slice(target.index + target[0].length)}`,
+      choices,
+      correctAnswer: choices.indexOf(target[0]),
+      explanation: `Câu gốc: ${sentence}`,
+    }] : [];
   return {
     mode: "local-deterministic",
     provider: analysis.metadata.engine,
@@ -27,11 +42,6 @@ export function createLocalTutorResponse(request: AiTutorRequest): AiTutorRespon
     grammar: analysis.grammar,
     structure: analysis.structure,
     expression: analysis.expression,
-    questions: target && choices.length >= 2 ? [{
-      question: `Điền từ còn thiếu: ${sentence.slice(0, target.index)}____${sentence.slice(target.index + target[0].length)}`,
-      choices,
-      correctAnswer: choices.indexOf(target[0]),
-      explanation: `Câu gốc: ${sentence}`,
-    }] : [],
+    questions: [...cloze, ...grammarQuestions],
   };
 }

@@ -65,6 +65,12 @@ export type PracticeResult = {
   id: string;
   sentence: string;
   questionIndex: number;
+  question?: string;
+  selectedAnswerText?: string;
+  correctAnswerText?: string;
+  lessonId?: string;
+  sourceLanguage?: string;
+  explanationLanguage?: string;
   selectedAnswer: number;
   correctAnswer: number;
   isCorrect: boolean;
