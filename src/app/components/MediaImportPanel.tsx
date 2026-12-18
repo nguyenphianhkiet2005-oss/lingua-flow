@@ -9,7 +9,8 @@ import { registerLessonRuntime } from "../lib/lessons";
 import { getLanguagePack, readLanguagePackState } from "@/lib/ai/language-packs";
 import { preservesSubtitleFacts, translateLocalSentence, TranslationFactMismatch } from "@/lib/ai/local-translation";
 import { decodeAudioBlob, transcribeLocalAudio } from "@/lib/ai/local-transcription";
-import { LOCAL_SPEECH_PACK } from "@/lib/ai/speech-packs";
+import { confirmTranscriptionCues, editTranscriptionCue } from "@/lib/media/transcription-cues";
+import { ENGLISH_SPEECH_PACK, LOCAL_SPEECH_PACK } from "@/lib/ai/speech-packs";
 import { createStableId } from "@/lib/domain/ids";
 import { findPublisherPlayback } from "@/lib/media/publisher-lessons";
 import { loadYouTubePlayerApi, YOUTUBE_PLAYING, type YouTubePlayer } from "@/lib/media/youtube-player";
@@ -133,7 +134,15 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
   const [checkingTranslationPack, setCheckingTranslationPack] = useState(false);
   const [transcriptionState, setTranscriptionState] = useState<"idle" | "decoding" | "downloading" | "transcribing" | "error">("idle");
   const [transcriptionProgress, setTranscriptionProgress] = useState(0);
+  const [preferEnglishSpeech, setPreferEnglishSpeech] = useState(true);
   const [transcriptionError, setTranscriptionError] = useState("");
+  const [transcriptionDraft, setTranscriptionDraft] = useState<{ cues: SubtitleCue[]; dropped: number; sourceLanguage: string } | null>(null);
+  const [draftIndex, setDraftIndex] = useState(0);
+  const transcriptionBusy = transcriptionState !== "idle" && transcriptionState !== "error";
+  const draftCue = transcriptionDraft?.cues[draftIndex];
+  const draftRef = useRef<HTMLDivElement>(null);
+  const hasDraft = transcriptionDraft !== null;
+  useEffect(() => { if (hasDraft) draftRef.current?.focus(); }, [hasDraft]);
   const [extensionStatus, setExtensionStatus] = useState<"disconnected" | "connected" | "captions" | "unavailable" | "disabled">("disconnected");
   const extensionConnection = useRef<string | null>(null);
   const extensionTranslationRequest = useRef<string | null>(null);
@@ -406,41 +415,66 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       setTranscriptionError("Automatic subtitles are available for local video or audio files only. Import an SRT/VTT file for YouTube lessons.");
       return;
     }
-    if (cues.length && !window.confirm("Thay phụ đề hiện tại của bài bằng phụ đề do AI tạo?")) return;
-    if (!window.confirm(`Tạo phụ đề trên thiết bị này? Lần đầu cần tải khoảng ${LOCAL_SPEECH_PACK.requiredDownloadMiB.toFixed(1)} MiB.`)) return;
+    if (transcriptionBusy || transcriptionDraft) return;
+    const englishModel = sourceLanguage === "English" && preferEnglishSpeech;
+    const speechPack = englishModel ? ENGLISH_SPEECH_PACK : LOCAL_SPEECH_PACK;
+    if (!window.confirm(`Tạo bản nháp phụ đề trên thiết bị này bằng ${englishModel ? "Whisper tiếng Anh" : "Whisper đa ngôn ngữ"}? Tệp không được gửi đi. Lần đầu cần tải khoảng ${speechPack.requiredDownloadMiB.toFixed(1)} MiB.`)) return;
     setTranscriptionError("");
     setTranscriptionProgress(0);
     setTranscriptionState("decoding");
     try {
       const audio = await decodeAudioBlob(localVideo.blob);
+      if (!alive.current) return;
       setTranscriptionState("downloading");
       const result = await transcribeLocalAudio({
         audio,
         sourceLanguage,
+        englishModel,
         onProgress: (progress) => {
+          if (!alive.current) return;
           if (progress.status === "inference") setTranscriptionState("transcribing");
           if (typeof progress.progress === "number") setTranscriptionProgress(Math.round(progress.progress));
         },
       });
-      if (!result.cues.length) throw new Error("AI chưa nhận dạng được lời thoại có mốc thời gian trong tệp này.");
-      setBatchRequested(false);
-      setAutoTranslate(false);
-      setTranslatedCues({});
-      setFactMismatchCues({});
-      setTranslationError("");
-      setCues(result.cues);
-      setActiveCue(0);
-      onCueSelect?.(result.cues[0]);
-      onActiveCueChange?.(result.cues[0]);
-      setWarnings(["Phụ đề được AI tạo trên thiết bị. Hãy nghe lại để đối chiếu trước khi lưu hoặc xuất."]);
-      if (lessonId) registerLessonRuntime(lessonId, { localVideo, cues: result.cues });
+      if (!alive.current) return;
+      if (!result.cues.length) throw new Error("AI chưa nhận dạng được lời thoại có mốc thời gian hợp lệ trong tệp này.");
+      setDraftIndex(0);
+      setTranscriptionDraft({ cues: result.cues, dropped: result.dropped, sourceLanguage });
     } catch (transcriptionFailure) {
+      if (!alive.current) return;
       setTranscriptionError(transcriptionFailure instanceof Error ? transcriptionFailure.message : "Unable to generate local subtitles.");
       setTranscriptionState("error");
       return;
     }
     setTranscriptionState("idle");
     setTranscriptionProgress(100);
+  }
+
+  function applyTranscriptionDraft() {
+    if (!transcriptionDraft || transcriptionDraft.sourceLanguage !== sourceLanguage) return;
+    const next = confirmTranscriptionCues(transcriptionDraft.cues);
+    if (!next) return;
+    finishClip("idle", true);
+    videoRef.current?.pause();
+    setBatchRequested(false);
+    setAutoTranslate(false);
+    setTranslatedCues({});
+    setFactMismatchCues({});
+    setTranslationError("");
+    setCues(next);
+    setActiveCue(0);
+    onCueSelect?.(next[0]);
+    onActiveCueChange?.(next[0]);
+    setWarnings(["Phụ đề AI do người học chấp nhận; chưa được xác minh độc lập."]);
+    if (lessonId) registerLessonRuntime(lessonId, { localVideo: localVideo ?? undefined, cues: next });
+    setTranscriptionDraft(null);
+  }
+
+  function listenDraftCue() {
+    if (!draftCue || !videoRef.current || videoStatus !== "ready") return;
+    finishClip("idle", true);
+    videoRef.current.currentTime = draftCue.startMs / 1000;
+    void videoRef.current.play().catch(() => setTranscriptionError("Không phát được đoạn này. Hãy thử điều khiển video."));
   }
 
   function downloadSubtitles(format: "srt" | "vtt") {
@@ -573,14 +607,14 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       <summary>Tùy chọn video và phụ đề</summary>
       <div className="form-grid">
         <label>{realLesson ? "Replace video" : "Local video"}
-          <input type="file" accept="video/*,audio/*,.mp4,.webm,.ogg,.mov,.m4v,.mp3,.wav,.m4a,.aac" onChange={(event) => {
+          <input type="file" accept="video/*,audio/*,.mp4,.webm,.ogg,.mov,.m4v,.mp3,.wav,.m4a,.aac" disabled={transcriptionBusy || hasDraft} onChange={(event) => {
             const file = event.target.files?.[0];
             if (file) loadVideo(file);
             event.currentTarget.value = "";
           }} />
         </label>
         <label>{realLesson ? "Import subtitles" : "Subtitles"}
-          <input type="file" accept=".srt,.vtt,text/vtt,application/x-subrip" onChange={(event) => {
+          <input type="file" accept=".srt,.vtt,text/vtt,application/x-subrip" disabled={transcriptionBusy || hasDraft} onChange={(event) => {
             const file = event.target.files?.[0];
             if (file) void loadSubtitles(file);
             event.currentTarget.value = "";
@@ -588,7 +622,13 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
         </label>
       </div>
       {localVideo && <div className="media-subtitle-actions">
-        <button type="button" className="secondary-button" onClick={() => void generateSubtitles()} disabled={transcriptionState !== "idle" && transcriptionState !== "error"}>Tạo phụ đề bằng AI</button>
+        {sourceLanguage === "English" && <label>Mô hình nhận dạng
+          <select value={preferEnglishSpeech ? "english" : "multilingual"} disabled={transcriptionBusy || hasDraft} onChange={event => setPreferEnglishSpeech(event.target.value === "english")}>
+            <option value="english">Whisper tiếng Anh (thử nghiệm)</option>
+            <option value="multilingual">Whisper đa ngôn ngữ</option>
+          </select>
+        </label>}
+        <button type="button" className="secondary-button" onClick={() => void generateSubtitles()} disabled={transcriptionBusy || hasDraft}>Tạo phụ đề bằng AI</button>
         {transcriptionState === "decoding" && <span role="status">Đang đọc âm thanh…</span>}
         {transcriptionState === "downloading" && <span role="status">Đang tải mô hình · {transcriptionProgress}%</span>}
         {transcriptionState === "transcribing" && <span role="status">AI đang nhận dạng lời thoại…</span>}
@@ -599,12 +639,37 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       </div>}
       {!realLesson && <form className="form-grid" onSubmit={(event) => { event.preventDefault(); loadYouTube(); }}>
         <label>YouTube URL
-          <input value={youtubeInput} onChange={(event) => setYoutubeInput(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." inputMode="url" />
+          <input value={youtubeInput} disabled={transcriptionBusy || hasDraft} onChange={(event) => setYoutubeInput(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." inputMode="url" />
         </label>
-        <button className="secondary-button" type="submit">Load supported embed</button>
+        <button className="secondary-button" type="submit" disabled={transcriptionBusy || hasDraft}>Load supported embed</button>
       </form>}
       </details>
       {error && <p className="form-message" role="alert">{error}</p>}
+      {!listeningMode && transcriptionDraft && draftCue && (
+        <div ref={draftRef} tabIndex={-1} className="caption-batch" role="region" aria-label="Kiểm tra phụ đề AI">
+          <strong>Kiểm tra bản nháp phụ đề AI</strong>
+          <p className="settings-help">AI có thể nghe sai. Nghe lại và sửa lời thoại trước khi dùng; phụ đề cũ chưa bị thay đổi. Bản nháp chỉ tồn tại trong phiên này.</p>
+          <p role="status">{transcriptionDraft.cues.length} đoạn có mốc hợp lệ{transcriptionDraft.dropped ? ` · Bỏ qua ${transcriptionDraft.dropped} đoạn không có mốc hợp lệ` : ""}.</p>
+          <div className="form-grid">
+            <label>Đoạn cần kiểm tra
+              <select value={draftIndex} onChange={event => setDraftIndex(Number(event.target.value))}>
+                {transcriptionDraft.cues.map((cue, index) => <option value={index} key={cue.id}>{index + 1} · {(cue.startMs / 1000).toFixed(1)}s – {(cue.endMs / 1000).toFixed(1)}s</option>)}
+              </select>
+            </label>
+            <label>Lời thoại AI nhận dạng
+              <textarea rows={3} value={draftCue.text} onChange={event => setTranscriptionDraft(current => current ? { ...current, cues: editTranscriptionCue(current.cues, draftCue.id, event.target.value) } : null)} />
+            </label>
+          </div>
+          {transcriptionDraft.sourceLanguage !== sourceLanguage && <p role="alert">Ngôn ngữ nguồn đã thay đổi. Hủy bản nháp và tạo lại với ngôn ngữ đúng.</p>}
+          <div className="media-player-controls">
+            <button type="button" className="secondary-button" disabled={videoStatus !== "ready"} onClick={listenDraftCue}>Nghe từ mốc này</button>
+            <button type="button" className="secondary-button" disabled={draftIndex === 0} onClick={() => setDraftIndex(index => index - 1)}>Đoạn trước</button>
+            <button type="button" className="secondary-button" disabled={draftIndex === transcriptionDraft.cues.length - 1} onClick={() => setDraftIndex(index => index + 1)}>Đoạn sau</button>
+            <button type="button" className="secondary-button" disabled={transcriptionDraft.sourceLanguage !== sourceLanguage || transcriptionDraft.cues.some(cue => !cue.text.trim())} onClick={applyTranscriptionDraft}>{cues.length ? "Thay phụ đề bằng bản đã chỉnh" : "Dùng phụ đề này để học"}</button>
+            <button type="button" className="text-button" onClick={() => { videoRef.current?.pause(); setTranscriptionDraft(null); }}>Hủy bản nháp</button>
+          </div>
+        </div>
+      )}
       {publisherPlayback && <div className="media-player-controls">
         <button type="button" className="secondary-button" onClick={() => switchPlayer(!usePublisherPlayer)}>
           {usePublisherPlayer ? "Quay lại YouTube" : "Phát từ NASA"}
@@ -728,6 +793,7 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
             <h2>Transcript <small>{cues.length} đoạn</small></h2>
             <button type="button" className="text-button" aria-pressed={followPlayback} onClick={() => setFollowPlayback((value) => !value)}>{followPlayback ? "Dừng tự cuộn" : "Theo video"}</button>
           </div>
+          {cues.some(cue => cue.origin === "local-asr") && <p className="settings-help">Phụ đề nhận dạng AI trên thiết bị · chưa xác minh độc lập.</p>}
           {cues.map((cue, index) => (
             <button id={`study-cue-${cue.id}`} type="button" data-cue-index={index} className={activeCue === index ? "transcript-item active" : "transcript-item"} key={cue.id} onClick={() => seekToCue(cue, index)}>
               <span>{(cue.startMs / 1000).toFixed(1)}s</span>

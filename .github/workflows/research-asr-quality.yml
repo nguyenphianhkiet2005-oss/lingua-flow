@@ -1,18 +1,36 @@
-name: Compare local speech models
+name: Verify local ASR review
 on:
   push:
     branches: [research/verify-asr-review-20261218]
 permissions:
   contents: read
 jobs:
-  benchmark:
+  verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run lint
+      - run: npx next typegen
+      - run: npx tsc --noEmit --incremental false
+      - run: git diff --check 3cd5429f07479c9bb14e3dfe74bfa5e845484c6d HEAD
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.55.0
+      - run: npx playwright install --with-deps chromium
       - run: sudo apt-get update && sudo apt-get install -y espeak ffmpeg
-      - run: node --experimental-strip-types scripts/benchmark-asr-quality.mjs
+      - run: |
+          npm run start > /tmp/linguaflow.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/learn >/dev/null; then break; fi
+            sleep 2
+          done
+          node tests/browser-transcription-review.mjs
+          node tests/browser-speaking-practice.mjs
+          node tests/browser-publisher-playback.mjs

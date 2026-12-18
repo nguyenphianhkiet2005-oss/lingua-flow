@@ -2,7 +2,7 @@
 // official publisher-hosted NASA video already in the curated catalog.
 import { pipeline } from '@huggingface/transformers';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseSubtitleText } from '../src/lib/media/subtitles.ts';

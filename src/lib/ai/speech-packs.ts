@@ -40,6 +40,16 @@ export const LOCAL_SPEECH_PACK: SpeechPackDefinition = {
   status: "not-installed",
 };
 
+// English-only sibling, selected explicitly for English audio. Same approximate
+// download class as the multilingual tiny pack; no new language support claim.
+export const ENGLISH_SPEECH_PACK: SpeechPackDefinition = {
+  ...LOCAL_SPEECH_PACK,
+  packId: "whisper-tiny-english",
+  modelId: "Xenova/whisper-tiny.en",
+  modelUrl: "https://huggingface.co/Xenova/whisper-tiny.en",
+  languages: ["English"],
+};
+
 export function detectSpeechRuntime(): LanguagePackRuntime | "unsupported-device" {
   return detectLanguagePackRuntime();
 }
