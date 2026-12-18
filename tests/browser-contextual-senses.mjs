@@ -9,7 +9,7 @@ try{
  await page.goto(base+'/learn');
  await page.getByLabel('Ngôn ngữ học',{exact:true}).selectOption('English');
  await page.getByLabel('Ngôn ngữ giải thích').selectOption('Vietnamese');
- const entries=[[0,2,'The network administrator found a TCP service.'],[2,4,'The port is closed.'],[20,22,'The ship entered the harbor.'],[22,24,'The port is closed.'],[40,42,'The port is closed.']];
+ const entries=[[0,2,'The network administrator found a TCP service.'],[2,4,'The port is closed.'],[20,22,'The ship entered the harbor.'],[22,24,'The port is closed.'],[40,42,'The port is closed.'],[46,48,'The billing invoice was issued.'],[48,50,'The charge is zero.'],[54,56,'The proton has a positive electric charge.'],[56,58,'The charge is zero.']];
  const ts=n=>'00:00:'+String(n).padStart(2,'0')+',000';
  const srt=entries.map(([a,b,t],i)=>i+1+'\n'+ts(a)+' --> '+ts(b)+'\n'+t).join('\n\n');
  await page.locator('input[type=file][accept=".srt,.vtt,text/vtt,application/x-subrip"]').first().setInputFiles({name:'context.srt',mimeType:'application/x-subrip',buffer:Buffer.from(srt)});
@@ -39,7 +39,19 @@ try{
  await rows.nth(3).click();assert.equal(await input.inputValue(),refs[1][2]);
  await translate.click();assert.equal(await tutor.locator('.tutor-translation').innerText(),refs[1][2]);
  await rows.nth(4).click();assert.equal(await use.count(),0);assert.equal(await input.inputValue(),'');
- await translate.click();await translate.waitFor();assert.equal(dialogs,1);assert.equal(await tutor.locator('.tutor-translation').count(),0);
+ const prompt=page.waitForEvent('dialog');
+ await Promise.all([prompt,translate.click()]);
+ await page.waitForFunction(()=>[...document.querySelectorAll('.ai-action-grid button')].some(b=>b.textContent.trim()==='Dịch'&&!b.disabled));
+ assert.equal(dialogs,1);assert.equal(await tutor.locator('.tutor-translation').count(),0);
+ for(const [index,reference] of [[6,'Phí bằng không.'],[8,'Điện tích bằng không.']]){
+   await rows.nth(index).click();
+   await translate.click();
+   const actual=await tutor.locator('.tutor-translation').innerText();
+   assert.equal(actual,reference);
+   await rows.nth(index).getByText(reference,{exact:false}).waitFor();
+   console.log('UNIFIED_CONTEXT '+JSON.stringify({source:entries[index][2],reference,actual}));
+ }
+ assert.equal(dialogs,1);
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await page.setViewportSize({width:1280,height:900});await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

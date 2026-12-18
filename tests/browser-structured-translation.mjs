@@ -69,6 +69,10 @@ try{
  await page.getByText('Ngôn ngữ và phụ đề',{exact:true}).click();
  await page.getByLabel('Translation language').selectOption('French');
  assert.equal(await items.locator('.transcript-translation').count(),0);
+ await items.nth(0).click();
+ await tutor.getByRole('button',{name:'Dịch',exact:true}).click();
+ await tutor.locator('.tutor-translation').filter({hasText:'English → French chưa có dịch tự động'}).waitFor();
+ assert.equal(modelRequests,0);assert.equal(dialogs,0);
  await page.getByLabel('Translation language').selectOption('Vietnamese');
  await items.nth(0).getByText(edited,{exact:false}).waitFor();
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

@@ -151,7 +151,7 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
     if (!pack || sourceLanguage !== pack.sourceLanguage || targetLanguage !== pack.targetLanguage) {
       if (!word) {
         const next = createLocalTutorResponse(request);
-        setResult(next);
+        setResult({ ...next, translation: `Cặp ${sourceLanguage} → ${targetLanguage} chưa có dịch tự động. Bạn vẫn có thể nhập và lưu bản dịch.` });
         return;
       }
       setTranslationError("Cặp ngôn ngữ này chưa có gói dịch từ tự động. Bạn vẫn có thể lưu nghĩa do mình nhập.");
