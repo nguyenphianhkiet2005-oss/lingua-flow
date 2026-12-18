@@ -4,7 +4,7 @@ import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useMemo, u
 import { parseSubtitleFileName, parseSubtitleText, serializeSubtitleCues, type SubtitleCue } from "@/lib/media/subtitles";
 import { parseYouTubeUrl, type LocalVideoSource, type YouTubeSource, validateLocalVideoFile } from "@/lib/media/source";
 import type { SavedSentence } from "../lib/demoData";
-import { captionWork, savedCaptionTranslations, structuredCaptionTranslations } from "@/lib/media/caption-study";
+import { captionWork, joinedCaptionAnswers, joinedCaptionGroups, joinedCaptionWork, savedCaptionTranslations, structuredCaptionTranslations, type JoinedCaptionGroup, type JoinedModelAnswer } from "@/lib/media/caption-study";
 import { registerLessonRuntime } from "../lib/lessons";
 import { getLanguagePack, readLanguagePackState } from "@/lib/ai/language-packs";
 import { preservesSubtitleFacts, translateLocalSentence, TranslationFactMismatch } from "@/lib/ai/local-translation";
@@ -43,11 +43,12 @@ type MediaImportPanelProps = {
   initialYouTubeUrl?: string;
   initialCues?: SubtitleCue[];
   initialTranslatedCues?: Record<string, string>;
+  initialJoinedTranslations?: Record<string, JoinedModelAnswer>;
   knownVocabulary?: string[];
   savedSentences?: SavedSentence[];
 };
 
-export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscriptChange, playbackControls, onActiveCueChange, onPlaybackStart, listeningMode = false, onClipAvailability, onClipPlayback, realLesson = false, lessonId, sourceLanguage = "English", targetLanguage = "Vietnamese", subtitleMode = "Original", initialLocalVideo, initialYouTubeUrl, initialCues, initialTranslatedCues, knownVocabulary = [], savedSentences = [] }: MediaImportPanelProps) {
+export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscriptChange, playbackControls, onActiveCueChange, onPlaybackStart, listeningMode = false, onClipAvailability, onClipPlayback, realLesson = false, lessonId, sourceLanguage = "English", targetLanguage = "Vietnamese", subtitleMode = "Original", initialLocalVideo, initialYouTubeUrl, initialCues, initialTranslatedCues, initialJoinedTranslations, knownVocabulary = [], savedSentences = [] }: MediaImportPanelProps) {
   const [localVideo, setLocalVideo] = useState<LocalVideoSource | null>(() => initialLocalVideo ?? null);
   const [youtube, setYoutube] = useState<YouTubeSource | null>(() => initialYouTubeUrl ? parseYouTubeUrl(initialYouTubeUrl) : null);
   const [publisherVideoId, setPublisherVideoId] = useState<string | null>(null);
@@ -124,6 +125,8 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       return translation && preservesSubtitleFacts(cue.text, translation) ? [[cue.id, translation]] : [];
     })),
   );
+  const [joinedTranslations, setJoinedTranslations] = useState<Record<string, JoinedModelAnswer>>(() => initialJoinedTranslations ?? {});
+  const [joinedFailures, setJoinedFailures] = useState<Record<string, string>>({});
   const [factMismatchCues, setFactMismatchCues] = useState<Record<string, { text: string; message: string }>>({});
   const [translatingCue, setTranslatingCue] = useState<string | null>(null);
   const [translationError, setTranslationError] = useState("");
@@ -283,14 +286,14 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       setCues((current) => {
         if (current.some((item) => item.text === cue.text && Math.abs(item.startMs - cue.startMs) < 800)) return current;
         const next = [...current, { ...cue, cueIndex: current.length }].sort((left, right) => left.startMs - right.startMs).map((item, index) => ({ ...item, cueIndex: index }));
-        if (lessonId) registerLessonRuntime(lessonId, { localVideo: localVideo ?? undefined, cues: next, translatedCues });
+        if (lessonId) registerLessonRuntime(lessonId, { localVideo: localVideo ?? undefined, cues: next, translatedCues, joinedTranslations });
         onActiveCueChange?.(cue);
         return next;
       });
     }
     window.addEventListener("message", receiveExtensionCue);
     return () => window.removeEventListener("message", receiveExtensionCue);
-  }, [lessonId, localVideo, onActiveCueChange, onCueSelect, realLesson, sourceLanguage, targetLanguage, translatedCues, youtube]);
+  }, [lessonId, localVideo, onActiveCueChange, onCueSelect, realLesson, sourceLanguage, targetLanguage, translatedCues, joinedTranslations, youtube]);
 
   useEffect(() => () => {
     if (localVideo) URL.revokeObjectURL(localVideo.objectUrl);
@@ -313,7 +316,7 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
     setDuration(0);
     const nextVideo = { fileName: file.name, blob: file, objectUrl: URL.createObjectURL(file) };
     setLocalVideo(nextVideo);
-    if (lessonId) registerLessonRuntime(lessonId, { localVideo: nextVideo, cues, translatedCues });
+    if (lessonId) registerLessonRuntime(lessonId, { localVideo: nextVideo, cues, translatedCues, joinedTranslations });
   }
 
   async function loadSubtitles(file: File) {
@@ -328,6 +331,8 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
     setBatchRequested(false);
     setAutoTranslate(false);
     setTranslatedCues({});
+    setJoinedTranslations({});
+    setJoinedFailures({});
     setFactMismatchCues({});
     setTranslationError("");
     setCues(result.cues);
@@ -344,9 +349,17 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
   const savedCaptions = useMemo(() => savedCaptionTranslations(cues, savedSentences, lessonId, sourceLanguage, targetLanguage), [cues, savedSentences, lessonId, sourceLanguage, targetLanguage]);
   const modelCaptions = useMemo(() => canTranslate ? translatedCues : {}, [canTranslate, translatedCues]);
   const ruleCaptions = useMemo(() => structuredCaptionTranslations(cues, sourceLanguage, targetLanguage), [cues, sourceLanguage, targetLanguage]);
-  const automaticCaptions = useMemo(() => ({ ...modelCaptions, ...ruleCaptions }), [modelCaptions, ruleCaptions]);
-  const work = useMemo(() => captionWork(cues, automaticCaptions, savedCaptions, canTranslate ? factMismatchCues : {}), [cues, automaticCaptions, savedCaptions, factMismatchCues, canTranslate]);
-  const batchRunning = batchRequested && canTranslate && work.pending.length > 0;
+  const groups = useMemo(() => joinedCaptionGroups(cues, sourceLanguage, targetLanguage), [cues, sourceLanguage, targetLanguage]);
+  const groupByCue = useMemo(() => new Map(groups.flatMap(group => group.cueIds.map(id => [id, group] as const))), [groups]);
+  // Previously cached fragment suggestions are retained on disk, but are not
+  // displayed as if they independently translated a recognized complete sentence.
+  const automaticCaptions = useMemo(() => Object.fromEntries(Object.entries({ ...modelCaptions, ...ruleCaptions }).filter(([id]) => !groupByCue.has(id))), [modelCaptions, ruleCaptions, groupByCue]);
+  const individualFailures = useMemo(() => canTranslate ? Object.fromEntries(Object.entries(factMismatchCues).filter(([id]) => !groupByCue.has(id))) : {}, [canTranslate, factMismatchCues, groupByCue]);
+  const work = useMemo(() => captionWork(cues, automaticCaptions, savedCaptions, individualFailures), [cues, automaticCaptions, savedCaptions, individualFailures]);
+  const groupAnswers = useMemo(() => joinedCaptionAnswers(groups, savedSentences, joinedTranslations, lessonId, sourceLanguage, targetLanguage), [groups, savedSentences, joinedTranslations, lessonId, sourceLanguage, targetLanguage]);
+  const joinedWork = useMemo(() => joinedCaptionWork(work.pending, groups, groupAnswers, joinedFailures), [work.pending, groups, groupAnswers, joinedFailures]);
+  const currentGroup = currentCue ? groupByCue.get(currentCue.id) : undefined;
+  const batchRunning = batchRequested && canTranslate && joinedWork.pending.length > 0;
   const showTranslation = autoTranslate || batchRunning || translationOnly || subtitleMode === "Bilingual" || subtitleMode === "Both";
   function captionFor(cue: SubtitleCue) {
     const saved = savedCaptions[cue.id];
@@ -361,13 +374,21 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
   }
   function captionWarning(cue: SubtitleCue) {
     if (savedCaptions[cue.id]?.blocked) return "Bản dịch đã lưu không giữ đúng dữ kiện; hãy chỉnh trong Học câu.";
-    if (!captionFor(cue) && factMismatchCues[cue.id]?.text === cue.text && canTranslate) return factMismatchCues[cue.id].message;
+    if (!captionFor(cue) && individualFailures[cue.id]?.text === cue.text && canTranslate) return individualFailures[cue.id].message;
     return "";
+  }
+
+  function renderGroupTranslation(group: JoinedCaptionGroup) {
+    const answer = groupAnswers[group.key];
+    const label = `Câu đầy đủ · ${(group.startMs / 1000).toFixed(1)}–${(group.endMs / 1000).toFixed(1)}s`;
+    if (answer?.blocked || (!answer && joinedFailures[group.key] === group.text)) return <span className="caption-origin">{label} · bản dịch không giữ đúng dữ kiện; chọn Học câu để chỉnh câu đầy đủ.</span>;
+    if (!answer?.text) return null;
+    return <span className="joined-caption-translation"><small className="caption-origin">{label} · {answer.origin === "learner" ? "bạn nhập" : answer.origin === "rule" ? "theo cấu trúc" : "gợi ý mô hình"} · chưa xác minh</small><span lang="vi">{answer.text}</span></span>;
   }
 
   async function enableAutomaticTranslation(batch = false) {
     if (!pack || !canTranslate || checkingTranslationPack) return;
-    if (!work.pending.length) { setAutoTranslate(!batch); return; }
+    if (!joinedWork.pending.length) { setAutoTranslate(!batch); return; }
     setCheckingTranslationPack(true);
     setTranslationError("");
     try {
@@ -384,21 +405,30 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
     if (!alive.current || !canTranslate || !cues.some((item) => item.id === cue.id && item.text === cue.text)) return;
     const next = { ...translatedCues, [cue.id]: translation };
     setTranslatedCues(next);
-    if (lessonId) registerLessonRuntime(lessonId, { localVideo: localVideo ?? undefined, cues, translatedCues: next });
+    if (lessonId) registerLessonRuntime(lessonId, { localVideo: localVideo ?? undefined, cues, translatedCues: next, joinedTranslations });
+  });
+
+  const saveJoinedTranslation = useEffectEvent((group: JoinedCaptionGroup, translation: string) => {
+    if (!alive.current || !canTranslate || !groups.some(item => item.key === group.key && item.text === group.text)) return;
+    const next = { ...joinedTranslations, [group.key]: { sourceText: group.text, translation, sourceLanguage, targetLanguage } };
+    setJoinedTranslations(next);
+    if (lessonId) registerLessonRuntime(lessonId, { localVideo: localVideo ?? undefined, cues, translatedCues, joinedTranslations: next });
   });
 
   useEffect(() => {
     if ((!autoTranslate && !batchRunning) || !canTranslate || !showTranslation || translatingCue || translationError || listeningMode || subtitleMode === "Off") return;
-    const cue = batchRunning ? work.pending[0] : [currentCue, upcomingCue].find((item) => item && work.pending.includes(item));
+    const cue = batchRunning ? joinedWork.pending[0] : [currentCue, upcomingCue].find((item) => item && joinedWork.pending.includes(item));
     if (!cue) return;
+    const group = groupByCue.get(cue.id);
     const timer = window.setTimeout(() => {
-      setTranslatingCue(cue.id);
-      void translateLocalSentence({ sentence: cue.text, sourceLanguage, targetLanguage })
-        .then(({ translation }) => saveCueTranslation(cue, translation))
+      setTranslatingCue(group?.key ?? cue.id);
+      void translateLocalSentence({ sentence: group?.text ?? cue.text, sourceLanguage, targetLanguage })
+        .then(({ translation }) => group ? saveJoinedTranslation(group, translation) : saveCueTranslation(cue, translation))
         .catch((error: unknown) => {
           if (!alive.current) return;
           if (error instanceof TranslationFactMismatch) {
-            setFactMismatchCues((current) => ({ ...current, [cue.id]: { text: cue.text, message: error.message } }));
+            if (group) setJoinedFailures(current => ({ ...current, [group.key]: group.text }));
+            else setFactMismatchCues((current) => ({ ...current, [cue.id]: { text: cue.text, message: error.message } }));
             return;
           }
           setTranslationError("Chưa dịch được phụ đề. Hãy thử lại.");
@@ -408,7 +438,7 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
         .finally(() => { if (alive.current) setTranslatingCue(null); });
     }, cue === currentCue ? 0 : 250);
     return () => window.clearTimeout(timer);
-  }, [autoTranslate, batchRunning, canTranslate, currentCue, upcomingCue, showTranslation, sourceLanguage, targetLanguage, work.pending, translatingCue, translationError, listeningMode, subtitleMode]);
+  }, [autoTranslate, batchRunning, canTranslate, currentCue, upcomingCue, showTranslation, sourceLanguage, targetLanguage, joinedWork.pending, groupByCue, translatingCue, translationError, listeningMode, subtitleMode]);
 
   async function generateSubtitles() {
     if (!localVideo?.blob) {
@@ -459,6 +489,8 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
     setBatchRequested(false);
     setAutoTranslate(false);
     setTranslatedCues({});
+    setJoinedTranslations({});
+    setJoinedFailures({});
     setFactMismatchCues({});
     setTranslationError("");
     setCues(next);
@@ -576,6 +608,8 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
     if (index >= 0) {
       setActiveCue(index);
       onActiveCueChange?.(cues[index]);
+    } else {
+      setActiveCue(null);
     }
   }
 
@@ -754,7 +788,8 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
         <div className="study-caption" aria-label="Phụ đề đang phát">
           {currentCue && (!translationOnly || !showTranslation || !captionFor(currentCue)) && <p><strong>{currentCue.text}</strong></p>}
           {currentCue && showTranslation && captionFor(currentCue) && <p className="transcript-translation">{captionFor(currentCue)} <small className="caption-origin">{captionLabel(currentCue)}</small></p>}
-          {currentCue && showTranslation && !captionFor(currentCue) && (autoTranslate || batchRunning || captionWarning(currentCue)) && <p className="settings-help">
+          {currentGroup && showTranslation && renderGroupTranslation(currentGroup)}
+          {currentCue && showTranslation && !captionFor(currentCue) && (captionWarning(currentCue) || ((!currentGroup || (!groupAnswers[currentGroup.key] && joinedFailures[currentGroup.key] !== currentGroup.text)) && (autoTranslate || batchRunning))) && <p className="settings-help">
             {captionWarning(currentCue) || "Đang chuẩn bị dòng tiếng Việt…"}
           </p>}
           {canTranslate && (
@@ -776,14 +811,14 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       {!listeningMode && cues.length > 0 && subtitleMode !== "Off" && (
         <section className="caption-batch" aria-label="Dịch toàn bộ phụ đề">
           <strong>Dịch toàn bộ phụ đề</strong>
-          <p className="settings-help">Bản dịch đã lưu từ đúng câu được ưu tiên. Các câu Anh–Việt khớp cấu trúc hẹp có gợi ý ngay, không tải mô hình; còn lại cần mô hình cục bộ. Cả hai đều chưa xác minh.</p>
-          <p role="status" aria-live="polite">{work.available}/{cues.length} đoạn có bản dịch · {canTranslate ? work.blocked : 0} cần chỉnh · {work.pending.length} chưa dịch{batchRunning ? " · Đang dịch lần lượt…" : ""}</p>
+          <p className="settings-help">Bản dịch đã lưu từ đúng câu được ưu tiên. Các câu Anh–Việt khớp cấu trúc hẹp có gợi ý ngay, không tải mô hình; còn lại cần mô hình cục bộ. Cả hai đều chưa xác minh. Câu ghép giữ nguyên các đoạn gốc và có một bản dịch cho cả khoảng thời gian.</p>
+          <p role="status" aria-live="polite">{work.available}/{cues.length} đoạn có bản dịch{joinedWork.covered > 0 ? ` · ${joinedWork.covered} đoạn thuộc câu đầy đủ có bản dịch` : ""} · {canTranslate ? work.blocked + joinedWork.blocked : 0} cần chỉnh · {joinedWork.pending.length} chưa dịch{batchRunning ? " · Đang dịch lần lượt…" : ""}</p>
           {canTranslate ? <div className="media-player-controls">
             {batchRunning ? <button type="button" className="secondary-button" onClick={() => setBatchRequested(false)}>Tạm dừng dịch</button> :
-              <button type="button" className="secondary-button" disabled={checkingTranslationPack || !!translatingCue || !work.pending.length} onClick={() => void enableAutomaticTranslation(true)}>{translationError ? "Thử lại dịch phụ đề" : work.available || work.blocked ? "Dịch các đoạn còn lại" : "Dịch toàn bộ"}</button>}
+              <button type="button" className="secondary-button" disabled={checkingTranslationPack || !!translatingCue || !joinedWork.pending.length} onClick={() => void enableAutomaticTranslation(true)}>{translationError ? "Thử lại dịch phụ đề" : work.available || work.blocked || joinedWork.covered || joinedWork.blocked ? "Dịch các đoạn còn lại" : "Dịch toàn bộ"}</button>}
             {translatingCue && !batchRunning && !autoTranslate && <small role="status">Đang hoàn tất đoạn hiện tại…</small>}
           </div> : <p className="settings-help">Cặp {sourceLanguage} → {targetLanguage} chưa có mô hình dịch tự động được hỗ trợ. Bạn vẫn có thể lưu bản dịch tự nhập.</p>}
-          {work.blocked > 0 && canTranslate && <p className="settings-help">Các đoạn bị chặn giữ nguyên câu gốc. Chọn đoạn để chỉnh và lưu trong Học câu.</p>}
+          {work.blocked + joinedWork.blocked > 0 && canTranslate && <p className="settings-help">Các đoạn bị chặn giữ nguyên câu gốc. Chọn đoạn để chỉnh và lưu trong Học câu.</p>}
           {!showTranslation && <p className="settings-help">Chọn Song ngữ trong Ngôn ngữ và phụ đề để xem các bản dịch đã lưu.</p>}
         </section>
       )}
@@ -800,13 +835,15 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
               <span className="transcript-cue-copy">
                 {(!translationOnly || !showTranslation || !captionFor(cue)) && <strong>{subtitleMode === "Adaptive" ? cue.text.split(/(\p{L}[\p{L}\p{N}''-]*)/u).filter(Boolean).map((part, partIndex) => /^[\p{L}\p{N}]/u.test(part) && !knownVocabulary.includes(part.toLocaleLowerCase()) ? <mark className="adaptive-unknown" key={`${cue.id}-${partIndex}`}>{part}</mark> : <span key={`${cue.id}-${partIndex}`}>{part}</span>) : cue.text}</strong>}
                 {showTranslation && captionFor(cue) && <span className="transcript-translation">{captionFor(cue)} <small className="caption-origin">{captionLabel(cue)}</small></span>}
+                {showTranslation && groupByCue.get(cue.id)?.cueIds[0] === cue.id && renderGroupTranslation(groupByCue.get(cue.id)!)}
+                {showTranslation && groupByCue.get(cue.id) && groupByCue.get(cue.id)?.cueIds[0] !== cue.id && groupAnswers[groupByCue.get(cue.id)!.key]?.text && <small className="caption-origin">Thuộc câu đầy đủ ở {(groupByCue.get(cue.id)!.startMs / 1000).toFixed(1)}s</small>}
                 {showTranslation && captionWarning(cue) && <small className="caption-origin">{captionWarning(cue)}</small>}
               </span>
             </button>
           ))}
         </div>
       )}
-      {!localVideo && !youtube && realLesson && <div className="learn-subtitle-empty"><strong>No subtitles available for this video.</strong><span>Import an SRT or VTT file to start learning.</span></div>}
+      {!localVideo && !youtube && realLesson && !cues.length && <div className="learn-subtitle-empty"><strong>No subtitles available for this video.</strong><span>Import an SRT or VTT file to start learning.</span></div>}
       {!localVideo && !youtube && !realLesson && <p className="settings-help">Local files stay in this browser session. The temporary video URL is revoked when replaced or when this panel unmounts.</p>}
     </section>
   );

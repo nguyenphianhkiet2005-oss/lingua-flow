@@ -1,7 +1,13 @@
 # Master Development Status
 
-**Updated:** 2026-12-18 (Bounded adjacent-context translation)
+**Updated:** 2026-12-18 (Complete-sentence caption translation)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Dịch tự động theo câu đầy đủ thay vì mảnh phụ đề (2026-12-18)
+
+- Câu tiếng Anh liền nhau có dấu hiệu rõ, tối đa 3 đoạn, khoảng nghỉ tối đa 1 giây, không chồng lấn, tối đa 18 giây/240 ký tự; cho thêm số + đơn vị khối lượng khi nối sau weighs/contains. Nếu nhận diện được câu đầy đủ, phụ đề song ngữ hiển thị **một bản dịch riêng có khoảng thời gian**; giữ nguyên mọi đoạn/mốc nguồn, không gán bản dịch cả câu cho từng mảnh. Các gợi ý cấu trúc có sẵn tức thì; Dịch toàn bộ hoặc Bật phụ đề tiếng Việt chỉ suy luận một lần cho mỗi câu ghép chưa có đáp án, dùng model cũ sau đồng ý tải. Mảnh dịch model cũ không bị xóa nhưng không hiển thị như bản dịch độc lập nếu thuộc câu ghép; bản lưu chính xác theo đoạn vẫn được ưu tiên. Phân biệt số đoạn dịch riêng và số đoạn thuộc câu đầy đủ, chặn số sai trên cả câu, có thể dùng gợi ý/chỉnh/lưu ngay trong Học câu để ôn. Bản dịch model lưu theo ID nhóm, văn bản và cặp ngôn ngữ; lỗi chặn lưu trong phiên. Ẩn phụ đề khi đồng hồ rơi ngoài mốc. Không đổi model/cặp đã xác minh.
+- [Đối chiếu thật 14 trường hợp](reports/JOINED-CAPTION-TRANSLATION-BENCHMARK.md): dịch riêng mảnh lặp tới 1.274 ký tự với kính thiên văn; dịch ghép + quy tắc cho 10 mẫu có phạm vi đạt nghĩa (9 khớp nguyên văn tham chiếu, 1 thêm từ chỉ số nhiều). Model ghép vẫn sai firewall/router/khói, bỏ nghĩa bờ sông và quang học, 4/14 bị chặn dữ kiện. Đây là mẫu có chủ đích, không phải tỷ lệ chính xác tổng quát. Không dùng API tính phí.
+- **114/114 test Node**, lint, Next typegen, typecheck, build, diff check và [Chromium](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50339691490) đạt. Fixture SRT 11 đoạn + WAV im lặng tạo tại test (đồng hồ/tua thật, không phải âm thanh lời thoại thực tế): 7 đoạn thuộc 3 câu có gợi ý không tải model, sau đồng ý OptimaMT thật dịch đúng nghĩa câu phủ định mở cửa, câu watt bị chặn toàn nhóm, sửa giờ, lưu và tải lại, không trộn French, bàn phím/mobile dark/desktop light/reduced motion, không POST ngoài. Hồi quy batch, lưu/ôn câu, ngữ cảnh bank/port và luyện nghe đạt. Chưa kiểm chứng nguồn YouTube live mới, không gán bản dịch câu ghép thành phụ đề từng từ hoặc công bố thêm cặp ngôn ngữ.
 
 ## Dịch theo ngữ cảnh gần và lưu nghĩa theo mốc (2026-12-18)
 

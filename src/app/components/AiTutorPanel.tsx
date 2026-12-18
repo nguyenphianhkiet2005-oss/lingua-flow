@@ -219,6 +219,8 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
   const alternateForSource = alternate?.source === editSource ? alternate : undefined;
   const contextualRule = !editContext ? translateContextualSentence(editSource, nearbyTranscript, sourceLanguage, targetLanguage) : undefined;
   const ruleCandidate = translateStructuredSentence(editSource, sourceLanguage, targetLanguage) ?? contextualRule;
+  const completeRule = sentenceContext ? translateStructuredSentence(sentenceContext.text, sourceLanguage, targetLanguage) : undefined;
+  const completeSuggestion = completeRule && sentenceContext && preservesSubtitleFacts(sentenceContext.text, completeRule.translation) ? completeRule.translation : undefined;
   const ruleSuggestion = ruleCandidate && preservesSubtitleFacts(editSource, ruleCandidate.translation) ? ruleCandidate : undefined;
 
   async function compareTranslation() {
@@ -276,6 +278,10 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
         <section className="tutor-result-card" aria-label="Ngữ cảnh câu đầy đủ">
           <strong>Câu ghép từ {sentenceContext.cueCount} đoạn phụ đề</strong>
           <p lang="en">{sentenceContext.text}</p>
+          {completeSuggestion && <button type="button" className="secondary-button" disabled={loading || alternateLoading} onClick={() => {
+            setEditContext(true);
+            setChosenSuggestion({ sourceText: sentenceContext.text, translation: completeSuggestion, origin: "local-rule" });
+          }}>Dùng gợi ý câu đầy đủ</button>}
           <button type="button" className="secondary-button" disabled={loading || alternateLoading} onClick={() => void installAndTranslate("", true)}>Dịch câu đầy đủ</button>
         </section>
       )}

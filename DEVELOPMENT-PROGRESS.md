@@ -2,6 +2,12 @@
 
 Updated: 2026-12-18
 
+## Automatic complete-sentence caption translation (2026-12-18)
+
+- For bounded contiguous English fragments, prefer a full-sentence structured rule or one local model inference after consent. Numeric continuation is recognized only in the narrow mass pattern after weighs/contains. Keep individual source cues and timestamp alignment; show the full translation once in the transcript and over the marked sentence range during playback, separately from exact saved cue translations. Old cached fragment suggestions are retained but not shown as independent translations of recognized groups. Separate per-cue and group-coverage counts, whole-sentence fact guard, editable/savable grouped answers, exact group IDs/text/language pair persistence, no false active cue in timeline gaps. Model failures remain session-only; no new model or verified pair.
+- [Actual 14-sample CPU comparison](docs/reports/JOINED-CAPTION-TRANSLATION-BENCHMARK.md): separate telescope fragment generated 1,274 characters of mostly repetition; complete-sentence rules provide appropriate meanings on ten intentionally covered examples (nine exact references; one equivalent explicit plural). Whole-sentence model still fails four quantitative checks and several semantic cases. No population accuracy claim or paid service.
+- **114/114 Node tests**, lint, typegen/typecheck, build, diff check and [Chromium candidate](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50339691490) passed. Original 11-cue SRT and silent WAV fixture, real media seek/clock, seven cues covered by three rule groups, actual OptimaMT translation of the door negation and blocked wattage, learner time correction, reload, French isolation, keyboard, responsive light/dark/reduced motion and no external POST. Batch, saved translation/review, contextual sense and listening regressions passed. No new live YouTube test.
+
 ## Bounded adjacent-context translation and cue-specific saved answers (2026-12-18)
 
 - Added original closed contextual rules for bank/current/port/charge, using only immediately adjacent cues with at most 1.5s nonoverlapping gaps. Ambiguous, distant, unknown syntax and unsupported pairs abstain. Immediate captions, evidence in sentence editor and small contextual glossary; independently saved meanings for repeated text at separate timestamps, joined-group identity preserves existing review data. No network/model request for rules; unverified suggestions.
