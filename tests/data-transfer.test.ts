@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { hasSavedSentenceAnswer, matchingSavedSentence, savedSentenceAnswer, upsertSavedSentence } from "../src/app/lib/savedSentences.ts";
 import { hasVocabularyAnswer, matchesStudyVocabulary, studyPhraseOptions, upsertStudyVocabulary, usableWordSuggestion, vocabularyAnswer } from "../src/app/lib/savedVocabulary.ts";
+import { lookupStudyGlossary } from "../src/app/lib/studyGlossary.ts";
 import type { VocabularyItem } from "../src/app/lib/demoData.ts";
 import { createDataExport, parseDataImport } from "../src/app/lib/dataTransfer.ts";
 
@@ -89,4 +90,13 @@ test("phrase choices use exact contiguous source words and never cross punctuati
   assert(!options.includes("firewall network"));
   assert(!studyPhraseOptions("We saw a bank, then left.", "bank").includes("bank, then"));
   assert(studyPhraseOptions("The Bank is open.", "bank").includes("The Bank"));
+});
+
+test("the small original glossary distinguishes bank contexts and gates by pair", () => {
+  assert.equal(lookupStudyGlossary("bank","We sat by the river bank.","English","Vietnamese")?.meaning,"bờ sông");
+  assert.equal(lookupStudyGlossary("bank","The bank approved the loan.","English","Vietnamese")?.meaning,"ngân hàng");
+  assert.equal(lookupStudyGlossary("bank","The bank approved a loan near the river.","English","Vietnamese"),undefined);
+  assert.equal(lookupStudyGlossary("bank","The bank.","English","Vietnamese"),undefined);
+  assert.equal(lookupStudyGlossary("network traffic","The firewall blocks unauthorized network traffic.","English","Vietnamese")?.meaning,"lưu lượng mạng");
+  assert.equal(lookupStudyGlossary("network traffic","The firewall blocks unauthorized network traffic.","English","French"),undefined);
 });

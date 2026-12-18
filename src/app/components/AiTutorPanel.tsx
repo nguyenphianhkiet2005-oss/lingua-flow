@@ -5,6 +5,7 @@ import { BookOpen, Bookmark, Check, ClipboardCheck, Languages, ListTree, LoaderC
 import { initialVocabulary, STORAGE_KEYS, type PracticeResult, type SavedSentence, type VocabularyItem } from "@/app/lib/demoData";
 import usePersistentState from "@/app/lib/usePersistentState";
 import { savedSentenceAnswer, savedSentenceOrigin } from "@/app/lib/savedSentences";
+import { lookupStudyGlossary } from "@/app/lib/studyGlossary";
 import { matchesStudyVocabulary, studyPhraseOptions, upsertStudyVocabulary, usableWordSuggestion, vocabularyAnswer, vocabularyOrigin } from "@/app/lib/savedVocabulary";
 import {
   type AiTutorAction,
@@ -103,6 +104,10 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
   async function installAndTranslate(word = "", useContext = false, anchor = word) {
     const pack = getLanguagePack("en-vi-optima-mt");
     if (loading || alternateLoading) return;
+    if (word && lookupStudyGlossary(word, sentence, sourceLanguage, targetLanguage)) {
+      setAction("translate"); setSelectedWord(word); setWordAnchor(anchor); setWordError(""); setResult(null); setError(""); setTranslationError("");
+      return;
+    }
     if (!pack || sourceLanguage !== pack.sourceLanguage || targetLanguage !== pack.targetLanguage) {
       if (!word) { generate("translate"); return; }
       setAction("translate"); setSelectedWord(word); setWordAnchor(anchor); setWordError(""); setResult(null); setError("");
@@ -170,7 +175,9 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
   const wordIdentity = { word: selectedWord, language: sourceLanguage, targetLanguage, lessonId, sourceCueId, example: sentence };
   const savedWord = selectedWord ? savedWords.find(item => matchesStudyVocabulary(item, wordIdentity)) : undefined;
   const savedWordAnswer = savedWord ? vocabularyAnswer(savedWord) : "";
-  const wordSuggestion = selectedWord && result?.capabilities?.translate === "supported" && usableWordSuggestion(result.translation) ? result.translation : "";
+  const glossarySuggestion = selectedWord ? lookupStudyGlossary(selectedWord, sentence, sourceLanguage, targetLanguage) : undefined;
+  const modelWordSuggestion = selectedWord && result?.capabilities?.translate === "supported" && usableWordSuggestion(result.translation) ? result.translation : "";
+  const wordSuggestion = glossarySuggestion?.meaning ?? modelWordSuggestion;
   const phraseOptions = studyPhraseOptions(sentence, wordAnchor);
 
   function saveSelectedVocabulary(event: FormEvent<HTMLFormElement>) {
@@ -178,7 +185,7 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
     if (!selectedWord || loading) return;
     const answer = String(new FormData(event.currentTarget).get("meaning") ?? "").trim();
     if (!answer || answer.length > 1000 || !vocabularyAnswer({ translation: answer })) { setWordError("Hãy nhập nghĩa thực tế của từ hoặc cụm từ."); return; }
-    const origin = answer === savedWordAnswer && savedWord?.translationOrigin ? savedWord.translationOrigin : answer === wordSuggestion ? "local-model" : "learner";
+    const origin = answer === savedWordAnswer && savedWord?.translationOrigin ? savedWord.translationOrigin : answer === wordSuggestion ? (glossarySuggestion ? "glossary" : "local-model") : "learner";
     const item: VocabularyItem = {
       ...wordIdentity,
       id: crypto.randomUUID(), translation: answer, translationOrigin: origin,
@@ -389,9 +396,9 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
             </div>
           )}
         </div>
-      ) : (
+      ) : !selectedWord ? (
         <p className="ai-tutor-hint">Choose a learning tool to explore this subtitle with AI.</p>
-      )}
+      ) : null}
       {selectedWord && <section className="tutor-result-card" aria-label="Lưu từ vựng theo ngữ cảnh">
         <strong>Học và lưu từ/cụm từ</strong>
         {phraseOptions.length > 1 && <label className="sentence-answer-select">Chọn cụm từ trong câu
@@ -401,6 +408,7 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
         </label>}
         <p><strong lang={sourceLanguage === "English" ? "en" : undefined}>{selectedWord}</strong> · {sourceLanguage} → {targetLanguage}</p>
         <p className="tutor-example"><em>{sentence}</em></p>
+        {glossarySuggestion && <div><strong>Gợi ý thuật ngữ Anh–Việt</strong><p lang="vi">{glossarySuggestion.meaning}</p><p>{glossarySuggestion.note}</p><p className="settings-help">Từ bảng thuật ngữ nhỏ do LinguaFlow biên soạn, không phải kết quả AI hoặc từ điển toàn diện.</p></div>}
         <form className="sentence-answer-form" key={selectedWord + "|" + (savedWordAnswer || wordSuggestion)} onSubmit={saveSelectedVocabulary}>
           <label>Nghĩa bạn muốn lưu
             <textarea name="meaning" defaultValue={savedWordAnswer || wordSuggestion} required maxLength={1000} rows={2} placeholder="Nhập hoặc chỉnh nghĩa theo câu gốc" />

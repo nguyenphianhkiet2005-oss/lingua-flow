@@ -15,6 +15,7 @@ export function hasVocabularyAnswer(item: Pick<VocabularyItem, "translation">): 
 export function vocabularyOrigin(item: VocabularyItem): string {
   if (!hasVocabularyAnswer(item)) return "Chưa có nghĩa để ôn tập";
   if (item.isSample || item.translationOrigin === "sample") return "Từ mẫu";
+  if (item.translationOrigin === "glossary") return "Gợi ý thuật ngữ LinguaFlow · đối chiếu ngữ cảnh";
   if (item.translationOrigin === "local-model") return "Gợi ý mô hình · chưa xác minh";
   if (item.translationOrigin === "learner") return "Nghĩa do bạn nhập";
   return "Nguồn bản dịch chưa ghi nhận";
