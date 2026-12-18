@@ -1,0 +1,37 @@
+name: Verify unified tutor translation
+on:
+  push:
+    branches: [verify/unified-tutor-20261218]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 23
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run lint
+      - run: npx next typegen && npx tsc --noEmit --incremental false
+      - run: git diff --check 74687b2fb77bc26ad60496f18c5f7f8c61fd15fb HEAD
+      - run: npm run build
+      - run: node scripts/benchmark-unified-translation.mjs
+      - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.55.0
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npm run start >/tmp/lingua.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/learn >/dev/null && break; sleep 2; done
+          node tests/browser-structured-translation.mjs
+          node tests/browser-contextual-senses.mjs
+          node tests/browser-context-translation.mjs
+          node tests/browser-saved-translation.mjs
+          node tests/browser-alternate-translation.mjs
+          node tests/browser-translation-integrity.mjs
+          node tests/browser-joined-captions.mjs
+          node tests/browser-caption-batch.mjs

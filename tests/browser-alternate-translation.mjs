@@ -31,8 +31,9 @@ try {
  await tutor.getByRole('button',{name:'Dịch',exact:true}).click();
  await tutor.locator('.tutor-translation').waitFor({timeout:120000});
  const primary=await tutor.locator('.tutor-translation').innerText();
- console.log('Primary real inference: '+primary);
- assert.equal(primary,'Các rào chắn đường giao thông.');
+ console.log('Primary preferred rule: '+primary);
+ assert.equal(primary,'Tường lửa chặn lưu lượng mạng trái phép.');
+ assert.equal(consent,1);
  await compare.click();
  const expected='Firewall chặn lưu lượng truy cập mạng không được phép.';
  await editor.getByText(expected,{exact:true}).waitFor({timeout:180000});
@@ -42,7 +43,7 @@ try {
  assert.equal(await answer.inputValue(),expected);
  await editor.getByRole('button',{name:'Lưu bản dịch',exact:true}).click();
  await editor.getByText('Bản dịch gợi ý từ mô hình',{exact:false}).waitFor();
- assert.equal(consent,3);
+ assert.equal(consent,2);
  await items.nth(1).click();
  await compare.click();
  await editor.getByText('Bộ gói nặng 2,5 kg, không phải 25.',{exact:true}).waitFor({timeout:120000});
@@ -50,7 +51,7 @@ try {
  await compare.click();
  await editor.getByRole('alert').filter({hasText:'số liệu'}).waitFor({timeout:120000});
  assert.equal(await answer.inputValue(),'');
- assert.equal(consent,3);
+ assert.equal(consent,2);
  await page.reload();
  await items.first().click();
  assert.equal(await answer.inputValue(),expected);
@@ -58,7 +59,7 @@ try {
  await compare.click();
  await editor.getByText(expected,{exact:true}).waitFor({timeout:30000});
  assert.equal(altRequests,requestBefore);
- assert.equal(consent,3); assert.equal(page.url(),url);
+ assert.equal(consent,2); assert.equal(page.url(),url);
  await page.setViewportSize({width:1280,height:844});
  await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
  await page.goto(base+'/review');

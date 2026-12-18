@@ -54,3 +54,31 @@ test("caption rules preserve exact timed source, saved rule provenance, manual c
  assert.equal(edited.a.origin,"learner");
  assert.deepEqual(captionWork([cue,unknown],rules,edited,{}),{available:1,blocked:0,pending:[unknown]});
 });
+
+test("shared rule selection distinguishes structure, nearby evidence, and abstention", async () => {
+ const { sentenceRuleSuggestion } = await import("../src/lib/ai/sentence-translation-choice.ts");
+ assert.deepEqual(sentenceRuleSuggestion("The server doesn't store encrypted passwords.","English","Vietnamese"),{
+  translation:"Máy chủ không lưu trữ mật khẩu đã mã hóa.",kind:"structured"
+ });
+ assert.deepEqual(sentenceRuleSuggestion("The current is too high.","English","Vietnamese",["The battery supplies voltage."]),{
+  translation:"Dòng điện quá lớn.",kind:"contextual",evidence:"The battery supplies voltage."
+ });
+ assert.equal(sentenceRuleSuggestion("The current is too high.","English","Vietnamese",["The battery supplies voltage.","The river is deep."]),undefined);
+ assert.equal(sentenceRuleSuggestion("The current is too high.","English","Vietnamese"),undefined);
+ assert.equal(sentenceRuleSuggestion("The telescope uses a mirror.","English","French"),undefined);
+ assert.equal(sentenceRuleSuggestion("The telescope","English","Vietnamese"),undefined);
+});
+
+test("saved study answers reuse only exact source and pair, rejecting blocked old model output", async () => {
+ const { usableSavedStudyAnswer } = await import("../src/lib/ai/sentence-translation-choice.ts");
+ const saved:SavedSentence={id:"s",sourceText:"The train leaves at 7:15, not 7:50.",language:"English",targetLanguage:"Vietnamese",source:"fixture",savedAt:"2026-12-18",translation:"Tàu rời ga lúc 7:15, không phải 7:50.",translationOrigin:"learner"};
+ assert.equal(usableSavedStudyAnswer(saved,saved.sourceText,"English","Vietnamese"),saved.translation);
+ assert.equal(usableSavedStudyAnswer(saved,"The train leaves at 7:15,","English","Vietnamese"),undefined);
+ assert.equal(usableSavedStudyAnswer(saved,saved.sourceText,"English","French"),undefined);
+ assert.equal(usableSavedStudyAnswer({...saved,translation:"Tàu rời ga lúc 7:15, không phải 7:40."},saved.sourceText,"English","Vietnamese"),undefined);
+ const wrong:SavedSentence={...saved,sourceText:"The river bank was flooded after heavy rain.",translation:"Nước sông ngập tràn sau cơn mưa lớn.",translationOrigin:"local-model"};
+ assert.equal(usableSavedStudyAnswer(wrong,wrong.sourceText,"English","Vietnamese"),undefined);
+ assert.equal(usableSavedStudyAnswer({...wrong,translationOrigin:"learner"},wrong.sourceText,"English","Vietnamese"),wrong.translation);
+ const french:SavedSentence={...saved,targetLanguage:"French",translation:"Le train part à 7 h 15, pas à 7 h 50."};
+ assert.equal(usableSavedStudyAnswer(french,french.sourceText,"English","French"),french.translation);
+});

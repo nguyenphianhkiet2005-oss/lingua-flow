@@ -11,7 +11,7 @@ try {
  await page.goto(base+'/learn');
  await page.getByLabel('Ngôn ngữ học',{exact:true}).selectOption('English');
  await page.getByLabel('Ngôn ngữ giải thích').selectOption('Vietnamese');
- const lines=['The telescope uses a mirror.','The train leaves at 7:15,','not 7:50.','The firewall blocks unauthorized network traffic.','The package weighs 2.5 kilograms, not 25.'];
+ const lines=['The telescope uses a mirror.','The train leaves at 7:15,','not 7:50.','The firewall blocks unauthorized network traffic.','The sensor measured 3.75 volts, not 37.5 volts.','Do not open the door until the train stops.'];
  const timestamp=n=>'00:00:'+String(n).padStart(2,'0')+',000';
  const srt=lines.map((text,i)=>i+1+'\n'+timestamp(i*3)+' --> '+timestamp(i*3+3)+'\n'+text).join('\n\n');
  await page.locator('input[type=file][accept=".srt,.vtt,text/vtt,application/x-subrip"]').first().setInputFiles({name:'saved.srt',mimeType:'application/x-subrip',buffer:Buffer.from(srt)});
@@ -31,22 +31,24 @@ try {
  const bounds=await save.boundingBox();
  assert(bounds&&bounds.x>=0&&bounds.x+bounds.width<=391);
  await save.press('Enter');
- await editor.getByText('Bản dịch gợi ý từ mô hình',{exact:false}).waitFor();
- assert.equal((await getRecords())[0].translationOrigin,'local-model');
+ await editor.getByText('Bản dịch theo cấu trúc · chưa xác minh · đã lưu trên thiết bị.',{exact:true}).waitFor();
+ assert.equal((await getRecords())[0].translationOrigin,'local-rule');
  await items.nth(1).click();
  await tutor.getByRole('button',{name:'Lưu câu',exact:true}).click();
  await editor.getByText('Chưa có bản dịch',{exact:false}).waitFor();
  await tutor.getByRole('button',{name:'Dịch câu đầy đủ'}).click();
  await tutor.locator('.tutor-translation').filter({hasText:'Tàu khởi hành lúc 7:15, không phải 7:50.'}).waitFor({timeout:45000});
  await save.click();
- await editor.getByText('Bản dịch gợi ý từ mô hình',{exact:false}).waitFor();
- assert((await getRecords()).some(r=>r.sourceText==='The train leaves at 7:15, not 7:50.'&&r.translationOrigin==='local-model'));
+ await editor.getByText('Bản dịch theo cấu trúc · chưa xác minh · đã lưu trên thiết bị.',{exact:true}).waitFor();
+ assert((await getRecords()).some(r=>r.sourceText==='The train leaves at 7:15, not 7:50.'&&r.translationOrigin==='local-rule'));
  assert((await getRecords()).some(r=>r.sourceText===lines[1]&&r.translation===''));
  await items.nth(3).click();
  await tutor.getByRole('button',{name:'Dịch',exact:true}).click();
  await tutor.locator('.tutor-translation').waitFor({timeout:45000});
- console.log('Actual firewall output before learner correction: '+await tutor.locator('.tutor-translation').innerText());
- const corrected='Tường lửa chặn lưu lượng mạng trái phép.';
+ console.log('Preferred firewall rule before learner correction: '+await tutor.locator('.tutor-translation').innerText());
+ assert.equal(await tutor.locator('.tutor-translation').innerText(),'Tường lửa chặn lưu lượng mạng trái phép.');
+ assert.equal(consent,0);
+ const corrected='Tường lửa ngăn lưu lượng mạng trái phép.';
  await answer.fill(corrected);
  await save.click();
  await editor.getByText('Bản dịch do bạn nhập',{exact:false}).waitFor();
@@ -55,14 +57,24 @@ try {
  await tutor.getByRole('button',{name:'Dịch',exact:true}).click();
  await tutor.getByRole('alert').filter({hasText:'số thập phân'}).waitFor({timeout:45000});
  assert.equal(await answer.inputValue(),'');
- await answer.fill('Kiện hàng nặng 2,5 kg, không phải 25 kg.');
+ await answer.fill('Cảm biến đo được 3,75 vôn, không phải 37,5 vôn.');
  await save.click();
  await editor.getByText('Bản dịch do bạn nhập',{exact:false}).waitFor();
+ await items.nth(5).click();
+ await tutor.getByRole('button',{name:'Dịch',exact:true}).click();
+ await tutor.locator('.tutor-translation').waitFor({timeout:45000});
+ assert.match(await tutor.locator('.tutor-translation').innerText(),/Đừng mở cửa.*tàu dừng/i);
+ await save.click();
+ await editor.getByText('Bản dịch gợi ý từ mô hình',{exact:false}).waitFor();
  assert.equal(consent,1);
  assert.equal(page.url(),url);
  await page.reload();
  await items.nth(3).click();
  assert.equal(await answer.inputValue(),corrected);
+ await tutor.getByRole('button',{name:'Dịch',exact:true}).click();
+ assert.equal(await tutor.locator('.tutor-translation').innerText(),corrected);
+ await tutor.getByText(/Bản dịch đã lưu/).waitFor();
+ assert.equal(consent,1);
  await page.setViewportSize({width:1280,height:844});
  await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
  await page.goto(base+'/vocabulary');
@@ -77,7 +89,7 @@ try {
  await page.goto(base+'/review');
  await page.getByText('Câu chưa có bản dịch không được đưa vào ôn tập.',{exact:false}).waitFor();
  const flashed=[];
- for(let i=0;i<4;i++){
+ for(let i=0;i<5;i++){
    const front=await page.locator('.flashcard-front h2').innerText();
    await page.locator('.flashcard').click();
    const back=await page.locator('.flashcard-back h2').innerText();
@@ -88,5 +100,5 @@ try {
  assert(flashed.some(([s,t])=>s===lines[3]&&t==='Tường lửa ngăn chặn lưu lượng mạng trái phép.'));
  assert(flashed.some(([s,t])=>s===lines[0]&&t==='Kính thiên văn sử dụng một tấm gương.'));
  assert(flashed.every(([s,t])=>s!==lines[1]&&t));
- console.log('Real inference + fixture: saved model/context, manual correction after wrong/blocked result, reload, notebook edit, review exclusion and exact answer passed.');
+ console.log('Real inference + fixture: default rule and full context, model fallback, manual correction after blocked result, reload, notebook edit, review exclusion and exact answer passed.');
 } finally {await browser.close();}
