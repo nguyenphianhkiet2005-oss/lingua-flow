@@ -10,6 +10,8 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -18,7 +20,7 @@ jobs:
       - run: npm run lint
       - run: npx next typegen
       - run: npx tsc --noEmit --incremental false
-      - run: git diff --check HEAD^ HEAD
+      - run: git diff --check 671ecebdc181adc55c33c4c75b052731c826fb5b HEAD
       - run: npm run build
       - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.55.0
       - run: npx playwright install --with-deps chromium
