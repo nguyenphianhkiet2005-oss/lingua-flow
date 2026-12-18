@@ -2,6 +2,12 @@
 
 Updated: 2026-12-17
 
+## Complete-sentence context translation (2026-12-17)
+
+- In sentence study, adjacent English subtitle fragments can offer a separately labeled full-sentence translation when timing and punctuation support a short, complete sentence. The learner explicitly requests translation; source cue text, timestamps, selection and saving remain unchanged. Ambiguous fragments, gaps, overlaps and other pairs do not produce a suggestion. No new service or model download beyond the existing optional local pack.
+- [Seven real model comparisons](docs/reports/CONTEXT-TRANSLATION-BENCHMARK.md) compare raw fragments, joined raw output, existing repairs and reference. Combined input avoids looping fragments and yields correct telescope/train after existing repairs and natural negation, but weight/temperature still fail numeric checks, firewall has an undetected semantic error and river bank is only partially correct. Not a general accuracy claim.
+- 87/87 Node tests, lint, Next typegen, typecheck, build and diff check passed. [Chromium candidate](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50224926047) on 390px/dark and 1280px/light with reduced motion exercised a synthetic timed subtitle file, actual local OptimaMT inference, correct telescope/train/negation results, keyboard access, unchanged cues, no context on a complete standalone cue and cached reopen. No caption-provider API or new paid service.
+
 ## Accessible playlist-to-lesson flow (2026-12-17)
 
 - Playlist import now offers an explicit keyboard-accessible video selector using the original positions and valid video IDs returned by YouTube's official embedded player. No need to play a video before importing. Manual selection remains stable if the player changes position; changing the URL immediately closes the old picker. Failed playlist discovery supports retry and ignores late callbacks; known valid IDs remain selectable when playback fails. Exact-video subtitle fallback clears when another video is selected. The picker deliberately does not invent video titles.

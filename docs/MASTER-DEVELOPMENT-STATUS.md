@@ -1,7 +1,13 @@
 # Master Development Status
 
-**Updated:** 2026-12-17 (Playlist selection)
+**Updated:** 2026-12-17 (Complete-sentence context translation)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Dịch theo câu đầy đủ khi phụ đề bị ngắt (2026-12-17)
+
+- Trong Học từng câu, các đoạn tiếng Anh liền nhau được gợi ý ghép thành một câu đầy đủ nếu có dấu câu và mốc thời gian rõ ràng (tối đa 3 đoạn, không chồng lấn, không qua khoảng nghỉ dài hoặc dấu hiệu đổi người nói). Nút Dịch câu đầy đủ sử dụng gói dịch cục bộ hiện có; vẫn giữ nguyên phụ đề, thời gian, câu đã chọn và dữ liệu lưu. Không áp dụng ngầm cho ngôn ngữ khác.
+- [Đối chiếu thực tế 7 mẫu](reports/CONTEXT-TRANSLATION-BENCHMARK.md): dịch riêng từng mảnh có lỗi lặp từ và sai giờ. Ghép cả câu + quy tắc sửa hiện có cho đúng kính thiên văn, lịch tàu 7:15/7:50 và câu phủ định mới; mẫu khối lượng/nhiệt độ vẫn bị chặn vì sai số liệu. Mẫu firewall dịch sai thuật ngữ dù qua kiểm tra dữ kiện, river bank còn sai sắc thái động từ. Không đánh giá hoàn thành chất lượng dịch.
+- **87/87 test Node đạt**, lint, Next typegen, typecheck, build, diff check đạt. [Chromium](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50224926047) dùng fixture SRT có mốc thời gian nhưng chạy mô hình OptimaMT thật ngay trình duyệt: dịch ba câu trên, chọn cả hai mảnh, bàn phím, vẫn giữ phụ đề gốc, không gợi ý ghép câu độc lập, tải lại dùng cache; 390px/dark và 1280px/light, reduced motion. Không sử dụng API trả phí, không tuyên bố đã kiểm chứng thêm cặp ngôn ngữ hoặc nguồn YouTube.
 
 ## Chọn video từ playlist và mở bài học (2026-12-17)
 
