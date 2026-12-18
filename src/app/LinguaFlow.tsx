@@ -267,4 +267,3 @@ function DemoPlayer({ progress, playing, onToggle, onSeek }: { progress: number;
 function DemoTranscript({ activeIndex, onSelect }: { activeIndex: number; onSelect: (index: number) => void }) {
   return <section className="learn-transcript" aria-labelledby="learn-transcript-title"><div className="learn-transcript-heading"><div><span className="eyebrow">TRANSCRIPT</span><h2 id="learn-transcript-title">Follow the conversation</h2></div><span>{demoCues.length} sentences</span></div><div className="learn-transcript-list">{demoCues.map((cue, index) => <button type="button" className={activeIndex === index ? "learn-transcript-item active" : "learn-transcript-item"} key={cue.time} onClick={() => onSelect(index)}><span className="learn-transcript-time">{cue.time}</span><span><strong>{cue.text}</strong><small>{cue.translation}</small></span></button>)}</div></section>;
 }
-

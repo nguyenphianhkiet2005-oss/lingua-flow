@@ -848,4 +848,3 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
     </section>
   );
 }
-

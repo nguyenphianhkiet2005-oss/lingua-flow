@@ -496,4 +496,3 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
     </section>
   );
 }
-

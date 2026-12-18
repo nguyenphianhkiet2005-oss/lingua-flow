@@ -149,4 +149,3 @@ export function adjacentSubtitleContext(cues: readonly SubtitleCue[], cueId: str
     after && after.startMs-cue.endMs>=0 && after.startMs-cue.endMs<=1500 ? after : undefined,
   ].flatMap(item=>item && item.text.length<=240 && item.text.trim() ? [item.text.trim()] : []);
 }
-
