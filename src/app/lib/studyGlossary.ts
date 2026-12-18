@@ -1,3 +1,5 @@
+import { resolveContextualTerm } from "../../lib/ai/contextual-translation.ts";
+
 // Original small English–Vietnamese study glossary. It is not a general dictionary.
 type Entry = { term: string; meaning: string; note: string; context?: RegExp };
 const technical = /\b(?:network|traffic|router|packet|server|firewall|protocol|cybersecurity|connection|encryption|computer|security|authentication)\b/i;
@@ -28,10 +30,14 @@ const entries: readonly Entry[] = [
   {term:"telescope",meaning:"kính thiên văn",note:"Dụng cụ quan sát vật thể ở xa."},
 ];
 
-export function lookupStudyGlossary(term: string, sentence: string, sourceLanguage: string, targetLanguage: string): {meaning:string;note:string} | undefined {
+export function lookupStudyGlossary(term: string, sentence: string, sourceLanguage: string, targetLanguage: string, nearby: readonly string[] = []): {meaning:string;note:string;evidence?:string} | undefined {
   if (sourceLanguage !== "English" || targetLanguage !== "Vietnamese") return;
   const normalized = term.trim().toLowerCase().replace(/\s+/g," ");
   // Do not infer a glossary sense when the same term has multiple matching contexts.
   const matches = entries.filter(entry => entry.term === normalized && (!entry.context || entry.context.test(sentence)));
   if (matches.length === 1) return {meaning:matches[0].meaning,note:matches[0].note};
+  if (matches.length === 0) {
+    const contextual = resolveContextualTerm(normalized, nearby);
+    if (contextual) return {meaning:contextual.meaning,note:"Nghĩa gợi ý theo ngữ cảnh liền kề, hãy kiểm tra lại.",evidence:contextual.evidence};
+  }
 }

@@ -108,7 +108,7 @@ export function serializeSubtitleCues(cues: readonly SubtitleCue[], format: "srt
 
 // A learning-only context, never a replacement for the timed source cues.
 // Join only a short, contiguous, clearly continued single sentence.
-export function buildCompleteSentenceContext(cues: readonly SubtitleCue[], selectedId: string): { text: string; cueCount: number } | undefined {
+export function buildCompleteSentenceContext(cues: readonly SubtitleCue[], selectedId: string): { text: string; cueCount: number; cueIds: string[] } | undefined {
   const selected = cues.findIndex((cue) => cue.id === selectedId);
   if (selected < 0) return;
   const normalized = (cue: SubtitleCue) => cue.text.replace(/\s+/g, " ").trim();
@@ -133,5 +133,19 @@ export function buildCompleteSentenceContext(cues: readonly SubtitleCue[], selec
       cues[end].endMs - cues[start].startMs > 18000) return;
   const text = cues.slice(start, end + 1).map(normalized).join(" ");
   if (text.length > 240) return;
-  return { text, cueCount: end - start + 1 };
+  return { text, cueCount: end - start + 1, cueIds: cues.slice(start, end + 1).map(cue => cue.id) };
+}
+
+
+// Only immediate timed neighbours with a small non-overlapping gap. Never use
+// the entire transcript to resolve a local word sense. Long or distant cues
+// abstain instead of becoming unrelated evidence.
+export function adjacentSubtitleContext(cues: readonly SubtitleCue[], cueId: string): string[] {
+  const index=cues.findIndex(cue=>cue.id===cueId);
+  if(index<0) return [];
+  const cue=cues[index], before=cues[index-1], after=cues[index+1];
+  return [
+    before && cue.startMs-before.endMs>=0 && cue.startMs-before.endMs<=1500 ? before : undefined,
+    after && after.startMs-cue.endMs>=0 && after.startMs-cue.endMs<=1500 ? after : undefined,
+  ].flatMap(item=>item && item.text.length<=240 && item.text.trim() ? [item.text.trim()] : []);
 }

@@ -45,7 +45,7 @@ test("saved sentence correction preserves identity, review evidence and language
   const base = { id:"a", lessonId:"lesson-1", sourceText:"The telescope uses a mirror.", translation:"Translation unavailable in local-only mode.", source:"Imported lesson",language:"English",targetLanguage:"Vietnamese",savedAt:"2026-12-09T00:00:00.000Z",sourceCueId:"cue-1",reviewCount:3 };
   assert.equal(savedSentenceAnswer(base),"");
   assert(!hasSavedSentenceAnswer(base));
-  const answer = { ...base,id:"b",translation:" Kính thiên văn sử dụng một tấm gương. ",translationOrigin:"learner" as const,sourceCueId:"cue-2" };
+  const answer = { ...base,id:"b",translation:" Kính thiên văn sử dụng một tấm gương. ",translationOrigin:"learner" as const,sourceCueId:"cue-1" };
   const updated = upsertSavedSentence([base],answer);
   assert.equal(updated.length,1);
   assert.equal(updated[0].id,"a");
@@ -54,6 +54,9 @@ test("saved sentence correction preserves identity, review evidence and language
   assert.equal(updated[0].translation,"Kính thiên văn sử dụng một tấm gương.");
   assert.equal(updated[0].translationOrigin,"learner");
   assert(hasSavedSentenceAnswer(updated[0]));
+  assert.equal(upsertSavedSentence(updated,{...answer,id:"other",sourceCueId:"cue-2"}).length,2);
+  assert(matchingSavedSentence(base,{...answer,sourceCueId:"cue-2"},["cue-1","cue-2"]));
+  assert.equal(upsertSavedSentence([base],{...answer,sourceCueId:"cue-2"},["cue-1","cue-2"])[0].id,"a");
   const differentPair = {...answer,targetLanguage:"French",id:"c"};
   assert(!matchingSavedSentence(base,differentPair));
   assert.equal(upsertSavedSentence(updated,differentPair).length,2);

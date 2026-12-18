@@ -1,17 +1,36 @@
-name: Compare contextual local translation
+name: Compare and verify contextual local translation
 on:
   push:
     branches: [research/verify-contextual-instruct-20261218]
 permissions:
   contents: read
 jobs:
-  benchmark:
+  verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run lint
+      - run: npx next typegen
+      - run: npx tsc --noEmit --incremental false
+      - run: git diff --check 4b81a1a802fced7f68736f88054f94c29ce1f449 HEAD
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.55.0
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npm run start > /tmp/linguaflow.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/learn >/dev/null; then break; fi
+            sleep 2
+          done
+          node tests/browser-contextual-senses.mjs
+          node tests/browser-structured-translation.mjs
+          node tests/browser-saved-translation.mjs
       - run: node --experimental-strip-types scripts/benchmark-contextual-instruct.mjs

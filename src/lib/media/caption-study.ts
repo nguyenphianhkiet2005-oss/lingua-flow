@@ -2,7 +2,8 @@ import type { SavedSentence } from "../../app/lib/demoData.ts";
 import { savedSentenceAnswer } from "../../app/lib/savedSentences.ts";
 import { preservesSubtitleFacts } from "../ai/local-translation.ts";
 import { translateStructuredSentence } from "../ai/structured-translation.ts";
-import type { SubtitleCue } from "./subtitles.ts";
+import { adjacentSubtitleContext, type SubtitleCue } from "./subtitles.ts";
+import { translateContextualSentence } from "../ai/contextual-translation.ts";
 
 export type CaptionTranslation = { text: string; origin: "learner" | "model" | "rule"; blocked?: boolean };
 
@@ -40,8 +41,8 @@ export function captionWork(cues: readonly SubtitleCue[], translated: Readonly<R
 // Computed from the current original cues; no cache, model download or inferred
 // alignment of a joined sentence. The learner's saved interpretation still wins.
 export function structuredCaptionTranslations(cues: readonly SubtitleCue[], source: string, target: string): Record<string, string> {
-  return Object.fromEntries(cues.flatMap(cue => {
-    const rule = translateStructuredSentence(cue.text, source, target);
+  return Object.fromEntries(cues.flatMap((cue, index) => {
+    const rule = translateStructuredSentence(cue.text, source, target) ?? translateContextualSentence(cue.text, adjacentSubtitleContext(cues.slice(Math.max(0,index-1),index+2),cue.id), source, target);
     return rule && preservesSubtitleFacts(cue.text, rule.translation) ? [[cue.id, rule.translation]] : [];
   }));
 }

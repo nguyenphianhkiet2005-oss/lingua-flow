@@ -120,8 +120,8 @@ test("joins only a complete, contiguous English sentence for study without modif
     {text:"This sentence is complete.", offset:11000, duration:2000},
   ]});
   const original = JSON.stringify(cues);
-  for (const index of [0,1]) assert.deepEqual(buildCompleteSentenceContext(cues,cues[index].id),{text:"The telescope uses a mirror to collect light.",cueCount:2});
-  for (const index of [2,3]) assert.deepEqual(buildCompleteSentenceContext(cues,cues[index].id),{text:"The train leaves at 7:15, not at 7:50.",cueCount:2});
+  for (const index of [0,1]) assert.deepEqual(buildCompleteSentenceContext(cues,cues[index].id),{text:"The telescope uses a mirror to collect light.",cueCount:2,cueIds:[cues[0].id,cues[1].id]});
+  for (const index of [2,3]) assert.deepEqual(buildCompleteSentenceContext(cues,cues[index].id),{text:"The train leaves at 7:15, not at 7:50.",cueCount:2,cueIds:[cues[2].id,cues[3].id]});
   assert.equal(buildCompleteSentenceContext(cues,cues[4].id),undefined);
   assert.equal(JSON.stringify(cues),original);
 });
