@@ -8,6 +8,7 @@ export type SubtitleCue = {
   endMs: number;
   text: string;
   normalizedText: string;
+  origin?: "local-asr";
 };
 
 export type SubtitleParseResult = {

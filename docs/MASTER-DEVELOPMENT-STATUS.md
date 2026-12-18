@@ -1,7 +1,13 @@
 # Master Development Status
 
-**Updated:** 2026-12-18 (Official publisher playback option)
+**Updated:** 2026-12-18 (Local audio transcription review)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Tạo và duyệt phụ đề từ âm thanh cục bộ thật (2026-12-18)
+
+- Tệp video/audio hợp lệ có thể tạo **bản nháp** Whisper trên thiết bị sau đồng ý tải gói, không upload. Bài tiếng Anh cho chọn Tiny.en thử nghiệm (mặc định được đề xuất) hoặc Tiny đa ngôn ngữ cũ; các nguồn khác giữ gói cũ. Gói tiếng Anh có session giải phóng sau suy luận. Dùng đúng mốc thời gian hợp lệ (bỏ mốc thiếu/âm/vượt thời lượng; sai số làm tròn nhỏ ở cuối được chặn theo thời lượng). Bản nháp không thay transcript hiện tại: chọn đoạn, nghe từ mốc, chỉnh text, bỏ trống thì không áp dụng, xác nhận dùng/thay hoặc hủy. File và ngôn ngữ không bị tráo trong bản nháp; chỉnh sửa mới có hiệu lực khi chấp nhận; nhãn nguồn AI chưa xác minh còn sau reload. Bản nháp chưa áp dụng chỉ tồn tại trong phiên.
+- [Đối chiếu 3 model thật](reports/ASR-QUALITY-BENCHMARK.md): 5 câu eSpeak gốc về kính thiên văn, lịch tàu, phủ định, số đo, firewall và 7,333 giây giọng người thật NASA. Tiny đa ngôn ngữ 28/52 lỗi từ; Tiny.en và Base.en cùng 15/52 theo chuẩn hóa đơn giản. Cả ba đúng 19 từ mẫu NASA; Tiny.en vẫn sai kính thiên văn/giờ tàu/firewall, nên không tự xác nhận độ chính xác. Chọn Tiny.en vì kết quả mẫu tốt hơn gói cũ và kích thước cùng nhóm; không chọn Base.en lớn hơn. Đây là ASR, **không phải chất lượng dịch** hoặc tỷ lệ chính xác toàn bộ. Luyện nói giữ gói Tiny đa ngôn ngữ cũ, không công bố ngôn ngữ mới.
+- **109/109 test Node**, lint, Next typegen, typecheck, build, diff check và [Chromium ứng viên](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50315951871) đạt. Tệp WAV trích đúng đoạn NASA thật từ WebM công khai (không lấy file YouTube) nhập như người học: Tiny.en thực sự chạy, 19 từ khớp tham chiếu khi bỏ hoa/thường, từ chối tải không gửi yêu cầu model, đồng ý, sửa, nghe từ mốc, áp dụng và reload, hủy bản thay thế giữ nguyên transcript; 390px/dark, 1280px/light, reduced motion, bàn phím, không POST ra ngoài. Hồi quy ghi âm bằng fixture mic thực và model Tiny thật vẫn cho kết quả chưa tốt; NASA WebM 82 cue live phát/seek thành công như trước. Chưa kiểm chứng nhận dạng mọi file, tiếng nói người học trực tiếp, Safari/Firefox hay tự lấy audio từ link YouTube bất kỳ; không đổi model dịch/cặp đã kiểm chứng, không bật dịch vụ tính phí.
 
 ## Phát video trực tiếp từ nguồn nhà xuất bản khi YouTube bị chặn (2026-12-18)
 
