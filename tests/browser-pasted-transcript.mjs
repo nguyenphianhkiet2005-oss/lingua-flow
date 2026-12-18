@@ -6,10 +6,24 @@ const firstId = 'WlOslEy3ztg', secondId = '95NEPMw5ghc';
 const browser = await chromium.launch({ headless: true });
 try {
   for (const [width, colorScheme] of [[390,'dark'], [1280,'light']]) {
-    const page = await browser.newPage({viewport:{width,height:844},colorScheme,reducedMotion:'reduce'});
+    const page = await browser.newPage({viewport:{width,height:844},colorScheme,reducedMotion:'reduce',serviceWorkers:'block'});
     const requests = [];
-    let externalPosts = 0;
-    page.on("request", request => { if (request.method() === "POST" && !request.url().startsWith(base)) externalPosts++; });
+    const externalPosts = [];
+    const outbound = [];
+    // The embedded player is a fixture, so prevent any genuine third-party POST.
+    // Also assert that transcript data never leaves the app, including URL parameters.
+    await page.route('**/*', route => {
+      const request=route.request();
+      if (!request.url().startsWith(base)) {
+        const payload=(request.postData() ?? '') + request.url();
+        if (/telescope|unauthorized.network.traffic|train.leaves|server.does.not.accept/i.test(payload)) outbound.push(new URL(request.url()).origin);
+        if (request.method()==='POST') {
+          externalPosts.push(new URL(request.url()).origin+new URL(request.url()).pathname);
+          return route.abort();
+        }
+      }
+      return route.continue();
+    });
     await page.route('**/api/video-lesson?*', route => {
       requests.push(route.request().method());
       return route.fulfill({status:404,json:{code:'catalog_only'}});
@@ -116,7 +130,8 @@ try {
     await page.waitForURL('**/learn/lesson-*');
     await page.getByRole('navigation',{name:'Điều hướng danh sách học'}).getByText('Video 2/2 trong danh sách học').waitFor();
     assert.deepEqual(requests,['GET']);
-    assert.equal(externalPosts,0);
+    assert.deepEqual(outbound,[]);
+    assert.deepEqual(externalPosts,[]);
     console.log('Paste transcript fixture direct (zero API), validation, reload, cached reopen, approximate timing, withheld clip practice, two reference translations saved/reopened, playlist fallback passed at '+width+'px '+colorScheme+'.');
     await page.close();
   }
