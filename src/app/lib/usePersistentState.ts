@@ -11,6 +11,8 @@ import {
 } from "@/lib/storage/indexedDb";
 
 const STORAGE_EVENT = "linguaflow:storage";
+const SAVED_SENTENCES_KEY = "linguaflow:saved-sentences";
+const SAVED_SENTENCES_PENDING = SAVED_SENTENCES_KEY + ":pending";
 
 const persistenceBindings: Record<string, ObjectStoreName> = {
   "linguaflow:vocabulary": "vocabulary",
@@ -55,6 +57,16 @@ async function persistToIndexedDb<T>(key: string, value: T): Promise<void> {
   });
 }
 
+// Keep the synchronous saved-sentence snapshot recoverable if navigation interrupts IndexedDB.
+async function mirrorSavedSentences<T>(key: string, value: T, snapshot: string): Promise<void> {
+  await persistToIndexedDb(key, value);
+  if (key === SAVED_SENTENCES_KEY &&
+    window.localStorage.getItem(key) === snapshot &&
+    window.localStorage.getItem(SAVED_SENTENCES_PENDING) === "1") {
+    window.localStorage.removeItem(SAVED_SENTENCES_PENDING);
+  }
+}
+
 function subscribe(onStoreChange: () => void) {
   window.addEventListener("storage", onStoreChange);
   window.addEventListener(STORAGE_EVENT, onStoreChange);
@@ -88,6 +100,15 @@ export default function usePersistentState<T>(
         const marker = await getStoreRecord("migration_journal", "local-state:" + key);
         const records = await readStoreRecords<StorageRecord>(storeName);
         if (cancelled) return;
+        // If a save was interrupted, never replace the latest local edit with an older mirror.
+        if (key === SAVED_SENTENCES_KEY) {
+          const pending = window.localStorage.getItem(SAVED_SENTENCES_PENDING);
+          const snapshot = window.localStorage.getItem(key);
+          if (pending !== null && snapshot !== null) {
+            await mirrorSavedSentences(key, JSON.parse(snapshot) as T, snapshot);
+            return;
+          }
+        }
         if (marker || records.length > 0 || window.localStorage.getItem(key) === null) {
           const nextValue = Array.isArray(initialValue)
             ? records.map((record) => valueFromRecord<unknown>(record)) as T
@@ -144,9 +165,11 @@ export default function usePersistentState<T>(
       const nextValue = typeof action === "function"
         ? (action as (previous: T) => T)(currentValue)
         : action;
-      window.localStorage.setItem(key, JSON.stringify(nextValue));
+      const snapshot = JSON.stringify(nextValue);
+      window.localStorage.setItem(key, snapshot);
+      if (key === SAVED_SENTENCES_KEY) window.localStorage.setItem(SAVED_SENTENCES_PENDING, "1");
       window.dispatchEvent(new Event(STORAGE_EVENT));
-      void persistToIndexedDb(key, nextValue).catch((error: unknown) => {
+      void mirrorSavedSentences(key, nextValue, snapshot).catch((error: unknown) => {
         console.error("Unable to persist LinguaFlow data for " + key + " to IndexedDB.", error);
       });
     } catch (error) {

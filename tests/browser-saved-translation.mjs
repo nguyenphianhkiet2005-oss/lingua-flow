@@ -73,6 +73,7 @@ try {
  await record.getByLabel('Bản dịch của câu '+lines[3]).fill('Tường lửa ngăn chặn lưu lượng mạng trái phép.');
  await record.getByRole('button',{name:'Lưu chỉnh sửa'}).click();
  await record.locator('small').filter({hasText:'Tường lửa ngăn chặn lưu lượng mạng trái phép.'}).waitFor();
+ assert((await getRecords()).some(r=>r.sourceText===lines[3]&&r.translation==='Tường lửa ngăn chặn lưu lượng mạng trái phép.'));
  await page.goto(base+'/review');
  await page.getByText('Câu chưa có bản dịch không được đưa vào ôn tập.',{exact:false}).waitFor();
  const flashed=[];
@@ -83,6 +84,7 @@ try {
    flashed.push([front,back]);
    await page.getByRole('button',{name:'Next review item'}).click();
  }
+ console.log('Review cards: '+JSON.stringify(flashed));
  assert(flashed.some(([s,t])=>s===lines[3]&&t==='Tường lửa ngăn chặn lưu lượng mạng trái phép.'));
  assert(flashed.some(([s,t])=>s===lines[0]&&t==='Kính thiên văn sử dụng một tấm gương.'));
  assert(flashed.every(([s,t])=>s!==lines[1]&&t));
