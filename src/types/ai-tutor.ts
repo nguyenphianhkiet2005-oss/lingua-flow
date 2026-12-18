@@ -49,6 +49,7 @@ export type AiTutorResponse = {
     structure: string;
     explanation: string;
     whyHere: string;
+    evidence?: string;
     example: string;
     exampleTranslation: string;
   }[];

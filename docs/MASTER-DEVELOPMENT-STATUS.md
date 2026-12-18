@@ -1,7 +1,13 @@
 # Master Development Status
 
-**Updated:** 2026-12-18 (Contextual vocabulary study)
+**Updated:** 2026-12-18 (Contextual grammar study)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Học và luyện ngữ pháp từ chính câu phụ đề (2026-12-18)
+
+- Chín quy tắc bề mặt tiếng Anh do LinguaFlow biên soạn có trích dấu hiệu thật từ câu, giải thích tiếng Việt hoặc tiếng Anh và ví dụ song ngữ gốc, gồm hiện tại đơn (gợi ý), phủ định, đính chính số liệu, một số cấu trúc hoàn thành/tiếp diễn/điều kiện/bị động và look forward to. Không tự suy đoán mẫu chưa nhận diện hoặc áp dụng cho nguồn không phải tiếng Anh; ngôn ngữ giải thích khác dùng tiếng Anh có thông báo. Công cụ cấu trúc không còn tự lấy hai từ đầu làm chủ ngữ hay giả định đã xác định tân ngữ/mệnh đề.
+- Chọn phân tích đoạn gốc hoặc câu ghép đủ ngữ cảnh, bấm luyện mẫu ngay trong bài, nhận giải thích khi trả lời sai/đúng. Lưu câu, câu hỏi, đáp án thực tế, bài học và ngôn ngữ giải thích cục bộ; phục hồi bản ghi đang chờ mirror IndexedDB khi chuyển trang. Đây là bằng chứng luyện ngữ pháp, chưa phải điểm CEFR hoặc làm chủ chủ đề.
+- **96/96 test Node**, lint, Next typegen, typecheck, build, diff check đạt; [Chromium](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50257699972) trên SRT fixture kiểm tra ngữ pháp, ví dụ, câu ghép giờ 7:15/7:50, quiz sai/đúng, lưu và reload, trạng thái chưa nhận diện, bàn phím, 390px/dark và 1280px/light, reduced motion, không tải model trong luồng ngữ pháp. Regression bản dịch với OptimaMT thật trên fixture: kính thiên văn/lịch tàu giữ kết quả đúng đã đối chiếu; firewall vẫn sai (`Các rào chắn đường giao thông.` so với `Tường lửa ngăn chặn lưu lượng mạng trái phép.`), khối lượng vẫn phải sửa tay; lưu và ôn đúng bản tham chiếu. Không thay mô hình, không xác nhận thêm cặp ngôn ngữ hay video YouTube live, không dùng dịch vụ trả phí.
 
 ## Học, lưu và ôn từ/cụm từ theo câu phụ đề (2026-12-18)
 

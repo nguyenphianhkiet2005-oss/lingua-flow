@@ -11,7 +11,7 @@ import {
 } from "@/lib/storage/indexedDb";
 
 const STORAGE_EVENT = "linguaflow:storage";
-const recoverableKeys = new Set(["linguaflow:saved-sentences", "linguaflow:vocabulary"]);
+const recoverableKeys = new Set(["linguaflow:saved-sentences", "linguaflow:vocabulary", "linguaflow:practice-results"]);
 const pendingKey = (key: string) => key + ":pending";
 
 const persistenceBindings: Record<string, ObjectStoreName> = {

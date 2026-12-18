@@ -1,4 +1,5 @@
 import type { AiTutorRequest } from "@/types/ai-tutor";
+import { studyGrammar } from "./study-grammar.ts";
 
 export type LanguageEngineVocabulary = {
   term: string;
@@ -16,6 +17,7 @@ export type LanguageEngineResult = {
     whyHere: string;
     example: string;
     exampleTranslation: string;
+    evidence?: string;
   }[];
   structure: {
     subject: string;
@@ -89,57 +91,30 @@ function extractVocabulary(sentence: string): LanguageEngineVocabulary[] {
     });
 }
 
-function grammarAnalysis(sentence: string): LanguageEngineResult["grammar"] {
-  const text = sentence.trim();
-  const lower = text.toLocaleLowerCase();
-  const results: LanguageEngineResult["grammar"] = [];
-  const add = (structure: string, explanation: string, whyHere: string, example: string) => results.push({ structure, explanation, whyHere, example, exampleTranslation: "Example translation unavailable without a translation provider." });
-
-  if (/\bshould\s+have\s+\w+ed\b/.test(lower) || /\bshould\s+have\s+(?:been|gone|written|made|known)\b/.test(lower)) {
-    add("modal perfect: should have + past participle", "A modal verb combines with have and a past participle to evaluate a past action or missed obligation.", "The sentence contains should followed by have and a past participle.", "You should have called earlier.");
-  }
-  if (/^\s*if\b[^,.!?]*\bhad\b[^,.!?]*,?\s*(?:i|you|he|she|we|they|it)\s+would\s+have\b/i.test(text) || /\bwould\s+have\s+\w+ed\b/.test(lower) && /\bif\b[^,.!?]*\bhad\b/.test(lower)) {
-    add("third conditional: if + past perfect, would have + past participle", "This conditional pattern describes an unreal past condition and its unreal past result.", "The sentence pairs an if-clause containing had with a result clause containing would have.", "If I had known, I would have acted sooner.");
-  }
-  if (/\b(?:am|is|are|was|were|be|been)\s+(?:being\s+)?(?:\w+ed|written|made|built|known)\b/.test(lower)) {
-    add("passive voice", "A form of be is followed by a past participle; the grammatical subject receives the action.", "The sentence contains a be auxiliary followed by a recognizable past participle.", "The report was reviewed yesterday.");
-  }
-  if (/\b(?:has|have)\s+been\s+\w+ing\b/.test(lower)) {
-    add("present perfect progressive", "Have or has been combines with an -ing form for an action continuing from the past into the present.", "The sentence contains has/have been followed by an -ing verb.", "She has been studying all morning.");
-  }
-  if (/\b(?:look|looks|looked|looking)\s+forward\s+to\s+\w+ing\b/.test(lower)) {
-    add("look forward to + gerund", "The expression look forward to is followed by a noun or gerund, not an infinitive.", "The sentence uses to as part of the expression and follows it with an -ing form.", "I look forward to hearing from you.");
-  }
-  if (!results.length) {
-    const tense = /\b(?:am|is|are)\s+\w+ing\b/.test(lower)
-      ? "present progressive"
-      : /\b(?:will|shall)\s+\w+\b/.test(lower)
-        ? "future with will/shall"
-        : /\b(?:was|were)\s+\w+ing\b/.test(lower)
-          ? "past progressive"
-          : /\b\w+ed\b/.test(lower)
-            ? "simple past candidate"
-            : "no supported grammar pattern detected";
-    add(tense, tense === "no supported grammar pattern detected" ? "The local engine did not find a pattern it can verify." : "The local engine identified a surface verb pattern; this is not a full parse.", "Only verified surface markers are reported locally.", text);
-  }
-  return results;
+function grammarAnalysis(sentence: string, vietnamese: boolean): LanguageEngineResult["grammar"] {
+  const results = studyGrammar(sentence, vietnamese);
+  if (results.length) return results.map(({ structure, explanation, whyHere, evidence, example, exampleTranslation }) =>
+    ({ structure, explanation, whyHere, evidence, example, exampleTranslation }));
+  return [{
+    structure: vietnamese ? "Chưa nhận diện được mẫu ngữ pháp" : "No supported grammar pattern detected",
+    explanation: vietnamese ? "Bộ quy tắc nhỏ chưa nhận diện được mẫu đủ rõ trong câu này. Điều đó không có nghĩa câu sai." : "The small rule engine did not find a supported pattern. This does not mean the sentence is incorrect.",
+    whyHere: vietnamese ? "Không suy đoán khi chưa có dấu hiệu rõ." : "No unsupported grammatical claim is made.",
+    example: "", exampleTranslation: "",
+  }];
 }
 
-function structureAnalysis(sentence: string): LanguageEngineResult["structure"] {
-  const tokens = tokenize(sentence);
-  const lowerTokens = tokens.map((token) => token.toLocaleLowerCase());
-  const clauseMarkers = ["if", "because", "although", "when", "which", "who", "that"];
-  const markerIndex = lowerTokens.findIndex((token) => clauseMarkers.includes(token));
-  const splitIndex = lowerTokens.findIndex((token) => ["am", "is", "are", "was", "were", "has", "have", "had", "will", "would", "should", "could", "can", "must"].includes(token));
-  const subject = tokens.slice(0, splitIndex > 0 ? splitIndex : Math.max(1, Math.min(2, tokens.length))).join(" ");
-  const predicate = tokens.slice(splitIndex > 0 ? splitIndex : Math.max(1, Math.min(2, tokens.length))).join(" ");
-  const clauses = markerIndex >= 0 ? `Subordinate clause marker: ${tokens[markerIndex]}. The sentence contains at least two clause-like parts.` : "One independent clause boundary detected; a full dependency parse is unavailable locally.";
+function structureAnalysis(sentence: string, vietnamese: boolean): LanguageEngineResult["structure"] {
+  // Only split a short initial subject and a known finite verb. Never guess based on token count.
+  const match = sentence.trim().match(/^((?:the|a|an|my|our|your|his|her|their) [a-z]+(?: [a-z]+)?|i|you|he|she|it|we|they) ((?:uses|leaves|blocks|stores|weighs|works|contains|provides|needs|requires|collects|sends|receives|reads|writes|opens|closes|starts|ends|moves|am|is|are|was|were|has|have|had|will|would|should|could|can|must|do|does|did)\b[^.!?;]*)(?:[.!?])?$/i);
+  const unknown = vietnamese ? "Chưa xác định đáng tin cậy." : "Not determined reliably.";
   return {
-    subject: subject || "Not determined locally.",
-    predicate: predicate || "Not determined locally.",
-    objects: predicate ? "Object boundaries are not reliably determined by the lightweight parser." : "Not determined locally.",
-    clauses,
-    explanation: "This is a transparent surface analysis based on token and auxiliary positions, not a full constituency or dependency parse.",
+    subject: match?.[1] ?? unknown,
+    predicate: match?.[2] ?? unknown,
+    objects: unknown,
+    clauses: unknown,
+    explanation: vietnamese
+      ? "Chỉ gợi ý ranh giới chủ ngữ và vị ngữ khi mẫu đầu câu đủ rõ. Không suy đoán tân ngữ hoặc mệnh đề; đây không phải phân tích cú pháp đầy đủ."
+      : "Only a bounded opening subject and known finite verb are used to suggest a boundary. Objects and clauses are not guessed; this is not a full parse.",
   };
 }
 
@@ -156,15 +131,16 @@ function expressionAnalysis(sentence: string): LanguageEngineResult["expression"
 
 export function analyzeSentence(request: AiTutorRequest): LanguageEngineResult {
   const tokens = tokenize(request.sentence);
+  const vietnamese = request.explanationLanguage.toLowerCase() === "vietnamese";
   const language = request.sourceLanguage.toLocaleLowerCase() === "english" ? "English" : request.sourceLanguage;
   if (language !== "English") {
     return {
       vocabulary: [],
-      grammar: [{ structure: "Unsupported source language", explanation: "The lightweight grammar engine currently verifies English surface patterns only.", whyHere: "No multilingual parser is bundled.", example: request.sentence, exampleTranslation: "Unavailable." }],
+      grammar: [{ structure: "Unsupported source language", explanation: vietnamese ? "Hiện chỉ có quy tắc ngữ pháp tiếng Anh; chưa kiểm chứng ngữ pháp ngôn ngữ này." : "The lightweight grammar engine currently supports English surface patterns only.", whyHere: vietnamese ? "Không dùng quy tắc tiếng Anh cho ngôn ngữ khác." : "No multilingual parser is bundled.", example: "", exampleTranslation: "" }],
       structure: { subject: "Unavailable.", predicate: "Unavailable.", objects: "Unavailable.", clauses: "Unavailable.", explanation: "Select English source language or install a compatible local language model." },
       expression: { expression: "Unavailable.", tone: "Unknown", register: "Unknown", explanation: "The local expression lexicon currently supports English only." },
-      metadata: { engine: "linguaflow-rule-engine/1", language, tokenCount: tokens.length, limitations: ["English-only surface analysis", "No dictionary definitions", "No translation model"] },
+      metadata: { engine: "linguaflow-rule-engine/2", language, tokenCount: tokens.length, limitations: ["English-only surface analysis", "No dictionary definitions", "No translation model"] },
     };
   }
-  return { vocabulary: extractVocabulary(request.sentence), grammar: grammarAnalysis(request.sentence), structure: structureAnalysis(request.sentence), expression: expressionAnalysis(request.sentence), metadata: { engine: "linguaflow-rule-engine/1", language, tokenCount: tokens.length, limitations: ["Surface patterns, not a full dependency parser", "No bundled dictionary definitions", "Translation requires an explicitly downloaded local model"] } };
+  return { vocabulary: extractVocabulary(request.sentence), grammar: grammarAnalysis(request.sentence, vietnamese), structure: structureAnalysis(request.sentence, vietnamese), expression: expressionAnalysis(request.sentence), metadata: { engine: "linguaflow-rule-engine/2", language, tokenCount: tokens.length, limitations: ["Surface patterns, not a full dependency parser", "No bundled dictionary definitions", "Translation requires an explicitly downloaded local model"] } };
 }
