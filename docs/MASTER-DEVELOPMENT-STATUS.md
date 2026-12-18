@@ -1,7 +1,13 @@
 # Master Development Status
 
-**Updated:** 2026-12-18 (Whole transcript translation)
+**Updated:** 2026-12-18 (Structured translation for bounded English cues)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Dịch theo cấu trúc Anh–Việt hẹp cho phụ đề chuyên ngành (2026-12-18)
+
+- Thêm bộ quy tắc gốc ghép chủ ngữ/động từ/tân ngữ, cả phủ định, một số câu giờ đính chính và khối lượng. Chỉ dịch hết câu khai báo có cấu trúc và thuật ngữ xác định, kiểm tra dữ kiện như trước; từ lạ, mảnh câu, câu hỏi, bổ ngữ khác hoặc cặp ngôn ngữ khác không đoán. Trong chế độ song ngữ, gợi ý cấu trúc có ngay không cần model, nhãn “chưa xác minh”. Các đoạn ngoài phạm vi tiếp tục dùng model cục bộ sau đồng ý tải, giữ lựa chọn M2M100. Bản dịch đã lưu chính xác theo câu/mốc/cặp được ưu tiên; Học câu cho chọn gợi ý cấu trúc, chỉnh và lưu nguồn riêng, không đưa câu ghép vào một mốc.
+- [Đối chiếu thực tế](reports/STRUCTURED-TRANSLATION-BENCHMARK.md) với OptimaMT q8 thật: 15 mẫu thiết kế đúng phạm vi (8 hồi quy + 7 tổ hợp mới) khớp bản tham chiếu biên soạn, 3 mẫu ngoài phạm vi không dịch theo quy tắc. Sửa nghĩa firewall/sensor/router, giữ 2,5 kg, 12:05/12:50, 1,5 gam muối và các biến thể 3,75 kg, 09:20/09:40, 3,25 gam đường. Đây là mẫu có chủ đích, không phải tỷ lệ chính xác tổng quát; river bank vẫn sai qua model. Không đổi model/không công bố cặp mới.
+- **107/107 test Node**, lint, Next typegen, typecheck, build và diff check đạt. [Chromium và benchmark](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50295617173) dùng SRT fixture mới (7 câu có quy tắc, 2 từ chối), hiển thị không tải model, lưu nguồn/quay lại/ưu tiên chỉnh sửa, cặp French không trộn, bàn phím, 390px/dark và 1280px/light, reduced motion, không POST. Batch 10 câu hồi quy có 8 gợi ý cấu trúc ngay, 2 câu còn lại chạy OptimaMT thật; lưu/chỉnh/ôn tập được kiểm tra. Nguồn NASA live 82/41/42 đoạn tải và cache đúng; không kiểm chứng phát YouTube live hoặc mọi URL, không dùng API trả phí.
 
 ## Dịch toàn bộ transcript và dùng bản dịch đã sửa ngay trong phụ đề (2026-12-18)
 

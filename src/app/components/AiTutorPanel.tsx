@@ -15,7 +15,8 @@ import {
 import { createLocalTutorResponse } from "@/lib/ai/local-tutor";
 import { ALTERNATE_TRANSLATION_PACK_ID, getLanguagePack, readLanguagePackState } from "@/lib/ai/language-packs";
 import { translateAlternateSentence } from "@/lib/ai/alternate-translation";
-import { markTranslationPackDownloading, translateLocalSentence } from "@/lib/ai/local-translation";
+import { translateStructuredSentence } from "@/lib/ai/structured-translation";
+import { markTranslationPackDownloading, preservesSubtitleFacts, translateLocalSentence } from "@/lib/ai/local-translation";
 
 const emptyPracticeResults: PracticeResult[] = [];
 const workspaceActions: AiTutorAction[] = ["translate", "vocabulary", "grammar", "structure", "expression", "practice"];
@@ -71,7 +72,7 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
   const [alternateError, setAlternateError] = useState("");
   const [alternateProgress, setAlternateProgress] = useState<number | null>(null);
   const [alternateLoading, setAlternateLoading] = useState(false);
-  const [chosenSuggestion, setChosenSuggestion] = useState<{ sourceText: string; translation: string }>();
+  const [chosenSuggestion, setChosenSuggestion] = useState<{ sourceText: string; translation: string; origin: "local-rule" | "local-model" }>();
   const [savedWords, setSavedWords] = usePersistentState(STORAGE_KEYS.vocabulary, initialVocabulary);
   const [, setPracticeResults] = usePersistentState<PracticeResult[]>(STORAGE_KEYS.practiceResults, emptyPracticeResults);
   const requestVersion = useRef(0);
@@ -214,6 +215,8 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
   const alternatePack = getLanguagePack(ALTERNATE_TRANSLATION_PACK_ID);
   const canCompare = alternatePack?.sourceLanguage === sourceLanguage && alternatePack?.targetLanguage === targetLanguage;
   const alternateForSource = alternate?.source === editSource ? alternate : undefined;
+  const ruleCandidate = translateStructuredSentence(editSource, sourceLanguage, targetLanguage);
+  const ruleSuggestion = ruleCandidate && preservesSubtitleFacts(editSource, ruleCandidate.translation) ? ruleCandidate : undefined;
 
   async function compareTranslation() {
     if (!alternatePack || !canCompare || loading || alternateLoading) return;
@@ -241,7 +244,7 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
     const answer = String(new FormData(event.currentTarget).get("answer") ?? "").trim();
     if (!answer || answer.length > 4000) return;
     const origin = answer === savedAnswer && editSaved?.translationOrigin ? editSaved.translationOrigin
-      : answer === currentSuggestion ? "local-model" : "learner";
+      : answer === currentSuggestion ? (chosenSuggestion?.sourceText === editSource ? chosenSuggestion.origin : "local-model") : "learner";
     onSaveTranslation?.(editSource, answer, origin);
     setChosenSuggestion(undefined);
   }
@@ -449,6 +452,13 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
             </select>
           </label>}
           <p lang={sourceLanguage === "English" ? "en" : undefined}>{editSource}</p>
+          {ruleSuggestion && <div className="tutor-comparison" aria-label="Dịch theo cấu trúc">
+            <strong>Bản dịch theo cấu trúc</strong>
+            <p lang="vi">{ruleSuggestion.translation}</p>
+            <p className="settings-help">Quy tắc câu và thuật ngữ do LinguaFlow biên soạn cho phạm vi hẹp. Không tải mô hình, không phải bản dịch đã xác minh.</p>
+            <button type="button" className="secondary-button" disabled={loading || alternateLoading} onClick={() => setChosenSuggestion({ sourceText: editSource, translation: ruleSuggestion.translation, origin: "local-rule" })}>Dùng bản dịch cấu trúc</button>
+            {chosenSuggestion?.sourceText === editSource && chosenSuggestion.origin === "local-rule" && <button type="button" className="text-button" onClick={() => setChosenSuggestion(undefined)}>Quay lại bản dịch trước</button>}
+          </div>}
           {canCompare && <div className="tutor-comparison" aria-label="Dịch đối chiếu">
             <button type="button" className="secondary-button" disabled={loading || alternateLoading} onClick={() => void compareTranslation()}>
               {alternateForSource ? "Dịch đối chiếu lại" : "Thử bản dịch M2M100"}
@@ -459,8 +469,8 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
             {alternateForSource && <div aria-live="polite">
               {modelAnswer?.sourceText === editSource && <p><strong>OptimaMT (gợi ý):</strong> {modelAnswer.translation}</p>}
               <p><strong>M2M100 (gợi ý):</strong> <span lang="vi">{alternateForSource.translation}</span></p>
-              <button type="button" className="secondary-button" onClick={() => setChosenSuggestion({ sourceText: editSource, translation: alternateForSource.translation })}>Dùng bản dịch M2M100</button>
-              {chosenSuggestion?.sourceText === editSource && <button type="button" className="secondary-button" onClick={() => setChosenSuggestion(undefined)}>Quay lại bản dịch trước</button>}
+              <button type="button" className="secondary-button" onClick={() => setChosenSuggestion({ sourceText: editSource, translation: alternateForSource.translation, origin: "local-model" })}>Dùng bản dịch M2M100</button>
+              {chosenSuggestion?.sourceText === editSource && chosenSuggestion.origin === "local-model" && <button type="button" className="secondary-button" onClick={() => setChosenSuggestion(undefined)}>Quay lại bản dịch trước</button>}
             </div>}
           </div>}
           <form className="sentence-answer-form" onSubmit={saveEditedAnswer} key={`${editSource}-${initialAnswer}`}>

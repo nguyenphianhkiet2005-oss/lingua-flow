@@ -14,6 +14,7 @@ export function savedSentenceOrigin(item: SavedSentence): string {
   if (!hasSavedSentenceAnswer(item)) return "Chưa có bản dịch";
   if (item.translationOrigin === "learner") return "Bản dịch do bạn nhập";
   if (item.translationOrigin === "local-model") return "Bản dịch gợi ý từ mô hình · chưa xác minh";
+  if (item.translationOrigin === "local-rule") return "Bản dịch theo cấu trúc · chưa xác minh";
   if (item.translationOrigin === "sample") return "Bản dịch bài mẫu";
   return "Nguồn bản dịch chưa ghi nhận";
 }

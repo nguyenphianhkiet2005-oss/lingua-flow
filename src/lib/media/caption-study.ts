@@ -1,9 +1,10 @@
 import type { SavedSentence } from "../../app/lib/demoData.ts";
 import { savedSentenceAnswer } from "../../app/lib/savedSentences.ts";
 import { preservesSubtitleFacts } from "../ai/local-translation.ts";
+import { translateStructuredSentence } from "../ai/structured-translation.ts";
 import type { SubtitleCue } from "./subtitles.ts";
 
-export type CaptionTranslation = { text: string; origin: "learner" | "model"; blocked?: boolean };
+export type CaptionTranslation = { text: string; origin: "learner" | "model" | "rule"; blocked?: boolean };
 
 // Only apply an explicitly saved translation to the exact original timed cue and
 // language pair. A joined-sentence study answer is not a timed subtitle.
@@ -14,11 +15,11 @@ export function savedCaptionTranslations(cues: readonly SubtitleCue[], saved: re
   for (const item of saved) {
     const cue = item.sourceCueId ? byCue.get(item.sourceCueId) : undefined;
     if (!cue || item.lessonId !== lessonId || item.language !== source || item.targetLanguage !== target || item.sourceText !== cue.text) continue;
-    if (item.translationOrigin !== "learner" && item.translationOrigin !== "local-model") continue;
+    if (item.translationOrigin !== "learner" && item.translationOrigin !== "local-model" && item.translationOrigin !== "local-rule") continue;
     const text = savedSentenceAnswer(item);
     if (!text) continue;
     const blocked = source === "English" && target === "Vietnamese" && !preservesSubtitleFacts(cue.text, text);
-    entries[cue.id] = { text, origin: item.translationOrigin === "learner" ? "learner" : "model", ...(blocked ? { blocked: true } : {}) };
+    entries[cue.id] = { text, origin: item.translationOrigin === "learner" ? "learner" : item.translationOrigin === "local-rule" ? "rule" : "model", ...(blocked ? { blocked: true } : {}) };
   }
   return entries;
 }
@@ -34,4 +35,13 @@ export function captionWork(cues: readonly SubtitleCue[], translated: Readonly<R
     else pending.push(cue);
   }
   return { available, blocked, pending };
+}
+
+// Computed from the current original cues; no cache, model download or inferred
+// alignment of a joined sentence. The learner's saved interpretation still wins.
+export function structuredCaptionTranslations(cues: readonly SubtitleCue[], source: string, target: string): Record<string, string> {
+  return Object.fromEntries(cues.flatMap(cue => {
+    const rule = translateStructuredSentence(cue.text, source, target);
+    return rule && preservesSubtitleFacts(cue.text, rule.translation) ? [[cue.id, rule.translation]] : [];
+  }));
 }

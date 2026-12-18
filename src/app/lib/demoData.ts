@@ -49,7 +49,7 @@ export type SavedSentence = {
   id: string;
   sourceText: string;
   translation: string;
-  translationOrigin?: "local-model" | "learner" | "sample";
+  translationOrigin?: "local-model" | "local-rule" | "learner" | "sample";
   source: string;
   language: string;
   targetLanguage: string;
