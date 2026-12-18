@@ -6,7 +6,7 @@ import AppShell from "../components/AppShell";
 import { ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { initialSavedSentences, initialVocabulary, STORAGE_KEYS, type ReviewEvent, type SavedSentence, type VocabularyItem } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
-import { hasSavedSentenceAnswer, savedSentenceOrigin } from "../lib/savedSentences";
+import { hasSavedSentenceAnswer, savedSentenceModelWarning, savedSentenceOrigin } from "../lib/savedSentences";
 import { hasVocabularyAnswer, vocabularyOrigin } from "../lib/savedVocabulary";
 import { getDueItems, getReviewStatus, getUpcomingItems, recordReview, type ReviewRating, type ReviewableItem } from "@/lib/learning/scheduling";
 import CatMascot from "../components/CatMascot";
@@ -45,7 +45,7 @@ export default function ReviewPage() {
       vocabulary,
       reviewState: vocabulary.reviewState,
     })),
-    ...sentences.filter(hasSavedSentenceAnswer).map((sentence) => ({
+    ...sentences.filter(sentence => hasSavedSentenceAnswer(sentence) && !savedSentenceModelWarning(sentence)).map((sentence) => ({
       id: sentence.id,
       itemType: "sentence" as const,
       sentence,
@@ -107,6 +107,7 @@ export default function ReviewPage() {
       </section>
       {ready && sentences.some((sentence) => !hasSavedSentenceAnswer(sentence)) && <p className="settings-help">Câu chưa có bản dịch không được đưa vào ôn tập. <Link href="/vocabulary">Bổ sung bản dịch trong sổ tay</Link>.</p>}
       {ready && words.some(word => !word.isSample && !hasVocabularyAnswer(word)) && <p className="settings-help">Từ chưa có nghĩa không được đưa vào ôn tập. <Link href="/vocabulary">Bổ sung nghĩa trong sổ tay</Link>.</p>}
+      {ready && sentences.some(sentence => savedSentenceModelWarning(sentence)) && <p className="settings-help">Câu có bản dịch mô hình cần kiểm tra thuật ngữ tạm không đưa vào ôn tập. <Link href="/vocabulary">Chỉnh bản dịch trong sổ tay</Link>.</p>}
       {!ready ? <div className="review-empty">Loading your review data…</div> : current ? (
         <section className="review-shell">
           <div className="review-progress"><i style={{ width: ((index + 1) / dueItems.length * 100) + "%" }} /></div>

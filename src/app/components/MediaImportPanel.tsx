@@ -7,7 +7,7 @@ import type { SavedSentence } from "../lib/demoData";
 import { captionWork, joinedCaptionAnswers, joinedCaptionGroups, joinedCaptionWork, savedCaptionTranslations, structuredCaptionTranslations, type JoinedCaptionGroup, type JoinedModelAnswer } from "@/lib/media/caption-study";
 import { registerLessonRuntime } from "../lib/lessons";
 import { getLanguagePack, readLanguagePackState } from "@/lib/ai/language-packs";
-import { preservesSubtitleFacts, translateLocalSentence, TranslationFactMismatch } from "@/lib/ai/local-translation";
+import { modelSemanticWarning, preservesSubtitleFacts, translateLocalSentence, TranslationFactMismatch } from "@/lib/ai/local-translation";
 import { decodeAudioBlob, transcribeLocalAudio } from "@/lib/ai/local-transcription";
 import { confirmTranscriptionCues, editTranscriptionCue } from "@/lib/media/transcription-cues";
 import { ENGLISH_SPEECH_PACK, LOCAL_SPEECH_PACK } from "@/lib/ai/speech-packs";
@@ -122,11 +122,12 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
   const [translatedCues, setTranslatedCues] = useState<Record<string, string>>(() =>
     Object.fromEntries((initialCues ?? []).flatMap((cue) => {
       const translation = initialTranslatedCues?.[cue.id];
-      return translation && preservesSubtitleFacts(cue.text, translation) ? [[cue.id, translation]] : [];
+      return translation && preservesSubtitleFacts(cue.text, translation) && !modelSemanticWarning(cue.text, translation) ? [[cue.id, translation]] : [];
     })),
   );
   const [joinedTranslations, setJoinedTranslations] = useState<Record<string, JoinedModelAnswer>>(() => initialJoinedTranslations ?? {});
   const [joinedFailures, setJoinedFailures] = useState<Record<string, string>>({});
+  const [joinedWarnings, setJoinedWarnings] = useState<Record<string, string>>({});
   const [factMismatchCues, setFactMismatchCues] = useState<Record<string, { text: string; message: string }>>({});
   const [translatingCue, setTranslatingCue] = useState<string | null>(null);
   const [translationError, setTranslationError] = useState("");
@@ -333,6 +334,7 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
     setTranslatedCues({});
     setJoinedTranslations({});
     setJoinedFailures({});
+    setJoinedWarnings({});
     setFactMismatchCues({});
     setTranslationError("");
     setCues(result.cues);
@@ -381,7 +383,7 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
   function renderGroupTranslation(group: JoinedCaptionGroup) {
     const answer = groupAnswers[group.key];
     const label = `Câu đầy đủ · ${(group.startMs / 1000).toFixed(1)}–${(group.endMs / 1000).toFixed(1)}s`;
-    if (answer?.blocked || (!answer && joinedFailures[group.key] === group.text)) return <span className="caption-origin">{label} · bản dịch không giữ đúng dữ kiện; chọn Học câu để chỉnh câu đầy đủ.</span>;
+    if (answer?.blocked || (!answer && joinedFailures[group.key] === group.text)) return <span className="caption-origin">{label} · bản dịch không giữ đúng dữ kiện; chọn Học câu để chỉnh câu đầy đủ. {joinedFailures[group.key] === group.text ? joinedWarnings[group.key] : ""}</span>;
     if (!answer?.text) return null;
     return <span className="joined-caption-translation"><small className="caption-origin">{label} · {answer.origin === "learner" ? "bạn nhập" : answer.origin === "rule" ? "theo cấu trúc" : "gợi ý mô hình"} · chưa xác minh</small><span lang="vi">{answer.text}</span></span>;
   }
@@ -427,7 +429,10 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
         .catch((error: unknown) => {
           if (!alive.current) return;
           if (error instanceof TranslationFactMismatch) {
-            if (group) setJoinedFailures(current => ({ ...current, [group.key]: group.text }));
+            if (group) {
+              setJoinedFailures(current => ({ ...current, [group.key]: group.text }));
+              setJoinedWarnings(current => ({ ...current, [group.key]: error.message }));
+            }
             else setFactMismatchCues((current) => ({ ...current, [cue.id]: { text: cue.text, message: error.message } }));
             return;
           }
@@ -491,6 +496,7 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
     setTranslatedCues({});
     setJoinedTranslations({});
     setJoinedFailures({});
+    setJoinedWarnings({});
     setFactMismatchCues({});
     setTranslationError("");
     setCues(next);

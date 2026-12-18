@@ -1,3 +1,4 @@
+import { modelSemanticWarning } from "../../lib/ai/local-translation.ts";
 import type { SavedSentence } from "./demoData.ts";
 
 export function savedSentenceAnswer(item: Pick<SavedSentence, "translation">): string {
@@ -8,6 +9,11 @@ export function savedSentenceAnswer(item: Pick<SavedSentence, "translation">): s
 
 export function hasSavedSentenceAnswer(item: Pick<SavedSentence, "translation">): boolean {
   return !!savedSentenceAnswer(item);
+}
+
+export function savedSentenceModelWarning(item: SavedSentence): string | undefined {
+  if (item.translationOrigin !== "local-model" || item.language !== "English" || item.targetLanguage !== "Vietnamese" || !hasSavedSentenceAnswer(item)) return;
+  return modelSemanticWarning(item.sourceText, savedSentenceAnswer(item));
 }
 
 export function savedSentenceOrigin(item: SavedSentence): string {

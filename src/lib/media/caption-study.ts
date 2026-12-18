@@ -1,6 +1,6 @@
 import type { SavedSentence } from "../../app/lib/demoData.ts";
 import { savedSentenceAnswer } from "../../app/lib/savedSentences.ts";
-import { preservesSubtitleFacts } from "../ai/local-translation.ts";
+import { modelSemanticWarning, preservesSubtitleFacts } from "../ai/local-translation.ts";
 import { translateStructuredSentence } from "../ai/structured-translation.ts";
 import { adjacentSubtitleContext, buildCompleteSentenceContext, type SubtitleCue } from "./subtitles.ts";
 import { translateContextualSentence } from "../ai/contextual-translation.ts";
@@ -19,7 +19,7 @@ export function savedCaptionTranslations(cues: readonly SubtitleCue[], saved: re
     if (item.translationOrigin !== "learner" && item.translationOrigin !== "local-model" && item.translationOrigin !== "local-rule") continue;
     const text = savedSentenceAnswer(item);
     if (!text) continue;
-    const blocked = source === "English" && target === "Vietnamese" && !preservesSubtitleFacts(cue.text, text);
+    const blocked = source === "English" && target === "Vietnamese" && (!preservesSubtitleFacts(cue.text, text) || (item.translationOrigin === "local-model" && !!modelSemanticWarning(cue.text, text)));
     entries[cue.id] = { text, origin: item.translationOrigin === "learner" ? "learner" : item.translationOrigin === "local-rule" ? "rule" : "model", ...(blocked ? { blocked: true } : {}) };
   }
   return entries;
@@ -75,7 +75,7 @@ export function joinedCaptionAnswers(groups: readonly JoinedCaptionGroup[], save
     if (item) {
       const text = savedSentenceAnswer(item);
       output[group.key] = { text, origin: item.translationOrigin === "learner" ? "learner" : item.translationOrigin === "local-rule" ? "rule" : "model",
-        ...(!preservesSubtitleFacts(group.text, text) ? { blocked: true } : {}) };
+        ...((!preservesSubtitleFacts(group.text, text) || (item.translationOrigin === "local-model" && !!modelSemanticWarning(group.text, text))) ? { blocked: true } : {}) };
       continue;
     }
     const rule = translateStructuredSentence(group.text, source, target);
@@ -85,7 +85,7 @@ export function joinedCaptionAnswers(groups: readonly JoinedCaptionGroup[], save
     }
     const answer = model[group.key];
     if (answer && answer.sourceText === group.text && answer.sourceLanguage === source && answer.targetLanguage === target &&
-      answer.translation.trim() && preservesSubtitleFacts(group.text, answer.translation)) output[group.key] = { text: answer.translation, origin: "model" };
+      answer.translation.trim() && preservesSubtitleFacts(group.text, answer.translation) && !modelSemanticWarning(group.text, answer.translation)) output[group.key] = { text: answer.translation, origin: "model" };
   }
   return output;
 }

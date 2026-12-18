@@ -131,6 +131,23 @@ export function preservesSubtitleFacts(source: string, translation: string): boo
   return preservesClockTimes(source, translation) && preservesDecimals(source, translation) && preservesDecimalContrast(source, translation) && preservesDecimalMassUnits(source, translation) && preservesDegreeUnits(source, translation) && preservesPercentages(source, translation);
 }
 
+// A deliberately limited omission detector for observed English→Vietnamese errors.
+// These checks do not prove meaning or reject learner-authored paraphrases. The
+// accepted variants are practical signals only; display the source when absent.
+const semanticChecks: readonly { source: RegExp; target: RegExp; term: string; meaning: string }[] = [
+  { source: /\briver banks?\b/i, target: /(?:bờ|ven|mép|bãi)\s+(?:con\s+)?sông|river bank/iu, term: "river bank", meaning: "bờ sông" },
+  { source: /\boptical instruments?\b/i, target: /quang\s+(?:học|cụ)|dụng cụ quang|optical instrument/iu, term: "optical instrument", meaning: "dụng cụ quang học" },
+  { source: /\b(?:file|files|data|message|messages)\b.*\b(?:encrypted|encryption|encrypt)\b/i, target: /m[ãa]\s*(?:hóa|hoá)|mật\s*mã|encrypt/iu, term: "encrypt", meaning: "mã hóa" },
+  { source: /\bbatter(?:y|ies)\b.*\bmercury\b/i, target: /thủy\s*ngân|thuỷ\s*ngân|(?:^|[^\p{L}])Hg(?!\p{L})|mercury/iu, term: "mercury", meaning: "thủy ngân (Hg)" },
+  { source: /\d(?:\s*)(?:kilopascals?|kPa)\b/i, target: /(?:^|[^\p{L}])(?:kPa|kilopascals?|kilôpascal|kilopascal)(?!\p{L})/iu, term: "kilopascal", meaning: "kilopascal (kPa), đơn vị áp suất" },
+  { source: /\d(?:\s*)(?:volts?|V)\b/i, target: /(?:^|[^\p{L}])(?:volts?|vôn|V)(?!\p{L})/iu, term: "volt", meaning: "vôn (V), đơn vị điện áp" },
+];
+
+export function modelSemanticWarning(source: string, translation: string): string | undefined {
+  const missing = semanticChecks.find(check => check.source.test(source) && !check.target.test(translation.normalize("NFC")));
+  return missing ? `Chưa nhận ra nghĩa “${missing.term}” (${missing.meaning}) trong bản dịch tự động. Hãy xem câu gốc, đối chiếu hoặc tự chỉnh trong Học câu.` : undefined;
+}
+
 export function correctKnownTranslation(source: string, translation: string): string {
   // Apply the reviewed correction only when both the cue and the model error match.
   const normalize = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ").replace(/\.$/, "");
@@ -217,7 +234,7 @@ async function runTranslation(input: {
 }, id: string, packId: string, modelRevision: string): Promise<{ translation: string; cached: boolean; runtime: LanguagePackRuntime }> {
   const cached = await getStoreRecord<CachedTranslation>("ai_cache", id);
   const cachedTranslation = cached?.translation && correctKnownTranslation(input.sentence, cached.translation);
-  if (cachedTranslation && preservesSubtitleFacts(input.sentence, cachedTranslation)) {
+  if (cachedTranslation && preservesSubtitleFacts(input.sentence, cachedTranslation) && !modelSemanticWarning(input.sentence, cachedTranslation)) {
     const cachedRuntime = detectLanguagePackRuntime();
     if (cachedRuntime !== "unsupported-device") {
       activeRuntime = cachedRuntime;
@@ -249,6 +266,7 @@ async function runTranslation(input: {
   const [result] = await inference;
   const rawTranslation = result?.translation_text?.trim();
   if (!rawTranslation) throw new Error("The local translation model returned an empty result.");
+  await writeLanguagePackState({ id: packId, packId, status: "ready", progress: 100, runtime: activeRuntime ?? undefined, modelRevision, updatedAt: new Date().toISOString() });
   const translation = correctKnownTranslation(input.sentence, rawTranslation);
   if (!preservesClockTimes(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động đổi giờ trong câu. Hãy xem câu gốc phía trên.");
   if (!preservesDecimals(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi số thập phân. Hãy xem câu gốc phía trên.");
@@ -256,9 +274,10 @@ async function runTranslation(input: {
   if (!preservesDecimalMassUnits(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi đơn vị khối lượng. Hãy xem câu gốc phía trên.");
   if (!preservesDegreeUnits(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi số đo theo độ. Hãy xem câu gốc phía trên.");
   if (!preservesPercentages(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi tỷ lệ phần trăm. Hãy xem câu gốc phía trên.");
+  const semanticWarning = modelSemanticWarning(input.sentence, translation);
+  if (semanticWarning) throw new TranslationFactMismatch(semanticWarning);
   memoryTranslationCache.set(id, translation);
   await putStoreRecord<CachedTranslation>("ai_cache", { id, kind: "translation", packId: packId, modelRevision, sourceLanguage: input.sourceLanguage, targetLanguage: input.targetLanguage, sentence: input.sentence, translation, createdAt: new Date().toISOString() });
-  await writeLanguagePackState({ id: packId, packId, status: "ready", progress: 100, runtime: activeRuntime ?? undefined, modelRevision, updatedAt: new Date().toISOString() });
   return { translation, cached: false, runtime: activeRuntime ?? "wasm" };
 }
 

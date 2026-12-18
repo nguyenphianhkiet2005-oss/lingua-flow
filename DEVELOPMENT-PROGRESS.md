@@ -2,6 +2,12 @@
 
 Updated: 2026-12-18
 
+## Model-only terminology omission checks and in-lesson recovery (2026-12-18)
+
+- [Actual twelve-sentence CPU results](docs/reports/MODEL-TARGET-PREFIX-BENCHMARK.md): OptimaMT vs Xenova OPUS with/without target prefix and existing M2M100. Identical OPUS conversion outputs; prefix improves time but not overall quality. M2M100 preserves encryption and measurement units on selected samples but mistranslates mercury/river bank/telescope. Keep existing model registry and opt-in comparison.
+- Narrow signal guard for English–Vietnamese model drafts, six term/unit signals; applies to both models and cached/previous model captions. Source and explicit Vietnamese term hint remain visible, both direct and batch paths, manually correct/save or compare existing optional model. Old model notebook entry retained and editable, flagged entries excluded from review until corrected. No deletion; manual paraphrases not subject to term heuristic. A lexical signal is not proof of meaning and can falsely warn on paraphrases. No new API or pair verification.
+- **118/118 Node tests**, lint, typegen/typecheck, build, diff check, [Chromium](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50373236877) passed. Actual inference on synthetic SRT: 2 exact rule, 2 adequate model, 5 missing-term refusals and 1 existing decimal refusal; manual river-bank correction and actual M2M100 encryption/kPa recovery saved, legacy notebook/review correction, reload, pair isolation, keyboard/mobile dark/desktop light/reduced motion, no external POST. Batch, joined captions, saved review regressions passed. Direct raw firewall remains wrong when structured suggestion not selected; no general accuracy claim or newly verified live YouTube.
+ 
 ## Paste a visible timestamped transcript without a caption service (2026-12-18)
 
 - Direct video URL, newly selected or saved playlist video, and caption failure now offer authorized visible transcript paste instead of asking for an SRT/VTT file. Standalone or inline starts, explicit final display boundary, validation and preview before creation. Reject missing/invalid/duplicate/reversed starts, empty/oversized cues and invalid final time; hide stale selection on video change. Keep original video ID, current language pair, transcript-derived overview, cache and playlist context. Create a separate lesson without overwriting earlier records. Direct paste does not request caption/audio provider; no hidden track extraction, new permission or service.

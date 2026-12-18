@@ -1,7 +1,13 @@
 # Master Development Status
 
-**Updated:** 2026-12-18 (Local transcript paste)
+**Updated:** 2026-12-18 (Translation integrity)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Kiểm tra thiếu thuật ngữ khi dịch và phục hồi trong bài (2026-12-18)
+
+- [Bảng 12 câu đối chiếu đầu ra thật](reports/MODEL-TARGET-PREFIX-BENCHMARK.md): OptimaMT q8, Xenova OPUS q8 (cùng 24 kết quả với OptimaMT có/không tiền tố), M2M100 q8. Tiền tố `>>vie<<` sửa giờ tàu nhưng không sửa nghĩa kính thiên văn, bờ sông, mã hóa và đơn vị; không đổi mặc định. M2M100 giữ đúng nghĩa mã hóa, số đo điện áp, kPa và câu phủ định mở cửa, vẫn sai bờ sông/thủy ngân/kính thiên văn. Không thêm dịch vụ, model hoặc cặp ngôn ngữ đã xác minh.
+- Kiểm tra thiếu tín hiệu từ/đơn vị hẹp cho river bank, optical instrument, encrypt (file/data/message), mercury (battery), kPa và volts. Không hiển thị/lưu gợi ý mô hình bị chặn; giữ câu gốc, nêu thuật ngữ tiếng Việt để chỉnh hoặc dùng gói đối chiếu tùy chọn đã có. Áp dụng OptimaMT/M2M100, cache, phụ đề riêng/ghép và bản lưu mô hình cũ; bản nhập tay không bị chặn bởi heuristic thuật ngữ. Sổ tay giữ bản gốc đã lưu có cảnh báo và sửa được; tạm không đưa câu mô hình đó vào ôn cho đến khi chỉnh. Đây là kiểm tra thiếu tín hiệu, không phải xác minh ngữ nghĩa; có thể cảnh báo nhầm cách diễn đạt khác và bỏ sót lỗi ngoài phạm vi. Gói model đã tải sẵn vẫn ghi ready khi từ chối một câu.
+- **118/118 test Node**, lint, Next typegen, typecheck, build, diff check và [Chromium ứng viên](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50373236877) đạt. Fixture SRT tự biên soạn, suy luận ONNX thật: 2 câu quy tắc khớp, 2 câu mô hình giữ nghĩa, 5 cảnh báo thuật ngữ và 1 sai số thập phân. Sửa/lưu câu bờ sông, tải M2M100 sau đồng ý, lưu hai câu mã hóa và kPa giữ nghĩa đúng, notebook/ôn tập bản cũ sửa được, reload, cặp khác không lẫn, bàn phím, 390px/dark và 1280px/light, reduced motion, không POST ngoài; hồi quy batch/ghép/lưu-ôn đạt. Bản dịch model firewall trong Học câu vẫn sai nếu người dùng không chọn gợi ý cấu trúc có sẵn; chưa xác minh dịch tổng quát hoặc YouTube live mới. Không phát sinh dịch vụ trả phí.
 
 ## Dán bản chép lời có mốc giờ, không cần tệp hoặc provider (2026-12-18)
 

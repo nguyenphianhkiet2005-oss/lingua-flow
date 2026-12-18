@@ -27,6 +27,11 @@ const entries: readonly Entry[] = [
   {term:"bank",meaning:"bờ sông",note:"Trong ngữ cảnh sông ngòi, bank có thể chỉ bờ sông.",context:/\b(?:river|stream|waterway)\b/i},
   {term:"bank",meaning:"ngân hàng",note:"Trong ngữ cảnh tài chính, bank có thể chỉ tổ chức cung cấp dịch vụ ngân hàng.",context:/\b(?:loan|deposit|finance|account|mortgage|interest rate)\b/i},
   {term:"mirror",meaning:"gương",note:"Vật phản xạ ánh sáng; trong kính thiên văn có thể dùng để thu hoặc phản xạ ánh sáng.",context:/\b(?:a|the|this|that)\s+mirror\b|\b(?:telescope|optical|reflection)\b/i},
+  {term:"optical instrument",meaning:"dụng cụ quang học",note:"Thiết bị dùng ánh sáng để quan sát hoặc đo đạc."},
+  {term:"encrypted",meaning:"được mã hóa",note:"Dữ liệu đã được biến đổi bằng một quy trình mã hóa.",context:/\b(?:file|files|data|message|messages)\b/i},
+  {term:"mercury",meaning:"thủy ngân (Hg)",note:"Nguyên tố hóa học Hg.",context:/\b(?:battery|batteries)\b/i},
+  {term:"kilopascals",meaning:"kilopascal (kPa)",note:"Đơn vị áp suất; 1 kPa bằng 1000 pascal."},
+  {term:"volts",meaning:"vôn (V)",note:"Đơn vị đo hiệu điện thế."},
   {term:"telescope",meaning:"kính thiên văn",note:"Dụng cụ quan sát vật thể ở xa."},
 ];
 
