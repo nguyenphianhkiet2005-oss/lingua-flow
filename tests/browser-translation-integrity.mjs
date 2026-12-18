@@ -51,6 +51,23 @@ try {
  await answer.fill(cases[2][1]);
  await editor.getByRole('button',{name:'Lưu bản dịch',exact:true}).click();
  await rows.nth(2).getByText(cases[2][1],{exact:false}).waitFor();
+ // The existing optional model actually preserves encryption and the pressure
+ // unit on these samples. Accept its download explicitly and save its answer.
+ for(const i of [4,6]){
+   await rows.nth(i).click();
+   // The comparison wrapper is a labelled div, use its button directly.
+   await editor.getByRole('button',{name:'Thử bản dịch M2M100'}).click();
+   const accept=editor.getByRole('button',{name:'Dùng bản dịch M2M100'});
+   await accept.waitFor({timeout:240000});
+   await accept.click();
+   const translated=await answer.inputValue();
+   console.log('INTEGRITY_ALTERNATE '+JSON.stringify({source:cases[i][0],reference:cases[i][1],actual:translated}));
+   assert.match(translated,i===4?/không được mã hóa/i:/120.*95.*kilopascal/i);
+   await editor.getByRole('button',{name:'Lưu bản dịch',exact:true}).click();
+   await rows.nth(i).getByText(translated,{exact:false}).waitFor();
+   await rows.nth(i).getByText('Gợi ý mô hình · chưa xác minh',{exact:true}).waitFor();
+ }
+ assert.equal(dialogs,2);
  await page.reload();
  await rows.nth(2).getByText(cases[2][1],{exact:false}).waitFor();
  await rows.nth(2).getByText('Bản dịch bạn nhập · chưa xác minh',{exact:true}).waitFor();
@@ -66,9 +83,11 @@ try {
    const key='linguaflow:saved-sentences',current=JSON.parse(localStorage.getItem(key)||'[]');
    current.push({id:'legacy-translation',sourceText:source,translation,translationOrigin:'local-model',source:'Test fixture',language:'English',targetLanguage:'Vietnamese',savedAt:new Date().toISOString()});
    localStorage.setItem(key,JSON.stringify(current));
+   localStorage.setItem(key+':pending','1');
  },[cases[5][0],'Pin không chứa nguyên liệu.']);
  await page.goto(base+'/review');
  await page.getByText(/Câu có bản dịch mô hình cần kiểm tra thuật ngữ/).waitFor();
+ await page.waitForFunction(()=>localStorage.getItem('linguaflow:saved-sentences:pending')===null);
  await page.goto(base+'/vocabulary');
  const legacy=page.locator('article').filter({hasText:cases[5][0]});
  await legacy.getByText(/Chưa nhận ra nghĩa.*mercury/).waitFor();
