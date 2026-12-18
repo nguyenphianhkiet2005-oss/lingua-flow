@@ -28,6 +28,7 @@ try {
   await tutor.getByText('The telescope',{exact:true}).waitFor();
   await tutor.getByText('uses a mirror',{exact:true}).waitFor();
   await items.nth(1).click();
+  await tutor.getByRole('region',{name:'Ngữ cảnh câu đầy đủ'}).getByText('The train leaves at 7:15, not 7:50.',{exact:true}).waitFor();
   await grammarButton.click();
   const scope=tutor.getByLabel('Phân tích',{exact:true});
   await scope.selectOption('context');

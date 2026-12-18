@@ -293,7 +293,7 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
       </div>
       {sentenceContext && ["grammar", "structure", "practice"].includes(action) && (
         <label className="sentence-answer-select">Phân tích
-          <select value={analysisContext ? "context" : "cue"} disabled={loading || alternateLoading} onChange={event => generate(action, event.target.value === "context")}>
+          <select aria-label="Phân tích" value={analysisContext ? "context" : "cue"} disabled={loading || alternateLoading} onChange={event => generate(action, event.target.value === "context")}>
             <option value="cue">Đoạn đã chọn</option>
             <option value="context">Câu đầy đủ</option>
           </select>
