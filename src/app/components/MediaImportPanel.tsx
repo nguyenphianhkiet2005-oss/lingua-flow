@@ -17,6 +17,7 @@ export type LessonPlaybackControls = {
   listenToCue: (id: string) => void;
   playListeningCue: (id: string) => void;
   stopListeningCue: () => void;
+  pauseForPractice: () => void;
 };
 
 type MediaImportPanelProps = {
@@ -455,6 +456,11 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       } catch { finishClip("error", true); }
     },
     stopListeningCue() { finishClip("idle", true); },
+    pauseForPractice() {
+      finishClip("idle", true);
+      if (videoRef.current) videoRef.current.pause();
+      else youtubePlayer.current?.pauseVideo?.();
+    },
   }));
 
   function updateActiveCue(seconds = videoRef.current?.currentTime ?? 0) {
