@@ -1,0 +1,35 @@
+name: Verify linked local audio
+on:
+  push:
+    branches: [verify/linked-local-audio-20261218]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run lint
+      - run: npx next typegen && npx tsc --noEmit --incremental false
+      - run: git diff --check e4c07482ff30b6534ec6fe29bc39cb07513c82d8 HEAD
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.55.0
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npm run start >/tmp/lingua.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/learn >/dev/null && break; sleep 2; done
+          node tests/browser-linked-local-audio.mjs
+          node tests/browser-transcription-review.mjs
+          node tests/browser-youtube-playlist.mjs
+          node tests/browser-youtube-fallback.mjs
+          node tests/browser-structured-translation.mjs
+          node tests/browser-caption-batch.mjs
+          node tests/browser-contextual-senses.mjs

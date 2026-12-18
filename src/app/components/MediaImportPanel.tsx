@@ -40,6 +40,7 @@ type MediaImportPanelProps = {
   targetLanguage?: string;
   subtitleMode?: string;
   initialLocalVideo?: LocalVideoSource;
+  localPlaybackOnly?: boolean;
   initialYouTubeUrl?: string;
   initialCues?: SubtitleCue[];
   initialTranslatedCues?: Record<string, string>;
@@ -48,7 +49,7 @@ type MediaImportPanelProps = {
   savedSentences?: SavedSentence[];
 };
 
-export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscriptChange, playbackControls, onActiveCueChange, onPlaybackStart, listeningMode = false, onClipAvailability, onClipPlayback, realLesson = false, lessonId, sourceLanguage = "English", targetLanguage = "Vietnamese", subtitleMode = "Original", initialLocalVideo, initialYouTubeUrl, initialCues, initialTranslatedCues, initialJoinedTranslations, knownVocabulary = [], savedSentences = [] }: MediaImportPanelProps) {
+export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscriptChange, playbackControls, onActiveCueChange, onPlaybackStart, listeningMode = false, onClipAvailability, onClipPlayback, realLesson = false, lessonId, sourceLanguage = "English", targetLanguage = "Vietnamese", subtitleMode = "Original", initialLocalVideo, localPlaybackOnly = false, initialYouTubeUrl, initialCues, initialTranslatedCues, initialJoinedTranslations, knownVocabulary = [], savedSentences = [] }: MediaImportPanelProps) {
   const [localVideo, setLocalVideo] = useState<LocalVideoSource | null>(() => initialLocalVideo ?? null);
   const [youtube, setYoutube] = useState<YouTubeSource | null>(() => initialYouTubeUrl ? parseYouTubeUrl(initialYouTubeUrl) : null);
   const [publisherVideoId, setPublisherVideoId] = useState<string | null>(null);
@@ -643,16 +644,17 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
   return (
     <section className="content-card media-import-card" aria-labelledby="media-import-title">
       <h2 className="sr-only" id="media-import-title">Video và phụ đề</h2>
+      {localPlaybackOnly && <p className="settings-help" role="status">Đang học từ tệp trên thiết bị. Link YouTube chỉ để tham chiếu; mốc phụ đề và bài luyện chỉ dành cho tệp này. {localVideo ? "Muốn học tệp khác, tạo bài mới." : "Tệp không còn khả dụng; bạn vẫn có thể học lời thoại đã lưu hoặc tạo bài mới từ thư viện."}</p>}
       <details className="learn-media-options" open={(!localVideo && !youtube) || (!!localVideo && cues.length === 0) ? true : undefined}>
       <summary>Tùy chọn video và phụ đề</summary>
       <div className="form-grid">
-        <label>{realLesson ? "Replace video" : "Local video"}
+        {!localPlaybackOnly && <label>{realLesson ? "Replace video" : "Local video"}
           <input type="file" accept="video/*,audio/*,.mp4,.webm,.ogg,.mov,.m4v,.mp3,.wav,.m4a,.aac" disabled={transcriptionBusy || hasDraft} onChange={(event) => {
             const file = event.target.files?.[0];
             if (file) loadVideo(file);
             event.currentTarget.value = "";
           }} />
-        </label>
+        </label>}
         <label>{realLesson ? "Import subtitles" : "Subtitles"}
           <input type="file" accept=".srt,.vtt,text/vtt,application/x-subrip" disabled={transcriptionBusy || hasDraft} onChange={(event) => {
             const file = event.target.files?.[0];
