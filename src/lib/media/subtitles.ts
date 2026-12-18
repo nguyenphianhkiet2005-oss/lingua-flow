@@ -118,7 +118,7 @@ export function buildCompleteSentenceContext(cues: readonly SubtitleCue[], selec
   const canJoin = (first: SubtitleCue, second: SubtitleCue) => {
     const a = normalized(first), b = normalized(second);
     const gap = second.startMs - first.endMs;
-    return gap >= 0 && gap <= 1000 && safeFragment(a) && safeFragment(b) && !terminal.test(a) && /^[a-z]/u.test(b);
+    return gap >= 0 && gap <= 1000 && safeFragment(a) && safeFragment(b) && !terminal.test(a) && (/^[a-z]/u.test(b) || (/\b(?:weighs|contains)$/u.test(a) && /^\d+(?:\.\d+)?\s+(?:grams?|kilograms?|g|kg)\b/u.test(b)));
   };
   let start = selected, end = selected;
   while (start > 0 && canJoin(cues[start - 1], cues[start])) {
@@ -149,3 +149,4 @@ export function adjacentSubtitleContext(cues: readonly SubtitleCue[], cueId: str
     after && after.startMs-cue.endMs>=0 && after.startMs-cue.endMs<=1500 ? after : undefined,
   ].flatMap(item=>item && item.text.length<=240 && item.text.trim() ? [item.text.trim()] : []);
 }
+

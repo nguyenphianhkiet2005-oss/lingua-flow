@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { captionWork, savedCaptionTranslations } from "../src/lib/media/caption-study.ts";
+import { captionWork, joinedCaptionAnswers, joinedCaptionGroups, joinedCaptionWork, savedCaptionTranslations } from "../src/lib/media/caption-study.ts";
 import type { SavedSentence } from "../src/app/lib/demoData.ts";
 
 const cues = [
@@ -25,4 +25,43 @@ test("saved numeric error is blocked even when model fallback exists, exact lear
 });
 test("a stale numeric error from another text does not prevent pending translation", () => {
   assert.deepEqual(captionWork(cues,{a:"model"}, {},{b:{text:"old text"}}),{available:1,blocked:0,pending:[cues[1],cues[2]]});
+});
+
+
+const timed = (texts: string[], starts?: number[]) => texts.map((text,cueIndex) => ({id:`g-${cueIndex}`,cueIndex,startMs:starts?.[cueIndex] ?? cueIndex*1000,endMs:(starts?.[cueIndex] ?? cueIndex*1000)+1000,text,normalizedText:text}));
+test("joined groups are exact bounded ranges including recognized numerical continuation",()=>{
+ const parts=timed(["The telescope","uses a mirror.","The sample contains","2.75 grams","of sand.","The port is closed."]);
+ const groups=joinedCaptionGroups(parts,"English","Vietnamese");
+ assert.deepEqual(groups.map(g=>[g.text,g.cueIds,g.startMs,g.endMs]),[
+  ["The telescope uses a mirror.",["g-0","g-1"],0,2000],
+  ["The sample contains 2.75 grams of sand.",["g-2","g-3","g-4"],2000,5000],
+ ]);
+ const answers=joinedCaptionAnswers(groups,[],{},"lesson","English","Vietnamese");
+ assert.equal(answers[groups[0].key].text,"Kính thiên văn sử dụng một tấm gương.");
+ assert.equal(answers[groups[1].key].text,"Mẫu chứa 2,75 gam cát.");
+ assert.deepEqual(joinedCaptionWork(parts,groups,answers,{}),{pending:[parts[5]],covered:5,blocked:0});
+ assert.deepEqual(joinedCaptionGroups(parts,"English","French"),[]);
+ assert.deepEqual(joinedCaptionGroups(timed(["The camera","uses a lens."],[0,3000]),"English","Vietnamese"),[]);
+ assert.deepEqual(joinedCaptionGroups(timed(["The camera","uses","a fine","lens."]),"English","Vietnamese"),[]);
+});
+test("saved complete sentence is separate from cue and guards the full range",()=>{
+ const parts=timed(["The train leaves at 7:15,","not 7:50."]);
+ const groups=joinedCaptionGroups(parts,"English","Vietnamese"),group=groups[0];
+ const answer={...record,sourceCueId:parts[1].id,sourceText:group.text,translation:"Tàu khởi hành lúc 7:15, không phải 7:40."};
+ const blocked=joinedCaptionAnswers(groups,[answer],{},"lesson","English","Vietnamese");
+ assert.equal(blocked[group.key].blocked,true);
+ assert.deepEqual(joinedCaptionWork(parts,groups,blocked,{}),{pending:[],covered:0,blocked:2});
+ assert.deepEqual(savedCaptionTranslations(parts,[answer],"lesson","English","Vietnamese"),{});
+ const fixed=joinedCaptionAnswers(groups,[{...answer,translation:"Tàu rời ga lúc 7:15, không phải 7:50."}],{},"lesson","English","Vietnamese");
+ assert.equal(fixed[group.key].origin,"learner");assert.equal(fixed[group.key].text,"Tàu rời ga lúc 7:15, không phải 7:50.");
+});
+test("model answer uses full source identity and pair; failed group does not requeue fragments",()=>{
+ const parts=timed(["Do not open","the door until the train stops."]);
+ const groups=joinedCaptionGroups(parts,"English","Vietnamese"),group=groups[0];
+ const model={sourceText:group.text,translation:"Đừng mở cửa cho đến khi tàu dừng lại.",sourceLanguage:"English",targetLanguage:"Vietnamese"};
+ assert.deepEqual(joinedCaptionAnswers(groups,[],{[group.key]:model},"lesson","English","Vietnamese"),{[group.key]:{text:model.translation,origin:"model"}});
+ assert.deepEqual(joinedCaptionAnswers(groups,[],{[group.key]:{...model,sourceText:"different"}},"lesson","English","Vietnamese"),{});
+ assert.deepEqual(joinedCaptionAnswers(groups,[],{[group.key]:{...model,targetLanguage:"French"}},"lesson","English","Vietnamese"),{});
+ assert.deepEqual(joinedCaptionWork(parts,groups,{},{}),{pending:parts,covered:0,blocked:0});
+ assert.deepEqual(joinedCaptionWork(parts,groups,{}, {[group.key]:group.text}),{pending:[],covered:0,blocked:2});
 });

@@ -1,0 +1,76 @@
+// Original timed subtitle + silent WAV fixtures. The unknown group is translated
+// by real OptimaMT browser inference; local media clock is real, not simulated.
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+const base=process.env.LINGUAFLOW_TEST_URL||'http://localhost:3000';
+const browser=await chromium.launch({headless:true});
+const lines=['The telescope','uses a mirror.','The train leaves at 7:15,','not 7:50.','The sample contains','2.75 grams','of sand.','Do not open','the door until the train stops.','The motor consumes 3.5 watts,','not 35.'];
+function wave(seconds){
+ const rate=16000, length=rate*seconds*2, b=Buffer.alloc(44+length);
+ b.write('RIFF');b.writeUInt32LE(36+length,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(rate,24);b.writeUInt32LE(rate*2,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(length,40);return b;
+}
+try {
+ const page=await browser.newPage({viewport:{width:390,height:844},colorScheme:'dark',reducedMotion:'reduce'});
+ let dialogs=0, modelRequests=0, externalPosts=0, decline=true;
+ page.on('dialog',async d=>{dialogs++;if(decline)await d.dismiss();else await d.accept();});
+ page.on('request',r=>{if(r.url().includes('huggingface.co'))modelRequests++;if(r.method()==='POST'&&!r.url().startsWith(base))externalPosts++;});
+ await page.goto(base+'/learn');
+ await page.getByLabel('Ngôn ngữ học',{exact:true}).selectOption('English');
+ await page.getByLabel('Ngôn ngữ giải thích').selectOption('Vietnamese');
+ await page.locator('input[type=file][accept^="video/"]').first().setInputFiles({name:'joined.wav',mimeType:'audio/wav',buffer:wave(25)});
+ await page.waitForURL('**/learn/lesson-*');
+ const ts=n=>'00:00:'+String(n).padStart(2,'0')+',000';
+ await page.locator('input[type=file][accept=".srt,.vtt,text/vtt,application/x-subrip"]').setInputFiles({name:'joined.srt',mimeType:'application/x-subrip',buffer:Buffer.from(lines.map((t,i)=>i+1+'\n'+ts(i*2)+' --> '+ts(i*2+2)+'\n'+t).join('\n\n'))});
+ const rows=page.locator('button.transcript-item'),batch=page.getByRole('region',{name:'Dịch toàn bộ phụ đề'});
+ const groups=rows.locator('.joined-caption-translation');
+ await batch.getByText('0/11 đoạn có bản dịch · 7 đoạn thuộc câu đầy đủ có bản dịch · 0 cần chỉnh · 4 chưa dịch',{exact:true}).waitFor();
+ assert.equal(await groups.count(),3);assert.equal(await rows.locator('.transcript-translation').count(),0);
+ await rows.nth(0).getByText('Kính thiên văn sử dụng một tấm gương.',{exact:true}).waitFor();
+ await rows.nth(2).getByText('Tàu khởi hành lúc 7:15, không phải 7:50.',{exact:true}).waitFor();
+ await rows.nth(4).getByText('Mẫu chứa 2,75 gam cát.',{exact:true}).waitFor();
+ const video=page.locator('video'),caption=page.getByLabel('Phụ đề đang phát');
+ await video.waitFor(); await page.waitForFunction(()=>document.querySelector('video')?.readyState>=2);
+ await rows.nth(3).click(); await video.evaluate(v=>v.pause());
+ assert((await video.evaluate(v=>v.currentTime))>=6 && (await video.evaluate(v=>v.currentTime))<8);
+ await caption.getByText('Tàu khởi hành lúc 7:15, không phải 7:50.',{exact:true}).waitFor();
+ await caption.getByText('not 7:50.',{exact:true}).waitFor();
+ const editor=page.getByRole('region',{name:'Lưu bản dịch để ôn tập'});
+ const context=page.getByRole('region',{name:'Ngữ cảnh câu đầy đủ'});
+ const choose=context.getByRole('button',{name:'Dùng gợi ý câu đầy đủ'});
+ await choose.focus();await choose.press('Enter');
+ const input=editor.getByRole('textbox',{name:'Bản dịch bạn muốn lưu'});
+ assert.equal(await input.inputValue(),'Tàu khởi hành lúc 7:15, không phải 7:50.');
+ await input.fill('Tàu rời ga lúc 7:15, không phải 7:40.');
+ await editor.getByRole('button',{name:'Lưu bản dịch',exact:true}).click();
+ await rows.nth(2).getByText(/bản dịch không giữ đúng dữ kiện/).waitFor();
+ assert.equal(await rows.nth(2).locator('.joined-caption-translation').count(),0);
+ await input.fill('Tàu rời ga lúc 7:15, không phải 7:50.');
+ await editor.getByRole('button',{name:'Lưu bản dịch',exact:true}).click();
+ await rows.nth(2).getByText('Tàu rời ga lúc 7:15, không phải 7:50.',{exact:true}).waitFor();
+ assert.equal(dialogs,0);assert.equal(modelRequests,0);
+ await batch.getByRole('button',{name:'Dịch các đoạn còn lại'}).click();
+ await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent==='Dịch các đoạn còn lại'&&!b.disabled));
+ assert.equal(dialogs,1);assert.equal(modelRequests,0);
+ decline=false;await batch.getByRole('button',{name:'Dịch các đoạn còn lại'}).click();
+ await batch.getByText(/9 đoạn thuộc câu đầy đủ có bản dịch · 2 cần chỉnh · 0 chưa dịch$/).waitFor({timeout:180000});
+ const actual=await rows.nth(7).locator('.joined-caption-translation > span').innerText();
+ console.log('JOINED_BROWSER actual unruled negation group: '+actual);
+ assert.match(actual,/mở cửa.*tàu dừng/i);
+ await rows.nth(9).getByText(/bản dịch không giữ đúng dữ kiện/).waitFor();
+ assert.equal(await rows.locator('.transcript-translation').count(),0);
+ assert.equal(await groups.count(),4);
+ await page.reload();
+ await rows.nth(7).getByText(actual,{exact:true}).waitFor();
+ await rows.nth(2).getByText('Tàu rời ga lúc 7:15, không phải 7:50.',{exact:true}).waitFor();
+ assert.equal(await rows.count(),11);
+ await page.getByText('Ngôn ngữ và phụ đề',{exact:true}).click();
+ await page.getByLabel('Translation language').selectOption('French');
+ assert.equal(await groups.count(),0);
+ await page.getByLabel('Translation language').selectOption('Vietnamese');
+ await rows.nth(7).getByText(actual,{exact:true}).waitFor();
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await page.setViewportSize({width:1280,height:900});await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ assert.equal(externalPosts,0);
+ console.log('Verified grouped rules, actual full-sentence model, full-range fact guard, keyboard, playback seek, independent original cue labels, learner correction, reload, pair isolation, responsive layout, consent and no external POST.');
+}finally{await browser.close();}

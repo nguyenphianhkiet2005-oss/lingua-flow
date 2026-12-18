@@ -353,3 +353,17 @@
   line-height: 1.4;
   opacity: 0.9;
 }
+
+
+/* Joined translations are a separate, explicitly labelled range, never a
+   replacement or claimed alignment for the original subtitle fragments. */
+.joined-caption-translation {
+  display: grid;
+  gap: 0.25rem;
+  margin-block: 0.35rem;
+  padding-inline-start: 0.65rem;
+  border-inline-start: 2px solid currentColor;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.joined-caption-translation > span { line-height: 1.5; }

@@ -1,5 +1,6 @@
 import type { LocalVideoSource } from "../../lib/media/source";
 import type { SubtitleCue } from "../../lib/media/subtitles";
+import type { JoinedModelAnswer } from "../../lib/media/caption-study";
 import type { LessonOverview } from "../../lib/media/lesson-overview";
 import { getStoreRecord, putStoreRecord } from "../../lib/storage/indexedDb";
 
@@ -23,6 +24,7 @@ export type LessonRuntime = {
   localVideo?: LocalVideoSource;
   cues?: SubtitleCue[];
   translatedCues?: Record<string, string>;
+  joinedTranslations?: Record<string, JoinedModelAnswer>;
 };
 
 export const LESSONS_STORAGE_KEY = "linguaflow:lessons";
@@ -67,6 +69,7 @@ export function registerLessonRuntime(id: string, runtime: LessonRuntime): void 
     blob: runtime.localVideo?.blob,
     cues: runtime.cues,
     translatedCues: runtime.translatedCues,
+    joinedTranslations: runtime.joinedTranslations,
     updatedAt: new Date().toISOString(),
   }).catch(() => undefined);
 }
@@ -82,13 +85,16 @@ export async function hydrateLessonRuntime(id: string): Promise<LessonRuntime | 
     fileName?: string;
     cues?: SubtitleCue[];
     translatedCues?: Record<string, string>;
+    joinedTranslations?: Record<string, JoinedModelAnswer>;
   }>("media_assets", `lesson-runtime:${id}`);
   if (!stored) return runtimeLessons.get(id);
   const runtime: LessonRuntime = {
     cues: stored.cues,
     translatedCues: stored.translatedCues,
+    joinedTranslations: stored.joinedTranslations,
     localVideo: stored.blob && stored.fileName ? { fileName: stored.fileName, blob: stored.blob, objectUrl: URL.createObjectURL(stored.blob) } : undefined,
   };
   runtimeLessons.set(id, runtime);
   return runtime;
 }
+

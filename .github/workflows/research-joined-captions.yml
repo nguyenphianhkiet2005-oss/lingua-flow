@@ -5,13 +5,33 @@ on:
 permissions:
   contents: read
 jobs:
-  benchmark:
+  verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: npm ci --no-audit --no-fund
-      - run: node --experimental-strip-types scripts/benchmark-joined-caption-translation.mjs
+      - run: npm test
+      - run: npm run lint
+      - run: npx next typegen
+      - run: npx tsc --noEmit --incremental false
+      - run: git diff --check 8db8eb7c43c5c5b88217ba4f838792bab7305499 HEAD
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.55.0
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npm run start > /tmp/linguaflow.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/learn >/dev/null; then break; fi
+            sleep 2
+          done
+          node tests/browser-joined-captions.mjs
+          node tests/browser-caption-batch.mjs
+          node tests/browser-saved-translation.mjs
+          node tests/browser-contextual-senses.mjs
+          node tests/browser-listening-practice.mjs
