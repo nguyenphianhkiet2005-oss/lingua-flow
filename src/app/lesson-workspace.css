@@ -323,3 +323,14 @@
   font-size: .875rem;
   color: var(--lf-muted);
 }
+
+.speaking-practice audio {
+  width: 100%;
+  max-width: 100%;
+}
+.speaking-practice blockquote {
+  margin: 0;
+  padding: 12px;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}

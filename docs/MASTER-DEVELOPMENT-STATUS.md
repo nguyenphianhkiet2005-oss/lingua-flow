@@ -1,7 +1,14 @@
 # Master Development Status
 
-**Updated:** 2026-12-18 (Timed listening practice)
+**Updated:** 2026-12-18 (Local speaking practice)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Luyện nói nhại theo câu, ghi âm trên thiết bị (2026-12-18)
+
+- Tab Luyện nói ngay trong bài: chọn đoạn ngắn, nghe mẫu gốc khi trình phát sẵn sàng, ghi âm tối đa 30 giây bằng micro sau thao tác chủ động, nghe bản ghi và lưu tự đánh giá. Bài chỉ văn bản có thể tự đọc; không giả lập âm thanh mẫu. Có trạng thái chờ quyền, từ chối, không hỗ trợ, hủy và thử lại. Dừng/release micro khi kết thúc, hủy, rời tab hoặc ẩn trang trong lúc ghi.
+- Bản ghi chỉ là Blob tạm trong phiên, không upload hoặc lưu âm thanh vào kho. Tự đánh giá lưu vào kho luyện tập và export hiện có, không có isCorrect hay điểm phát âm giả. Tùy chọn nhận dạng Whisper trên thiết bị dùng gói sẵn có (xin đồng ý trước tải khoảng 45 MiB nếu chưa sẵn sàng); văn bản nhận dạng không lưu trừ khi người học chọn.
+- **101/101 test Node**, lint, Next typegen, typecheck, build và diff check đạt. [Chromium ứng viên](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50276226800) dùng thiết bị mic fixture từ WAV giọng tổng hợp gốc, ghi/phát Blob thật, kiểm tra từ chối quyền/thử lại, đồng ý/từ chối tải model, release tracks, tự đánh giá không điểm, bỏ audio sau reload, không POST ra ngoài, bàn phím, 390px/dark, 1280px/light, reduced motion. Không phải mic người dùng thật, chưa xác minh Safari/Firefox.
+- **Nhận dạng chưa đạt chất lượng:** Whisper thực sự chạy trên bản ghi fixture nhưng câu gốc “The telescope uses a mirror.” cho ra “I'll tell you what you think.”. Chỉ là công cụ đối chiếu tùy chọn có cảnh báo, tuyệt đối không dùng làm điểm phát âm; chưa xác minh độ chính xác ASR/ngôn ngữ nói. Regression nghe và dịch OptimaMT chạy thật trên mẫu: kính thiên văn và lịch tàu giữ bản đúng, firewall vẫn sai trước khi người học sửa, số đo cần sửa tay. Không thay model/công bố cặp dịch mới, không xác nhận YouTube live hoặc tăng chi phí.
 
 ## Luyện nghe chép chính tả ngay trong bài (2026-12-18)
 

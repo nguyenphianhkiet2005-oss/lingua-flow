@@ -2,6 +2,13 @@
 
 Updated: 2026-12-18
 
+## Local speaking and shadowing in the lesson workspace (2026-12-18)
+
+- Added a Speaking tab for short transcript cues: optional bounded source replay, explicitly requested microphone capture (maximum 30 seconds), local Blob playback, and learner self-assessment after listening. Transcript-only lessons can be read aloud without pretending to have source audio. Permission, unavailable device, cancel and retry states are explicit; in-progress recording releases microphone tracks on stop, cancel, tab exit and page hide.
+- Audio is temporary session memory, not uploaded or persisted. Self-assessment evidence uses the existing local practice store/export without an invented correctness or pronunciation score. Optional existing on-device Whisper inference requires consent for an initial ~45 MiB model download; recognized text is saved only if opted in.
+- **101/101 Node tests**, lint, Next typegen, typecheck, production build and diff check passed. [Chromium candidate](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50276226800) used a file-backed generated-speech microphone fixture with real getUserMedia/MediaRecorder/Blob playback, tested denied permission/retry, download consent/decline, track release, ungraded persistence/reload, no external POST, keyboard, 390px/dark, 1280px/light, reduced motion. Not a live human microphone or Safari/Firefox check.
+- **ASR quality not verified:** actual Whisper inference returned “I'll tell you what you think.” for the fixture reference “The telescope uses a mirror.”; recognition remains optional with explicit fallibility and no automatic scoring. Listening and real OptimaMT on controlled subtitle samples also regressed successfully, but firewall translation was wrong before learner correction and weight needed correction. No model changes, additional verified translation pair, live YouTube verification, paid API or new cost.
+
 ## Timed listening and dictation in the same lesson workspace (2026-12-18)
 
 - Added a dedicated Listening tab for actual short timed transcript cues (0.5–30 seconds). LinguaFlow captions/transcript and sentence tools are hidden while practicing, without changing preferred subtitle mode. The learner plays a selected cue using the existing local media/YouTube player, which pauses at the cue boundary. Player readiness, starting, playing, interruption, timeout and complete states are explicit. External/embedded CC can still be visible; the learner is asked to disable it. No simulated listening score for transcript-only lessons.

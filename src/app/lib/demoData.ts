@@ -61,7 +61,7 @@ export type SavedSentence = {
   reviewState?: ReviewState;
 };
 
-export type PracticeResult = {
+type GradedPracticeResult = {
   id: string;
   sentence: string;
   questionIndex: number;
@@ -78,6 +78,22 @@ export type PracticeResult = {
   isCorrect: boolean;
   answeredAt: string;
 };
+
+export type SpeakingPracticeResult = {
+  id: string;
+  activity: "speaking-shadowing";
+  sentence: string;
+  sourceCueId: string;
+  lessonId?: string;
+  sourceLanguage: string;
+  explanationLanguage: string;
+  recordingDurationMs: number;
+  selfAssessment: "repeat" | "satisfied";
+  recognizedText?: string;
+  answeredAt: string;
+};
+
+export type PracticeResult = GradedPracticeResult | SpeakingPracticeResult;
 
 export type DailyGoalSettings = {
   dailyReviewTarget: number;
