@@ -34,4 +34,3 @@ export function upsertSavedSentence(items: readonly SavedSentence[], next: Saved
     translationOrigin: next.translationOrigin,
   } : item);
 }
-
