@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { parseSubtitleFileName, parseSubtitleText, serializeSubtitleCues, type SubtitleCue } from "@/lib/media/subtitles";
 import { parseYouTubeUrl, type LocalVideoSource, type YouTubeSource, validateLocalVideoFile } from "@/lib/media/source";
+import type { SavedSentence } from "../lib/demoData";
+import { captionWork, savedCaptionTranslations } from "@/lib/media/caption-study";
 import { registerLessonRuntime } from "../lib/lessons";
 import { getLanguagePack, readLanguagePackState } from "@/lib/ai/language-packs";
 import { preservesSubtitleFacts, translateLocalSentence, TranslationFactMismatch } from "@/lib/ai/local-translation";
@@ -40,9 +42,10 @@ type MediaImportPanelProps = {
   initialCues?: SubtitleCue[];
   initialTranslatedCues?: Record<string, string>;
   knownVocabulary?: string[];
+  savedSentences?: SavedSentence[];
 };
 
-export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscriptChange, playbackControls, onActiveCueChange, onPlaybackStart, listeningMode = false, onClipAvailability, onClipPlayback, realLesson = false, lessonId, sourceLanguage = "English", targetLanguage = "Vietnamese", subtitleMode = "Original", initialLocalVideo, initialYouTubeUrl, initialCues, initialTranslatedCues, knownVocabulary = [] }: MediaImportPanelProps) {
+export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscriptChange, playbackControls, onActiveCueChange, onPlaybackStart, listeningMode = false, onClipAvailability, onClipPlayback, realLesson = false, lessonId, sourceLanguage = "English", targetLanguage = "Vietnamese", subtitleMode = "Original", initialLocalVideo, initialYouTubeUrl, initialCues, initialTranslatedCues, knownVocabulary = [], savedSentences = [] }: MediaImportPanelProps) {
   const [localVideo, setLocalVideo] = useState<LocalVideoSource | null>(() => initialLocalVideo ?? null);
   const [youtube, setYoutube] = useState<YouTubeSource | null>(() => initialYouTubeUrl ? parseYouTubeUrl(initialYouTubeUrl) : null);
   const [youtubeInput, setYoutubeInput] = useState("");
@@ -117,6 +120,9 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
   const [translatingCue, setTranslatingCue] = useState<string | null>(null);
   const [translationError, setTranslationError] = useState("");
   const [autoTranslate, setAutoTranslate] = useState(false);
+  const [batchRequested, setBatchRequested] = useState(false);
+  const alive = useRef(false);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const [checkingTranslationPack, setCheckingTranslationPack] = useState(false);
   const [transcriptionState, setTranscriptionState] = useState<"idle" | "decoding" | "downloading" | "transcribing" | "error">("idle");
   const [transcriptionProgress, setTranscriptionProgress] = useState(0);
@@ -284,7 +290,7 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
     setDuration(0);
     const nextVideo = { fileName: file.name, blob: file, objectUrl: URL.createObjectURL(file) };
     setLocalVideo(nextVideo);
-    if (lessonId) registerLessonRuntime(lessonId, { localVideo: nextVideo, cues });
+    if (lessonId) registerLessonRuntime(lessonId, { localVideo: nextVideo, cues, translatedCues });
   }
 
   async function loadSubtitles(file: File) {
@@ -295,6 +301,12 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       return;
     }
     const result = parseSubtitleText(await file.text(), format);
+    if (!result.cues.length) { setError("Tệp không có đoạn phụ đề hợp lệ; giữ nguyên bài hiện tại."); return; }
+    setBatchRequested(false);
+    setAutoTranslate(false);
+    setTranslatedCues({});
+    setFactMismatchCues({});
+    setTranslationError("");
     setCues(result.cues);
     setWarnings(result.warnings);
     setActiveCue(result.cues.length ? 0 : null);
@@ -306,48 +318,68 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
   const currentCue = activeCue === null ? undefined : cues[activeCue];
   const upcomingCue = activeCue === null ? undefined : cues[activeCue + 1];
   const translationOnly = subtitleMode === "Translated" || subtitleMode === "Translation only";
-  const showTranslation = canTranslate && (autoTranslate || translationOnly || subtitleMode === "Bilingual" || subtitleMode === "Both");
+  const savedCaptions = useMemo(() => savedCaptionTranslations(cues, savedSentences, lessonId, sourceLanguage, targetLanguage), [cues, savedSentences, lessonId, sourceLanguage, targetLanguage]);
+  const modelCaptions = useMemo(() => canTranslate ? translatedCues : {}, [canTranslate, translatedCues]);
+  const work = useMemo(() => captionWork(cues, modelCaptions, savedCaptions, canTranslate ? factMismatchCues : {}), [cues, modelCaptions, savedCaptions, factMismatchCues, canTranslate]);
+  const batchRunning = batchRequested && canTranslate && work.pending.length > 0;
+  const showTranslation = autoTranslate || batchRunning || translationOnly || subtitleMode === "Bilingual" || subtitleMode === "Both";
+  function captionFor(cue: SubtitleCue) {
+    const saved = savedCaptions[cue.id];
+    if (saved) return saved.blocked ? "" : saved.text;
+    return modelCaptions[cue.id] ?? "";
+  }
+  function captionLabel(cue: SubtitleCue) {
+    return savedCaptions[cue.id]?.origin === "learner" ? "Bản dịch bạn nhập · chưa xác minh" : "Gợi ý mô hình · chưa xác minh";
+  }
+  function captionWarning(cue: SubtitleCue) {
+    if (savedCaptions[cue.id]?.blocked) return "Bản dịch đã lưu không giữ đúng dữ kiện; hãy chỉnh trong Học câu.";
+    if (!captionFor(cue) && factMismatchCues[cue.id]?.text === cue.text && canTranslate) return factMismatchCues[cue.id].message;
+    return "";
+  }
 
-  async function enableAutomaticTranslation() {
+  async function enableAutomaticTranslation(batch = false) {
     if (!pack || !canTranslate || checkingTranslationPack) return;
     setCheckingTranslationPack(true);
     setTranslationError("");
     try {
       const state = await readLanguagePackState(pack.packId).catch(() => undefined);
       if (state?.status !== "ready" && !window.confirm(`Tải gói dịch Anh–Việt khoảng ${pack.requiredDownloadMiB.toFixed(0)} MiB để tự dịch phụ đề trên thiết bị?`)) return;
-      setAutoTranslate(true);
+      setAutoTranslate(!batch);
+      setBatchRequested(batch);
     } finally {
       setCheckingTranslationPack(false);
     }
   }
 
   const saveCueTranslation = useEffectEvent((cue: SubtitleCue, translation: string) => {
-    if (!cues.some((item) => item.id === cue.id && item.text === cue.text)) return;
+    if (!alive.current || !canTranslate || !cues.some((item) => item.id === cue.id && item.text === cue.text)) return;
     const next = { ...translatedCues, [cue.id]: translation };
     setTranslatedCues(next);
     if (lessonId) registerLessonRuntime(lessonId, { localVideo: localVideo ?? undefined, cues, translatedCues: next });
   });
 
   useEffect(() => {
-    if (!autoTranslate || !canTranslate || !showTranslation || translatingCue || translationError) return;
-    const cue = [currentCue, upcomingCue].find((item) => item && !translatedCues[item.id] && factMismatchCues[item.id]?.text !== item.text);
+    if ((!autoTranslate && !batchRunning) || !canTranslate || !showTranslation || translatingCue || translationError || listeningMode || subtitleMode === "Off") return;
+    const cue = batchRunning ? work.pending[0] : [currentCue, upcomingCue].find((item) => item && work.pending.includes(item));
     if (!cue) return;
     const timer = window.setTimeout(() => {
       setTranslatingCue(cue.id);
       void translateLocalSentence({ sentence: cue.text, sourceLanguage, targetLanguage })
         .then(({ translation }) => saveCueTranslation(cue, translation))
         .catch((error: unknown) => {
+          if (!alive.current) return;
           if (error instanceof TranslationFactMismatch) {
             setFactMismatchCues((current) => ({ ...current, [cue.id]: { text: cue.text, message: error.message } }));
             return;
           }
           setTranslationError("Chưa dịch được phụ đề. Hãy thử lại.");
           setAutoTranslate(false);
+          setBatchRequested(false);
         })
-        .finally(() => setTranslatingCue(null));
+        .finally(() => { if (alive.current) setTranslatingCue(null); });
     }, cue === currentCue ? 0 : 250);
     return () => window.clearTimeout(timer);
-  }, [autoTranslate, canTranslate, currentCue, upcomingCue, showTranslation, sourceLanguage, targetLanguage, translatedCues, translatingCue, translationError, factMismatchCues]);
+  }, [autoTranslate, batchRunning, canTranslate, currentCue, upcomingCue, showTranslation, sourceLanguage, targetLanguage, work.pending, translatingCue, translationError, listeningMode, subtitleMode]);
 
   async function generateSubtitles() {
     if (!localVideo?.blob) {
@@ -371,12 +403,17 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
         },
       });
       if (!result.cues.length) throw new Error("AI chưa nhận dạng được lời thoại có mốc thời gian trong tệp này.");
+      setBatchRequested(false);
+      setAutoTranslate(false);
+      setTranslatedCues({});
+      setFactMismatchCues({});
+      setTranslationError("");
       setCues(result.cues);
       setActiveCue(0);
       onCueSelect?.(result.cues[0]);
       onActiveCueChange?.(result.cues[0]);
       setWarnings(["Phụ đề được AI tạo trên thiết bị. Hãy nghe lại để đối chiếu trước khi lưu hoặc xuất."]);
-      if (lessonId) registerLessonRuntime(lessonId, { localVideo, cues: result.cues, translatedCues });
+      if (lessonId) registerLessonRuntime(lessonId, { localVideo, cues: result.cues });
     } catch (transcriptionFailure) {
       setTranscriptionError(transcriptionFailure instanceof Error ? transcriptionFailure.message : "Unable to generate local subtitles.");
       setTranscriptionState("error");
@@ -602,15 +639,13 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       )}
       {!listeningMode && (localVideo || youtube) && cues.length > 0 && subtitleMode !== "Off" && (
         <div className="study-caption" aria-label="Phụ đề đang phát">
-          {currentCue && (!translationOnly || !showTranslation || !translatedCues[currentCue.id]) && <p><strong>{currentCue.text}</strong></p>}
-          {currentCue && showTranslation && translatedCues[currentCue.id] && <p className="transcript-translation" lang="vi">{translatedCues[currentCue.id]}</p>}
-          {currentCue && showTranslation && !translatedCues[currentCue.id] && autoTranslate && <p className="settings-help">
-            {factMismatchCues[currentCue.id]?.text === currentCue.text
-              ? factMismatchCues[currentCue.id].message
-              : "Đang chuẩn bị dòng tiếng Việt…"}
+          {currentCue && (!translationOnly || !showTranslation || !captionFor(currentCue)) && <p><strong>{currentCue.text}</strong></p>}
+          {currentCue && showTranslation && captionFor(currentCue) && <p className="transcript-translation">{captionFor(currentCue)} <small className="caption-origin">{captionLabel(currentCue)}</small></p>}
+          {currentCue && showTranslation && !captionFor(currentCue) && (autoTranslate || batchRunning || captionWarning(currentCue)) && <p className="settings-help">
+            {captionWarning(currentCue) || "Đang chuẩn bị dòng tiếng Việt…"}
           </p>}
           {canTranslate && (
-            <button type="button" className="text-button" aria-pressed={autoTranslate} disabled={checkingTranslationPack}
+            <button type="button" className="text-button" aria-pressed={autoTranslate} disabled={checkingTranslationPack || batchRunning}
               onClick={() => autoTranslate ? setAutoTranslate(false) : void enableAutomaticTranslation()}>
               {autoTranslate ? "Dừng tự dịch phụ đề" : "Bật phụ đề tiếng Việt"}
             </button>
@@ -626,6 +661,20 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       {translationError && <p className="form-message" role="alert">{translationError}</p>}
       {transcriptionError && <p className="form-message" role="alert">{transcriptionError}</p>}
       {!listeningMode && cues.length > 0 && subtitleMode !== "Off" && (
+        <section className="caption-batch" aria-label="Dịch toàn bộ phụ đề">
+          <strong>Dịch toàn bộ phụ đề</strong>
+          <p className="settings-help">Các bản dịch được lưu trên thiết bị. Bản dịch đã lưu từ đúng câu được ưu tiên; gợi ý AI chưa xác minh.</p>
+          <p role="status" aria-live="polite">{work.available}/{cues.length} đoạn có bản dịch · {canTranslate ? work.blocked : 0} cần chỉnh · {work.pending.length} chưa dịch{batchRunning ? " · Đang dịch lần lượt…" : ""}</p>
+          {canTranslate ? <div className="media-player-controls">
+            {batchRunning ? <button type="button" className="secondary-button" onClick={() => setBatchRequested(false)}>Tạm dừng dịch</button> :
+              <button type="button" className="secondary-button" disabled={checkingTranslationPack || !!translatingCue || !work.pending.length} onClick={() => void enableAutomaticTranslation(true)}>{translationError ? "Thử lại dịch phụ đề" : work.available || work.blocked ? "Dịch các đoạn còn lại" : "Dịch toàn bộ"}</button>}
+            {translatingCue && !batchRunning && !autoTranslate && <small role="status">Đang hoàn tất đoạn hiện tại…</small>}
+          </div> : <p className="settings-help">Cặp {sourceLanguage} → {targetLanguage} chưa có mô hình dịch tự động được hỗ trợ. Bạn vẫn có thể lưu bản dịch tự nhập.</p>}
+          {work.blocked > 0 && canTranslate && <p className="settings-help">Các đoạn bị chặn giữ nguyên câu gốc. Chọn đoạn để chỉnh và lưu trong Học câu.</p>}
+          {!showTranslation && <p className="settings-help">Chọn Song ngữ trong Ngôn ngữ và phụ đề để xem các bản dịch đã lưu.</p>}
+        </section>
+      )}
+      {!listeningMode && cues.length > 0 && subtitleMode !== "Off" && (
         <div className="transcript-panel" aria-label="Imported transcript" ref={transcriptRef}>
           <div className="transcript-panel-heading">
             <h2>Transcript <small>{cues.length} đoạn</small></h2>
@@ -635,8 +684,9 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
             <button id={`study-cue-${cue.id}`} type="button" data-cue-index={index} className={activeCue === index ? "transcript-item active" : "transcript-item"} key={cue.id} onClick={() => seekToCue(cue, index)}>
               <span>{(cue.startMs / 1000).toFixed(1)}s</span>
               <span className="transcript-cue-copy">
-                {(!translationOnly || !showTranslation || !translatedCues[cue.id]) && <strong>{subtitleMode === "Adaptive" ? cue.text.split(/(\p{L}[\p{L}\p{N}''-]*)/u).filter(Boolean).map((part, partIndex) => /^[\p{L}\p{N}]/u.test(part) && !knownVocabulary.includes(part.toLocaleLowerCase()) ? <mark className="adaptive-unknown" key={`${cue.id}-${partIndex}`}>{part}</mark> : <span key={`${cue.id}-${partIndex}`}>{part}</span>) : cue.text}</strong>}
-                {showTranslation && translatedCues[cue.id] && <span className="transcript-translation">{translatedCues[cue.id]}</span>}
+                {(!translationOnly || !showTranslation || !captionFor(cue)) && <strong>{subtitleMode === "Adaptive" ? cue.text.split(/(\p{L}[\p{L}\p{N}''-]*)/u).filter(Boolean).map((part, partIndex) => /^[\p{L}\p{N}]/u.test(part) && !knownVocabulary.includes(part.toLocaleLowerCase()) ? <mark className="adaptive-unknown" key={`${cue.id}-${partIndex}`}>{part}</mark> : <span key={`${cue.id}-${partIndex}`}>{part}</span>) : cue.text}</strong>}
+                {showTranslation && captionFor(cue) && <span className="transcript-translation">{captionFor(cue)} <small className="caption-origin">{captionLabel(cue)}</small></span>}
+                {showTranslation && captionWarning(cue) && <small className="caption-origin">{captionWarning(cue)}</small>}
               </span>
             </button>
           ))}

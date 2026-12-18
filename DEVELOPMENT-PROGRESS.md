@@ -2,6 +2,12 @@
 
 Updated: 2026-12-18
 
+## Whole transcript translation and in-place corrected captions (2026-12-18)
+
+- Added explicit whole-transcript translation to the lesson, with existing model download consent, sequential inference, availability/pending/blocked counts, pause/resume (current cue may finish), original-source fallback and error retry. Exact lesson/cue/source/pair saved translations take precedence in synchronized captions and transcript; joined sentences are not projected onto one timestamp. Unverified model/learner origins are explicit and mismatched facts remain blocked. Unsupported pairs have no automatic translation; invalid replacement files leave the existing lesson intact.
+- **104/104 Node tests**, lint, Next typegen, typecheck, build, diff check and [Chromium candidate](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50285789034) passed. Actual OptimaMT on a synthetic 10-cue subtitle fixture, consent/decline, pause/resume, corrections of wrong and blocked results, persistence, pair isolation, keyboard, responsive light/dark/reduced motion and no external POST. Saved translation and review regression passed. Three live NASA publisher sources provided 82/41/42 timed cues and cached reopen, not a live playback or arbitrary YouTube test.
+- [Actual reference comparison](docs/reports/CAPTION-BATCH-BENCHMARK.md): 7/10 suggestions displayed, 3 blocked, not an accuracy rate. Existing telescope/train fixes retained, negation acceptable, several semantic failures remain. [Additional real CPU comparison](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50286268186) shows M2M100 preserves new pump time contrast and salt quantity but mistranslates smoke and telescope; keep smaller model as default and larger model as existing optional comparison. No new verified language pair or paid API. Accepted translations/saved edits persist; blocked inference warnings are per session. Long-video performance and broader devices not verified.
+
 ## Local speaking and shadowing in the lesson workspace (2026-12-18)
 
 - Added a Speaking tab for short transcript cues: optional bounded source replay, explicitly requested microphone capture (maximum 30 seconds), local Blob playback, and learner self-assessment after listening. Transcript-only lessons can be read aloud without pretending to have source audio. Permission, unavailable device, cancel and retry states are explicit; in-progress recording releases microphone tracks on stop, cancel, tab exit and page hide.

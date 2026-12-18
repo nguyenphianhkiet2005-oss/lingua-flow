@@ -334,3 +334,22 @@
   font-size: 1.0625rem;
   line-height: 1.55;
 }
+
+.learn-workspace .caption-batch {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.85rem;
+  margin-block: 0.75rem;
+  border: 1px solid var(--lf-border);
+  border-radius: 0.75rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.learn-workspace .caption-batch p { margin: 0; }
+.learn-workspace .caption-origin {
+  display: block;
+  font-weight: 400;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  opacity: 0.9;
+}

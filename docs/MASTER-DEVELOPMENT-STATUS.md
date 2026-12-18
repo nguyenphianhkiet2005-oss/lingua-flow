@@ -1,7 +1,13 @@
 # Master Development Status
 
-**Updated:** 2026-12-18 (Local speaking practice)
+**Updated:** 2026-12-18 (Whole transcript translation)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Dịch toàn bộ transcript và dùng bản dịch đã sửa ngay trong phụ đề (2026-12-18)
+
+- Bấm Dịch toàn bộ ngay trong bài có phụ đề, xin đồng ý tải gói Anh→Việt hiện có nếu chưa sẵn sàng; dịch lần lượt từng đoạn, hiển thị số có bản dịch/chưa dịch/cần chỉnh. Tạm dừng và tiếp tục, không xếp hàng mọi đoạn, đang dịch có thể hoàn tất đoạn hiện tại. Câu bị chặn dữ kiện giữ nguồn, không làm ngừng các câu khác. Bản có nghĩa đã lưu từ đúng bài, đúng ID đoạn, đúng câu và cặp ngôn ngữ được ưu tiên trên video và transcript; không gắn bản dịch câu ghép vào một mốc thời gian. Bản tự nhập và mô hình có nhãn chưa xác minh, số liệu không khớp vẫn bị chặn; không tự dịch cặp chưa có model. Tệp thay thế không hợp lệ giữ nguyên bài.
+- **104/104 test Node**, lint, Next typegen, typecheck, build và diff check đạt. [Chromium ứng viên](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50285789034) dùng SRT 10 đoạn fixture với OptimaMT thật: đồng ý/từ chối tải, pause/resume, lỗi dữ kiện, sửa câu sai, reload, cặp ngôn ngữ khác, bàn phím 390px/dark, 1280px/light, reduced motion, không POST ra ngoài. Regression sổ tay/ôn tập đạt. Nguồn nhà xuất bản NASA live tải 82/41/42 đoạn và mở lại cache; không xác minh phát YouTube live hoặc mọi URL.
+- [Bảng đối chiếu mới](reports/CAPTION-BATCH-BENCHMARK.md): 7/10 có gợi ý (không phải 7/10 đúng), 3/10 bị chặn; kính thiên văn/lịch tàu dùng sửa lỗi sẵn có, phủ định cửa tàu đúng, firewall/sensor/router/river bank còn sai. [Thử OptimaMT và M2M100 thật trên CPU](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50286268186) với các câu mới: M2M100 dịch máy bơm 12:05/12:50 tốt, giữ 1,5 gam muối nhưng chưa tự nhiên, sensor vẫn sai. Không thay model mặc định, chỉ giữ lựa chọn đối chiếu đã có, không thêm cặp đã kiểm chứng. Bản dịch thành công và chỉnh sửa lưu lại; lỗi suy luận bị chặn là trạng thái phiên, có thể gặp lại khi tải trang. Chưa đo video dài/thiết bị yếu; không gọi API trả phí hay tăng chi phí.
 
 ## Luyện nói nhại theo câu, ghi âm trên thiết bị (2026-12-18)
 
