@@ -95,8 +95,43 @@ try {
     await page.locator('button.transcript-item').first().waitFor();
     assert.equal(await page.locator('button.transcript-item').count(),cues.length);
     assert.match(await page.locator('iframe[title="Imported YouTube video"]').getAttribute('src'),new RegExp('/embed/'+nasa));
+    const nav = page.getByRole('navigation',{name:'Điều hướng danh sách học'});
+    await nav.getByText('Video 3/3 trong danh sách học').waitFor();
+    assert.equal(await nav.getByRole('button',{name:'Video tiếp theo',exact:false}).count(),0);
     await page.reload();
     await page.locator('button.transcript-item').first().waitFor();
+    await nav.getByText('Video 3/3 trong danh sách học').waitFor();
+    const previous = nav.getByRole('button',{name:'Video trước',exact:false});
+    const previousBounds = await previous.boundingBox();
+    assert(previousBounds && previousBounds.x>=0 && previousBounds.x+previousBounds.width<=width+1);
+    await previous.focus();
+    await previous.press('Enter');
+    const saved = page.getByRole('region',{name:'Danh sách học đã lưu'});
+    await saved.waitFor();
+    assert.equal(await saved.getByLabel('Video tiếp theo muốn học').inputValue(),'0');
+    assert.deepEqual(requests,[[unavailable,'GET'],[nasa,'GET']]);
+    await page.reload();
+    await saved.waitFor();
+    assert.equal(await saved.getByLabel('Video tiếp theo muốn học').inputValue(),'0');
+    assert.equal(await picker.count(),0);
+    await saved.getByRole('button',{name:'Mở bài video 1/3'}).click();
+    await fallback.waitFor();
+    assert.equal(await fallback.getByRole('link').getAttribute('href'),'https://www.youtube.com/watch?v='+unavailable);
+    // Original authorized caption fixture, not a live transcript of the unavailable video.
+    await fallback.getByLabel('Gắn phụ đề cho video này').setInputFiles({
+      name:'fixture.srt',mimeType:'application/x-subrip',buffer:Buffer.from('1\n00:00:00,000 --> 00:00:02,000\nThe telescope uses a mirror.\n')
+    });
+    await page.waitForURL('**/learn/lesson-*');
+    await page.locator('button.transcript-item').first().waitFor();
+    await nav.getByText('Video 1/3 trong danh sách học').waitFor();
+    assert.equal(await nav.getByRole('button',{name:'Video trước',exact:false}).count(),0);
+    await nav.getByRole('button',{name:'Video tiếp theo',exact:false}).click();
+    await saved.waitFor();
+    assert.equal(await saved.getByLabel('Video tiếp theo muốn học').inputValue(),'2');
+    await saved.getByRole('button',{name:'Mở bài video 3/3'}).click();
+    await page.waitForURL(lessonUrl);
+    await nav.getByText('Video 3/3 trong danh sách học').waitFor();
+    assert.equal(await page.locator('iframe[title="Imported YouTube video"]').getAttribute('src').then(src=>new URL(src).pathname),'/embed/'+nasa);
     await page.goto(base+'/learn');
     await input.fill('https://youtube.com/playlist?list='+list);
     await start.click();
@@ -106,7 +141,7 @@ try {
     assert.equal(await picker.count(),0);
     await start.click();
     await page.waitForURL(lessonUrl);
-    assert.deepEqual(requests,[[unavailable,'GET'],[nasa,'GET']]);
+    assert.deepEqual(requests,[[unavailable,'GET'],[nasa,'GET'],[unavailable,'GET']]);
     console.log('Playlist fixture: error, retry, stale callback, keyboard selection, exact fallback and real NASA captions ('+cues.length+' cues), saved reopen at '+width+'px '+colorScheme+'.');
     await page.close();
   }

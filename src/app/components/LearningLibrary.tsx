@@ -8,6 +8,7 @@ import CatMascot from "./CatMascot";
 import { initialSettings, languages, STORAGE_KEYS } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
 import { parseYouTubePlaylistUrl, parseYouTubeUrl, validateLocalVideoFile } from "../../lib/media/source";
+import { PLAYLIST_SESSION_KEY, readPlaylistSession, selectPlaylistEntry, type PlaylistSession } from "../../lib/media/playlist-session";
 import YouTubePlaylistPicker from "./YouTubePlaylistPicker";
 import { readSubtitleImport } from "../../lib/media/subtitle-import";
 import { findPublisherLesson, publisherLessons } from "../../lib/media/publisher-lessons";
@@ -77,6 +78,10 @@ export default function LearningLibrary() {
   const [settings, setSettings] = usePersistentState(STORAGE_KEYS.settings, initialSettings);
   const [lessons, setLessons] = usePersistentState<LessonRecord[]>(LESSONS_STORAGE_KEY, initialLessons);
   const [youtubeUrl, setYoutubeUrl] = useState("");
+  const [savedPlaylist, setSavedPlaylist] = usePersistentState<unknown>(PLAYLIST_SESSION_KEY, null);
+  const playlistSession = readPlaylistSession(savedPlaylist);
+  const playlistEntry = playlistSession?.entries.find(entry => entry.index === playlistSession.selectedIndex);
+  const [failedPlaylist, setFailedPlaylist] = useState<PlaylistSession>();
   const [playlistId, setPlaylistId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
@@ -98,7 +103,8 @@ export default function LearningLibrary() {
     });
   }, [lessons, query]);
 
-  function openLesson(lesson: LessonRecord) {
+  function openLesson(lesson: LessonRecord, playlist?: PlaylistSession) {
+    if (playlist) setSavedPlaylist({ ...playlist, openedLessonId: lesson.id });
     const lastOpenedAt = new Date().toISOString();
     setLessons((current) => current.map((item) => item.id === lesson.id ? { ...item, lastOpenedAt } : item));
     router.push(`/learn/${lesson.id}`);
@@ -124,7 +130,7 @@ export default function LearningLibrary() {
     void prepareYouTubeLesson(youtubeUrl);
   }
 
-  async function prepareYouTubeLesson(url: string) {
+  async function prepareYouTubeLesson(url: string, playlist?: PlaylistSession) {
     if (preparingLessonRef.current) return;
     const parsed = parseYouTubeUrl(url);
     if (!parsed) {
@@ -132,6 +138,8 @@ export default function LearningLibrary() {
       return;
     }
     const publisher = findPublisherLesson(parsed.videoId);
+    if (playlist) setSavedPlaylist({ ...playlist, openedLessonId: undefined });
+    setFailedPlaylist(playlist);
     preparingLessonRef.current = true;
     setOfferLocalVideo(false);
     setFailedVideoId(null);
@@ -147,7 +155,7 @@ export default function LearningLibrary() {
         const runtime = getLessonRuntime(lesson.id) ?? await hydrateLessonRuntime(lesson.id).catch(() => undefined);
         if (runtime?.cues?.length) {
           saveAudioJob(jobKey);
-          openLesson(lesson);
+          openLesson(lesson, playlist);
           return;
         }
       }
@@ -213,7 +221,7 @@ export default function LearningLibrary() {
         : item));
       registerLessonRuntime(lesson.id, { cues });
       saveAudioJob(jobKey);
-      openLesson(lesson);
+      openLesson(lesson, playlist);
     } catch {
       setError("Chưa tải được phụ đề từ nguồn gốc. Hãy thử lại sau ít phút.");
       setOfferLocalVideo(true);
@@ -259,7 +267,7 @@ export default function LearningLibrary() {
       if (videoId) saveAudioJob(audioJobPrefix + videoId);
       setOfferLocalVideo(false);
       setFailedVideoId(null);
-      openLesson(lesson);
+      openLesson(lesson, videoId && failedPlaylist?.entries.some(entry => entry.index === failedPlaylist.selectedIndex && entry.id === videoId) ? failedPlaylist : undefined);
     } finally {
       preparingLessonRef.current = false;
       setReadingSubtitles(false);
@@ -274,10 +282,10 @@ export default function LearningLibrary() {
             <span className="page-eyebrow">LEARNING LIBRARY</span>
             <h1>What would you like to learn today?</h1>
             <p>Bring a video you love, choose your language, and open a focused lesson workspace.</p>
-            <div className="learn-library-language"><Languages size={16} /><label htmlFor="library-language">Ngôn ngữ học</label><select id="library-language" value={settings.sourceLanguage} onChange={(event) => setSettings((current) => ({ ...current, sourceLanguage: event.target.value, learningLanguage: event.target.value }))}>{languages.map((language) => <option key={language}>{language}</option>)}</select></div>
+            <div className="learn-library-language"><Languages size={16} /><label htmlFor="library-language">Ngôn ngữ học</label><select id="library-language" disabled={preparingLesson || readingSubtitles} value={settings.sourceLanguage} onChange={(event) => setSettings((current) => ({ ...current, sourceLanguage: event.target.value, learningLanguage: event.target.value }))}>{languages.map((language) => <option key={language}>{language}</option>)}</select></div>
             <div className="learn-library-language">
               <label htmlFor="library-target-language">Ngôn ngữ giải thích</label>
-              <select id="library-target-language" value={settings.targetLanguage} onChange={(event) => setSettings((current) => ({ ...current, targetLanguage: event.target.value }))}>
+              <select id="library-target-language" disabled={preparingLesson || readingSubtitles} value={settings.targetLanguage} onChange={(event) => setSettings((current) => ({ ...current, targetLanguage: event.target.value }))}>
                 {languages.map((language) => <option key={language}>{language}</option>)}
               </select>
             </div>
@@ -288,7 +296,7 @@ export default function LearningLibrary() {
         <section className="learn-import-grid" aria-label="Create a lesson">
           <form className="learn-import-card learn-import-youtube" onSubmit={importYouTube}>
             <div className="learn-import-icon"><Play size={20} /></div><div><span className="page-eyebrow">YOUTUBE</span><h2>Dán link video hoặc playlist để học</h2><p>LinguaFlow tìm phụ đề có sẵn rồi mở bài học.</p></div>
-            <label className="learn-url-field"><Search size={16} /><input value={youtubeUrl} onChange={(event) => { setYoutubeUrl(event.target.value); setPlaylistId(null); setFailedVideoId(null); setOfferLocalVideo(false); setError(""); }} disabled={preparingLesson || readingSubtitles} placeholder="https://www.youtube.com/watch?v=..." aria-label="YouTube video URL" /></label>
+            <label className="learn-url-field"><Search size={16} /><input value={youtubeUrl} onChange={(event) => { setYoutubeUrl(event.target.value); setPlaylistId(null); setFailedVideoId(null); setFailedPlaylist(undefined); setOfferLocalVideo(false); setError(""); }} disabled={preparingLesson || readingSubtitles} placeholder="https://www.youtube.com/watch?v=..." aria-label="YouTube video URL" /></label>
             <button className="primary-button" type="submit" disabled={preparingLesson || readingSubtitles}><Play size={15} /> {preparingLesson ? "Đang chuẩn bị bài…" : "Bắt đầu học"}</button>
             <details>
               <summary>Chọn một video để học ngay</summary>
@@ -302,7 +310,7 @@ export default function LearningLibrary() {
             </details>
             {preparingLesson && <p role="status">{preparationMessage}</p>}
             {pendingVideo && !preparingLesson && !readingSubtitles && (
-              <button className="secondary-button" type="button" onClick={() => void prepareYouTubeLesson(`https://youtu.be/${pendingVideo}`)}>
+              <button className="secondary-button" type="button" onClick={() => void prepareYouTubeLesson(`https://youtu.be/${pendingVideo}`, playlistEntry?.id === pendingVideo ? playlistSession ?? undefined : undefined)}>
                 Tiếp tục tạo bài
               </button>
             )}
@@ -331,8 +339,32 @@ export default function LearningLibrary() {
           </div>
         </section>
         {playlistId && <YouTubePlaylistPicker key={playlistId} playlistId={playlistId} preparing={preparingLesson || readingSubtitles}
-          onSelectionChange={() => { setFailedVideoId(null); setOfferLocalVideo(false); setError(""); }}
-          onSelect={(videoId) => void prepareYouTubeLesson(`https://www.youtube.com/watch?v=${videoId}`)} />}
+          onSelectionChange={() => { setFailedVideoId(null); setFailedPlaylist(undefined); setOfferLocalVideo(false); setError(""); }}
+          onSelect={(videoId, session) => void prepareYouTubeLesson(`https://www.youtube.com/watch?v=${videoId}`, session)} />}
+        {!playlistId && playlistSession && playlistEntry && (
+          <section className="content-card youtube-playlist-picker" aria-label="Danh sách học đã lưu">
+            <h2>Tiếp tục danh sách học</h2>
+            <p>Danh sách gần nhất · {playlistSession.entries.length}/{playlistSession.total} video có mã hợp lệ. Chỉ tạo từng bài khi bạn chọn; video thiếu phụ đề có thể chưa học được.</p>
+            <div className="playlist-video-select">
+              <label htmlFor="saved-playlist-video">Video tiếp theo muốn học</label>
+              <select id="saved-playlist-video" value={playlistEntry.index} disabled={preparingLesson || readingSubtitles} onChange={event => {
+                setSavedPlaylist(selectPlaylistEntry(playlistSession, Number(event.target.value)));
+                setFailedVideoId(null); setFailedPlaylist(undefined); setOfferLocalVideo(false); setError("");
+              }}>
+                {playlistSession.entries.map(entry => <option key={entry.index} value={entry.index}>Video {entry.index + 1}/{playlistSession.total} · {entry.id}</option>)}
+              </select>
+            </div>
+            <button type="button" className="primary-button" disabled={preparingLesson || readingSubtitles}
+              onClick={() => void prepareYouTubeLesson(`https://youtu.be/${playlistEntry.id}`, playlistSession)}>
+              Mở bài video {playlistEntry.index + 1}/{playlistSession.total}
+            </button>
+            <button type="button" className="secondary-button" disabled={preparingLesson || readingSubtitles} onClick={() => {
+              setYoutubeUrl(`https://www.youtube.com/playlist?list=${playlistSession.playlistId}`);
+              setPlaylistId(playlistSession.playlistId);
+              setFailedVideoId(null); setFailedPlaylist(undefined); setOfferLocalVideo(false); setError("");
+            }}>Cập nhật danh sách từ YouTube</button>
+          </section>
+        )}
         {error && <p className="form-message" role="alert">{error}</p>}
         {failedVideoId && !preparingLesson && (
           <section className="content-card" aria-labelledby="subtitle-fallback-title">

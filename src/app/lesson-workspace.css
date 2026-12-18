@@ -367,3 +367,27 @@
   min-width: 0;
 }
 .joined-caption-translation > span { line-height: 1.5; }
+
+.playlist-lesson-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 clamp(12px, 2vw, 22px) 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--lf-border);
+  border-radius: 12px;
+  background: var(--lf-surface);
+  color: var(--lf-text);
+}
+
+.playlist-lesson-nav span {
+  flex: 1 1 180px;
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.playlist-lesson-nav :is(button, a) {
+  min-height: 44px;
+  white-space: normal;
+}

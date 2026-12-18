@@ -3,6 +3,7 @@ import test from "node:test";
 import { readSubtitleImport } from "../src/lib/media/subtitle-import.ts";
 import { loadPublisherCaptions } from "../src/lib/media/publisher-captions.ts";
 import { findPublisherLesson, nasaMoonLesson, publisherLessons } from "../src/lib/media/publisher-lessons.ts";
+import { adjacentPlaylistEntry, matchesPlaylistLesson, readPlaylistSession, selectPlaylistEntry } from "../src/lib/media/playlist-session.ts";
 import { MAX_LOCAL_VIDEO_BYTES, parseYouTubePlaylistUrl, parseYouTubeUrl, readYouTubePlaylistSelection, validateLocalVideoFile } from "../src/lib/media/source.ts";
 
 test("recognizes a playlist while preserving watch links within a playlist", () => {
@@ -134,4 +135,27 @@ test("playlist selection keeps original positions and ignores malformed video ID
   for (const position of [-1, 1, 44, NaN, 1.5]) assert.equal(readYouTubePlaylistSelection(ids, position).selectedIndex, 0);
   assert.deepEqual(readYouTubePlaylistSelection(undefined, -1), { entries: [], selectedIndex: null, total: 0 });
   assert.deepEqual(readYouTubePlaylistSelection(["bad"], 0), { entries: [], selectedIndex: null, total: 1 });
+});
+
+test("playlist continuation preserves original positions and cannot attach a different video", () => {
+  const session = readPlaylistSession({
+    playlistId: "PLabc123", entries: [{ id: "abc123_XYZ0", index: 0 }, { id: "95NEPMw5ghc", index: 2 }, { id: "abc123_XYZ0", index: 3 }],
+    total: 4, selectedIndex: 2, openedLessonId: "lesson-123",
+  });
+  assert.ok(session);
+  assert.equal(adjacentPlaylistEntry(session, -1)?.index, 0);
+  assert.equal(adjacentPlaylistEntry(session, 1)?.index, 3);
+  assert.equal(matchesPlaylistLesson(session, "lesson-123", "95NEPMw5ghc"), true);
+  assert.equal(matchesPlaylistLesson(session, "lesson-123", "abc123_XYZ0"), false);
+  assert.equal(matchesPlaylistLesson(session, "lesson-999", "95NEPMw5ghc"), false);
+  assert.equal(selectPlaylistEntry(session, 1), session);
+  const next = selectPlaylistEntry(session, 3);
+  assert.equal(next.openedLessonId, undefined);
+  assert.equal(adjacentPlaylistEntry(next, 1), undefined);
+  assert.equal(adjacentPlaylistEntry(selectPlaylistEntry(session, 0), -1), undefined);
+  for (const invalid of [
+    {}, { ...session, playlistId: "../wrong" }, { ...session, selectedIndex: 1 },
+    { ...session, entries: [...session.entries, session.entries[0]] },
+    { ...session, entries: [{ id: "invalid", index: 2 }] }, { ...session, total: 2 },
+  ]) assert.equal(readPlaylistSession(invalid), null);
 });
