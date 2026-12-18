@@ -2406,3 +2406,14 @@ html, body { background: var(--lf-bg); color: var(--lf-text); }
 .tutor-comparison p { overflow-wrap: anywhere; margin: 0; }
 .tutor-comparison .secondary-button { white-space: normal; justify-self: start; max-width: 100%; }
 .tutor-comparison div[aria-live] { display: grid; gap: 8px; min-width: 0; }
+
+.vocab-answer { min-width: 0; overflow-wrap: anywhere; }
+.vocab-answer .sentence-answer-editor { max-width: 100%; margin-top: 6px; }
+.vocab-answer .secondary-button { white-space: normal; max-width: 100%; }
+.flashcard-context { overflow-wrap: anywhere; max-width: 100%; }
+@media (max-width: 600px) {
+  .vocab-row { grid-template-columns: minmax(0, 1fr) 72px; }
+  .vocab-row > div.vocab-answer:nth-child(2) { display: block; grid-column: 1 / -1; grid-row: 2; }
+  .vocab-row > .row-actions { grid-column: 2; grid-row: 1; }
+}
+.flashcard-context { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; padding-inline: 12px; }

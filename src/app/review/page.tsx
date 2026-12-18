@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { initialSavedSentences, initialVocabulary, STORAGE_KEYS, type ReviewEvent, type SavedSentence, type VocabularyItem } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
 import { hasSavedSentenceAnswer, savedSentenceOrigin } from "../lib/savedSentences";
+import { hasVocabularyAnswer, vocabularyOrigin } from "../lib/savedVocabulary";
 import { getDueItems, getReviewStatus, getUpcomingItems, recordReview, type ReviewRating, type ReviewableItem } from "@/lib/learning/scheduling";
 import CatMascot from "../components/CatMascot";
 
@@ -38,7 +39,7 @@ export default function ReviewPage() {
   }, []);
 
   const allItems = useMemo<QueueItem[]>(() => [
-    ...words.filter((word) => !word.isSample).map((vocabulary) => ({
+    ...words.filter((word) => !word.isSample && hasVocabularyAnswer(word)).map((vocabulary) => ({
       id: vocabulary.id,
       itemType: "vocabulary" as const,
       vocabulary,
@@ -105,6 +106,7 @@ export default function ReviewPage() {
         <article className="stat-card"><div><span>Upcoming</span><strong>{ready ? upcomingItems.length : "—"}</strong><small>Scheduled later</small></div></article>
       </section>
       {ready && sentences.some((sentence) => !hasSavedSentenceAnswer(sentence)) && <p className="settings-help">Câu chưa có bản dịch không được đưa vào ôn tập. <Link href="/vocabulary">Bổ sung bản dịch trong sổ tay</Link>.</p>}
+      {ready && words.some(word => !word.isSample && !hasVocabularyAnswer(word)) && <p className="settings-help">Từ chưa có nghĩa không được đưa vào ôn tập. <Link href="/vocabulary">Bổ sung nghĩa trong sổ tay</Link>.</p>}
       {!ready ? <div className="review-empty">Loading your review data…</div> : current ? (
         <section className="review-shell">
           <div className="review-progress"><i style={{ width: ((index + 1) / dueItems.length * 100) + "%" }} /></div>
@@ -115,13 +117,14 @@ export default function ReviewPage() {
                   <small>{current.itemType === "vocabulary" ? "VOCABULARY" : "SAVED SENTENCE"}</small>
                   <h2>{current.itemType === "vocabulary" ? current.vocabulary?.word : current.sentence?.sourceText}</h2>
                   <span>{current.itemType === "vocabulary" ? current.vocabulary?.pronunciation : current.sentence?.source}</span>
+                  {current.vocabulary?.example && <span className="flashcard-context">{current.vocabulary.example}</span>}
                   <span>Tap to reveal answer</span>
                 </div>
               ) : (
                 <div className="flashcard-back">
                   <small>ANSWER</small>
                   <h2>{current.itemType === "vocabulary" ? current.vocabulary?.translation : current.sentence?.translation}</h2>
-                  <p>{current.itemType === "vocabulary" ? current.vocabulary?.meaning : current.sentence ? savedSentenceOrigin(current.sentence) : ""}</p>
+                  <p>{current.itemType === "vocabulary" ? current.vocabulary ? vocabularyOrigin(current.vocabulary) : "" : current.sentence ? savedSentenceOrigin(current.sentence) : ""}</p>
                   {current.itemType === "vocabulary" && current.vocabulary?.example && <em>{current.vocabulary.example}<br />{current.vocabulary.exampleTranslation}</em>}
                 </div>
               )}

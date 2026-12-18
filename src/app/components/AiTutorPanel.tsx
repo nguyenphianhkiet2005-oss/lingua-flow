@@ -5,6 +5,8 @@ import { BookOpen, Bookmark, Check, ClipboardCheck, Languages, ListTree, LoaderC
 import { initialVocabulary, STORAGE_KEYS, type PracticeResult, type SavedSentence, type VocabularyItem } from "@/app/lib/demoData";
 import usePersistentState from "@/app/lib/usePersistentState";
 import { savedSentenceAnswer, savedSentenceOrigin } from "@/app/lib/savedSentences";
+import { lookupStudyGlossary } from "@/app/lib/studyGlossary";
+import { matchesStudyVocabulary, studyPhraseOptions, upsertStudyVocabulary, usableWordSuggestion, vocabularyAnswer, vocabularyOrigin } from "@/app/lib/savedVocabulary";
 import {
   type AiTutorAction,
   type AiTutorRequest,
@@ -58,6 +60,8 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
   const [translationProgress, setTranslationProgress] = useState<number | null>(null);
   const [translationError, setTranslationError] = useState("");
   const [selectedWord, setSelectedWord] = useState("");
+  const [wordAnchor, setWordAnchor] = useState("");
+  const [wordError, setWordError] = useState("");
   const [translatedContext, setTranslatedContext] = useState(false);
   const [modelAnswer, setModelAnswer] = useState<{ sourceText: string; translation: string }>();
   const [editContext, setEditContext] = useState(false);
@@ -74,6 +78,8 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
     const version = ++requestVersion.current;
     setAction(selectedAction);
     setSelectedWord("");
+    setWordAnchor("");
+    setWordError("");
     setTranslatedContext(false);
     setLoading(true);
     setError("");
@@ -95,15 +101,24 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
     }, 120);
   }
 
-  async function installAndTranslate(word = "", useContext = false) {
+  async function installAndTranslate(word = "", useContext = false, anchor = word) {
     const pack = getLanguagePack("en-vi-optima-mt");
     if (loading || alternateLoading) return;
+    if (word && lookupStudyGlossary(word, sentence, sourceLanguage, targetLanguage)) {
+      setAction("translate"); setSelectedWord(word); setWordAnchor(anchor); setWordError(""); setResult(null); setError(""); setTranslationError("");
+      return;
+    }
     if (!pack || sourceLanguage !== pack.sourceLanguage || targetLanguage !== pack.targetLanguage) {
-      generate("translate");
+      if (!word) { generate("translate"); return; }
+      setAction("translate"); setSelectedWord(word); setWordAnchor(anchor); setWordError(""); setResult(null); setError("");
+      setTranslationError("Cặp ngôn ngữ này chưa có gói dịch từ tự động. Bạn vẫn có thể lưu nghĩa do mình nhập.");
       return;
     }
     setAction("translate");
     setSelectedWord(word);
+    setWordAnchor(anchor);
+    setWordError("");
+    setError("");
     setTranslatedContext(useContext && !!sentenceContext);
     if (!word) setEditContext(useContext && !!sentenceContext);
     setResult(null);
@@ -125,6 +140,10 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
           if (progress.status === "progress_total" && typeof progress.progress === "number") setTranslationProgress(progress.progress);
         },
       });
+      if (word && !usableWordSuggestion(translated.translation)) {
+        setTranslationError("Gợi ý từ mô hình bị lặp hoặc không hợp lệ. Hãy thử cụm từ liền kề hoặc tự nhập nghĩa.");
+        return;
+      }
       if (!word) { setChosenSuggestion(undefined); setModelAnswer({ sourceText: (useContext ? sentenceContext?.text : undefined) || sentence, translation: translated.translation }); }
       const next = createLocalTutorResponse({ lessonId, sentenceId, sentence, surroundingTranscript, sourceLanguage, targetLanguage, explanationLanguage });
       setResult({ ...next, translation: translated.translation, provider: `Transformers.js · OptimaMT/en-vi · ${translated.runtime}`, capabilities: { ...next.capabilities, translate: "supported" }, warnings: [translated.cached ? "Translation loaded from the local cache." : "Translation ran locally. No sentence data was sent to an inference service."] });
@@ -153,25 +172,29 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
     }]);
   }
 
-  function saveVocabulary(item: AiTutorResponse["vocabulary"][number], id: string) {
-    if (savedWords.some((word) => word.word.toLowerCase() === item.term.toLowerCase())) return;
-    const word: VocabularyItem = {
-      id,
-      word: item.term,
-      translation: item.meaning,
-      pronunciation: "Not added",
-      partOfSpeech: item.kind,
-      meaning: item.meaning,
-      example: item.example,
-      exampleTranslation: item.exampleTranslation,
-      source: sourceName,
-      language: sourceLanguage,
-      difficulty: "Intermediate",
-      dateSaved: "Today",
-      lessonId,
-      sourceCueId,
+  const wordIdentity = { word: selectedWord, language: sourceLanguage, targetLanguage, lessonId, sourceCueId, example: sentence };
+  const savedWord = selectedWord ? savedWords.find(item => matchesStudyVocabulary(item, wordIdentity)) : undefined;
+  const savedWordAnswer = savedWord ? vocabularyAnswer(savedWord) : "";
+  const glossarySuggestion = selectedWord ? lookupStudyGlossary(selectedWord, sentence, sourceLanguage, targetLanguage) : undefined;
+  const modelWordSuggestion = selectedWord && result?.capabilities?.translate === "supported" && usableWordSuggestion(result.translation) ? result.translation : "";
+  const wordSuggestion = glossarySuggestion?.meaning ?? modelWordSuggestion;
+  const phraseOptions = studyPhraseOptions(sentence, wordAnchor);
+
+  function saveSelectedVocabulary(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedWord || loading) return;
+    const answer = String(new FormData(event.currentTarget).get("meaning") ?? "").trim();
+    if (!answer || answer.length > 1000 || !vocabularyAnswer({ translation: answer })) { setWordError("Hãy nhập nghĩa thực tế của từ hoặc cụm từ."); return; }
+    const origin = answer === savedWordAnswer && savedWord?.translationOrigin ? savedWord.translationOrigin : answer === wordSuggestion ? (glossarySuggestion ? "glossary" : "local-model") : "learner";
+    const item: VocabularyItem = {
+      ...wordIdentity,
+      id: crypto.randomUUID(), translation: answer, translationOrigin: origin,
+      pronunciation: "Not added", partOfSpeech: "Từ/cụm từ trong phụ đề",
+      meaning: answer, exampleTranslation: savedSentence ? savedSentenceAnswer(savedSentence) : "",
+      source: sourceName, difficulty: "Intermediate", dateSaved: new Date().toISOString(),
     };
-    setSavedWords((current) => [word, ...current]);
+    setSavedWords(current => upsertStudyVocabulary(current, item));
+    setWordError("");
   }
 
   const actionResult = result;
@@ -229,12 +252,12 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
         {sentence.split(/(\p{L}[\p{L}\p{M}]*(?:['’][\p{L}\p{M}]+)*)/u).map((part, index) =>
           index % 2 === 0 ? part : (
             <button key={`${index}-${part}`} className="study-word" type="button" disabled={loading || alternateLoading}
-              aria-label={`Dịch từ ${part}`} aria-pressed={selectedWord === part}
+              aria-label={`Dịch từ ${part}`} aria-pressed={wordAnchor === part}
               onClick={() => void installAndTranslate(part)}>{part}</button>
           )
         )}
       </blockquote>
-      <p className="ai-tutor-hint">Bấm vào từ để xem nghĩa, hoặc chọn công cụ để học cả câu.</p>
+      <p className="ai-tutor-hint">Bấm vào từ để xem nghĩa, mở rộng thành cụm từ hoặc chọn công cụ học cả câu.</p>
       {sentenceContext && (
         <section className="tutor-result-card" aria-label="Ngữ cảnh câu đầy đủ">
           <strong>Câu ghép từ {sentenceContext.cueCount} đoạn phụ đề</strong>
@@ -273,6 +296,7 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
             <section className="tutor-result-card">
               <strong>{selectedWord ? `Nghĩa gợi ý của “${selectedWord}”` : translatedContext ? `Bản dịch câu đầy đủ · ${targetLanguage}` : `Bản dịch đoạn đã chọn · ${targetLanguage}`}</strong>
               <p className="tutor-translation" lang={targetLanguage === "Vietnamese" ? "vi" : undefined}>{actionResult.translation}</p>
+              {selectedWord && <p className="settings-help">Gợi ý từ riêng lẻ, chưa xác minh theo ngữ cảnh. Hãy đối chiếu câu gốc.</p>}
               {actionResult.capabilities?.translate !== "supported" && sourceLanguage === "English" && targetLanguage === "Vietnamese" && (
                 <button type="button" className="secondary-button" onClick={() => void installAndTranslate()}>{translationProgress === null ? "Install translation pack · 109.53 MiB" : `Downloading translation pack · ${Math.round(translationProgress)}%`}</button>
               )}
@@ -296,18 +320,14 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
             <div className="tutor-result-stack">
               {actionResult.vocabulary.length === 0 && <p>Chưa trích được từ vựng trong câu này. Hãy chọn một câu tiếng Anh đầy đủ.</p>}
               {actionResult.vocabulary.map((item) => {
-                const isSaved = savedWords.some((word) => word.word.toLowerCase() === item.term.toLowerCase());
                 return (
                   <article className="tutor-result-card" key={`${item.term}-${item.kind}`}>
                     <div className="tutor-item-heading">
-                      <div><strong>{item.term}</strong><span>{item.kind}</span></div>
-                      <button type="button" onClick={() => saveVocabulary(item, crypto.randomUUID())} disabled={isSaved} aria-label={`${isSaved ? "Saved" : "Save"} ${item.term}`}>
-                        {isSaved ? <Check size={14} /> : <Bookmark size={14} />}
-                        {isSaved ? "Saved" : "Save"}
-                      </button>
+                      <div><strong>{item.term}</strong><span>{item.kind} · gợi ý phân loại</span></div>
+                      <button type="button" onClick={() => void installAndTranslate(item.term)} aria-label={`Dịch và lưu ${item.term}`}><BookOpen size={14} /> Dịch và lưu</button>
                     </div>
-                    <p>{item.meaning}</p>
-                    <p className="tutor-example"><em>{item.example}</em><br />{item.exampleTranslation}</p>
+                    <p className="settings-help">Chọn để xem gợi ý dịch hoặc tự nhập nghĩa; chưa có định nghĩa từ điển.</p>
+                    <p className="tutor-example"><em>{item.example}</em></p>
                   </article>
                 );
               })}
@@ -376,9 +396,29 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
             </div>
           )}
         </div>
-      ) : (
+      ) : !selectedWord ? (
         <p className="ai-tutor-hint">Choose a learning tool to explore this subtitle with AI.</p>
-      )}
+      ) : null}
+      {selectedWord && <section className="tutor-result-card" aria-label="Lưu từ vựng theo ngữ cảnh">
+        <strong>Học và lưu từ/cụm từ</strong>
+        {phraseOptions.length > 1 && <label className="sentence-answer-select">Chọn cụm từ trong câu
+          <select value={selectedWord} disabled={loading || alternateLoading} onChange={event => void installAndTranslate(event.target.value, false, wordAnchor)}>
+            {phraseOptions.map(phrase => <option key={phrase} value={phrase}>{phrase}</option>)}
+          </select>
+        </label>}
+        <p><strong lang={sourceLanguage === "English" ? "en" : undefined}>{selectedWord}</strong> · {sourceLanguage} → {targetLanguage}</p>
+        <p className="tutor-example"><em>{sentence}</em></p>
+        {glossarySuggestion && <div><strong>Gợi ý thuật ngữ Anh–Việt</strong><p lang="vi">{glossarySuggestion.meaning}</p><p>{glossarySuggestion.note}</p><p className="settings-help">Từ bảng thuật ngữ nhỏ do LinguaFlow biên soạn, không phải kết quả AI hoặc từ điển toàn diện.</p></div>}
+        <form className="sentence-answer-form" key={selectedWord + "|" + (savedWordAnswer || wordSuggestion)} onSubmit={saveSelectedVocabulary}>
+          <label>Nghĩa bạn muốn lưu
+            <textarea name="meaning" defaultValue={savedWordAnswer || wordSuggestion} required maxLength={1000} rows={2} placeholder="Nhập hoặc chỉnh nghĩa theo câu gốc" />
+          </label>
+          <button type="submit" className="secondary-button" disabled={loading || alternateLoading}>Lưu từ vựng</button>
+        </form>
+        {wordError && <p role="alert" className="ai-tutor-error">{wordError}</p>}
+        {savedWord && <p role="status">{vocabularyOrigin(savedWord)} · đã lưu trên thiết bị.</p>}
+        <p className="settings-help">Cùng từ nhưng khác câu hoặc cặp ngôn ngữ được lưu riêng để ôn đúng ngữ cảnh.</p>
+      </section>}
       {onSaveTranslation && sentence && (
         <section className="tutor-result-card" aria-label="Lưu bản dịch để ôn tập">
           <strong>Lưu hoặc chỉnh bản dịch để ôn tập</strong>

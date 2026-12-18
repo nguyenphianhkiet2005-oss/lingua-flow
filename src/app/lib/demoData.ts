@@ -4,6 +4,8 @@ export type VocabularyItem = {
   id: string;
   word: string;
   translation: string;
+  translationOrigin?: "local-model" | "learner" | "sample" | "glossary";
+  targetLanguage?: string;
   pronunciation: string;
   partOfSpeech: string;
   meaning: string;

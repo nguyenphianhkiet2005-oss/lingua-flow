@@ -1,7 +1,14 @@
 # Master Development Status
 
-**Updated:** 2026-12-18 (Optional local translation comparison)
+**Updated:** 2026-12-18 (Contextual vocabulary study)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Học, lưu và ôn từ/cụm từ theo câu phụ đề (2026-12-18)
+
+- Bấm từ hoặc chọn cụm từ liền kề tối đa 3 từ trong đúng câu; xem nghĩa, sửa và lưu tại bài học. Giữ câu gốc, ID bài/đoạn, ngôn ngữ nguồn/đích; từ giống nhau ở ngữ cảnh/cặp khác lưu riêng. Ghi nhãn nguồn nghĩa mô hình/người học/bảng thuật ngữ. Bảng thuật ngữ Anh→Việt nhỏ do LinguaFlow biên soạn (24 mục, phân biệt bank theo ngữ cảnh rõ) không cần tải mô hình; từ ngoài bảng vẫn cho phép mô hình cục bộ theo xác nhận hoặc tự nhập. Không tuyên bố từ điển đa ngôn ngữ toàn diện.
+- Công cụ từ vựng cũ lưu thông báo rule engine thay cho nghĩa thực; nay mở luồng dịch và chỉnh nghĩa. Bản ghi cũ giữ nguyên ID/lịch sử, có thể sửa trong sổ tay, chưa có nghĩa thì không đưa vào ôn tập/thống kê. Sổ tay hiển thị nghĩa và chỉnh sửa trên mobile, thẻ ôn có câu ngữ cảnh. Phục hồi bản sửa từ vựng đang chờ ghi IndexedDB khi chuyển trang.
+- [14 mẫu đối chiếu thực tế](reports/WORD-TRANSLATION-BENCHMARK.md): 6/9 từ/cụm từ bị chặn (lặp/dài/rỗng), 3/9 còn lại sai nghĩa; bảng thuật ngữ gốc cải thiện các mục có phạm vi, không phải đầu ra mô hình. Câu kính thiên văn, giờ tàu, phủ định, khối lượng và firewall đã đối chiếu; không đổi dịch tự động.
+- **93/93 test Node**, lint, Next typegen, typecheck, build và diff check đạt. [Chromium ứng viên](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50250060581) dùng SRT fixture, suy luận OptimaMT thật cho từ ngoài bảng, từ chối tải và bảng thuật ngữ không tải model, chọn cụm từ, hai nghĩa bank, lưu/mở lại/chỉnh, loại rồi phục hồi placeholder, mobile/dark và desktop/light, reduced motion, bàn phím. Có regression luồng lưu và ôn câu. Không gọi API trả phí hay kiểm chứng nguồn YouTube mới.
 
 ## Dịch đối chiếu bằng mô hình cục bộ tùy chọn (2026-12-18)
 
