@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { correctKnownTranslation, preservesSubtitleFacts } from "../src/lib/ai/local-translation.ts";
-import { LANGUAGE_PACKS, detectLanguagePackRuntime, getLanguagePack } from "../src/lib/ai/language-packs.ts";
+import { alternateTranslationCacheId, checkAlternateTranslation } from "../src/lib/ai/alternate-translation.ts";
+import { ALTERNATE_TRANSLATION_PACK_ID, LANGUAGE_PACKS, detectLanguagePackRuntime, getLanguagePack } from "../src/lib/ai/language-packs.ts";
 
 test("registry exposes the verified English-Vietnamese pack without downloading it", () => {
   const pack = getLanguagePack("en-vi-optima-mt");
@@ -11,7 +12,7 @@ test("registry exposes the verified English-Vietnamese pack without downloading 
   assert.equal(pack.status, "not-installed");
   assert.equal(pack.requiredDownloadMiB, 109.530159);
   assert.equal(pack.requiredFiles.some((file) => file.path.includes("encoder_model_quantized")), true);
-  assert.equal(LANGUAGE_PACKS.length, 1);
+  assert.equal(LANGUAGE_PACKS.length, 2);
 });
 
 test("runtime detection has a WASM-safe fallback", () => {
@@ -101,4 +102,16 @@ test("does not recover a rejected clock if the first time or rejection was lost"
   }
   const raw = "Xe buýt rời bến lúc 8:10, không phải 8:";
   assert.equal(correctKnownTranslation("The bus leaves at 8:10 AM, not 8:30 PM.", raw), raw);
+});
+
+test("alternate model is opt-in, separate from the primary cache, and rejects lost quantities", () => {
+  const pack = getLanguagePack(ALTERNATE_TRANSLATION_PACK_ID)!;
+  assert.equal(pack.status, "not-installed");
+  assert.equal(pack.sourceLanguage, "English");
+  assert.equal(pack.targetLanguage, "Vietnamese");
+  const id = alternateTranslationCacheId(pack.revision, "The firewall blocks unauthorized network traffic.");
+  assert(id.startsWith("translation:en-vi-m2m100:"));
+  assert.equal(checkAlternateTranslation("The firewall blocks unauthorized network traffic.", "Firewall chặn lưu lượng truy cập mạng không được phép."), "Firewall chặn lưu lượng truy cập mạng không được phép.");
+  assert.throws(() => checkAlternateTranslation("The temperature fell to minus 2.5 degrees Celsius.", "Nhiệt độ giảm xuống mức thấp hơn 2.5 độ C."), /số liệu/);
+  assert.throws(() => checkAlternateTranslation("A sentence.", ""), /không trả về/);
 });

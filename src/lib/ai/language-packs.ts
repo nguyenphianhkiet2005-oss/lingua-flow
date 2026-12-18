@@ -20,6 +20,8 @@ export type LanguagePackDefinition = {
   status: LanguagePackStatus;
 };
 
+export const ALTERNATE_TRANSLATION_PACK_ID = "en-vi-m2m100";
+
 export const LANGUAGE_PACKS: readonly LanguagePackDefinition[] = [
   {
     packId: "en-vi-optima-mt",
@@ -46,6 +48,29 @@ export const LANGUAGE_PACKS: readonly LanguagePackDefinition[] = [
     ],
     requiredDownloadMiB: 109.530159,
     estimatedMemoryMiB: { minimum: 155, maximum: 257 },
+    capabilities: ["translation"],
+    status: "not-installed",
+  },
+  {
+    packId: ALTERNATE_TRANSLATION_PACK_ID,
+    sourceLanguage: "English",
+    targetLanguage: "Vietnamese",
+    modelId: "Xenova/m2m100_418M",
+    revision: "9c374f0b7aca709787cea97b047bfbbd1559d177",
+    license: "MIT (upstream Meta M2M100)",
+    licenseUrl: "https://huggingface.co/facebook/m2m100_418M",
+    modelUrl: "https://huggingface.co/Xenova/m2m100_418M",
+    runtime: ["wasm"],
+    // Upstream rounded sizes; actual transfer depends on browser cache.
+    requiredFiles: [
+      { path: "onnx/encoder_model_quantized.onnx", sizeMiB: 275 },
+      { path: "onnx/decoder_model_merged_quantized.onnx", sizeMiB: 329 },
+      { path: "tokenizer.json", sizeMiB: 8 },
+      { path: "vocab.json", sizeMiB: 4 },
+      { path: "sentencepiece.bpe.model", sizeMiB: 3 },
+    ],
+    requiredDownloadMiB: 619,
+    estimatedMemoryMiB: { minimum: 1200, maximum: 2500 },
     capabilities: ["translation"],
     status: "not-installed",
   },

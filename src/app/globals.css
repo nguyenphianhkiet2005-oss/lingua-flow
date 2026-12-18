@@ -2400,3 +2400,9 @@ html, body { background: var(--lf-bg); color: var(--lf-text); }
 .sentence-answer-editor summary { width: fit-content; cursor: pointer; }
 .sentence-answer-editor form { margin-top: 8px; }
 @media(max-width: 640px) { .saved-sentence-row { grid-template-columns: minmax(0, 1fr) auto; } .saved-sentence-row > div { grid-column: 1 / -1; } }
+
+/* Explicit local model comparison, contained in the existing sentence editor. */
+.tutor-comparison { display: grid; gap: 8px; min-width: 0; }
+.tutor-comparison p { overflow-wrap: anywhere; margin: 0; }
+.tutor-comparison .secondary-button { white-space: normal; justify-self: start; max-width: 100%; }
+.tutor-comparison div[aria-live] { display: grid; gap: 8px; min-width: 0; }
