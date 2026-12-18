@@ -1,7 +1,13 @@
 # Master Development Status
 
-**Updated:** 2026-12-18 (Translation integrity)
+**Updated:** 2026-12-18 (Unified direct sentence translation)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Đồng nhất Dịch trong Học câu với phụ đề (2026-12-18)
+
+- Nút Dịch ưu tiên bản đã lưu đúng câu/mốc/cặp còn dùng được, rồi cùng bộ quy tắc cấu trúc/ngữ cảnh gần có kiểm tra dữ kiện như phụ đề; chỉ gọi OptimaMT nếu quy tắc không khớp và người học đồng ý tải. Với câu ghép đã nhận diện, mặc định dịch câu đầy đủ và ghi đúng phạm vi lưu; vẫn có nút dịch riêng đoạn gốc. Giữ nhãn nguồn và dấu hiệu ngữ cảnh; M2M100 vẫn đối chiếu tùy chọn, cặp chưa hỗ trợ hiện rõ thông báo. Không tự thay bản đã lưu: nếu bản mô hình khác gợi ý quy tắc thì cho đối chiếu, nếu không qua kiểm tra thì giữ bản cũ để sửa và chỉ lưu bản mới khi người học bấm Lưu. Kiểm tra chung cho phụ đề và Học câu; không lấy ngữ cảnh xa hoặc áp dụng quy tắc câu ghép ngoài phạm vi đã nhận diện.
+- [Đối chiếu 13 mẫu thực tế](reports/UNIFIED-TUTOR-TRANSLATION-BENCHMARK.md) OptimaMT q8/M2M100 q8, quy tắc cho 10/10 mẫu được chọn khớp tham chiếu. Hai câu kính thiên văn/giờ tàu có sửa lỗi từ trước; firewall cũ sai thành “Các rào chắn đường giao thông.”, nay nút Dịch cho đúng gợi ý tường lửa như phụ đề. Mẫu mới server phủ định, sensor, xe buýt 18:35/18:45, 7,25 gam cát, dòng điện và hai nghĩa charge đạt tham chiếu bằng quy tắc. Ngoài phạm vi, OptimaMT giữ nghĩa phủ định cửa tàu, chặn river bank và điện áp sai; M2M100 giữ số liệu điện áp nhưng chưa đáng tin với bờ sông. Không đổi model/cặp đã xác minh, không phải tỷ lệ chính xác tổng quát.
+- **120/120 test Node**, lint, Next typegen, typecheck, build, diff check, [8 luồng Chromium ứng viên](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50383827749) đạt. Fixture SRT tự biên soạn: 11 câu cấu trúc (4 tổ hợp mới), port/charge theo ngữ cảnh, câu ghép kính thiên văn/giờ, nút dịch riêng đoạn từ chối tải không gửi model, cặp French thông báo chưa hỗ trợ, nguồn bản lưu chính xác sau reload, tự sửa/lưu/ôn, bàn phím, 390px/dark và 1280px/light, reduced motion. Suy luận ONNX thật cho phủ định, chặn số liệu/thuật ngữ sai, đối chiếu M2M100 có đồng ý, hồi quy batch/ghép, xóa gói model vẫn giữ bản đã lưu, không POST ngoài trong các test fixture liên quan. Chưa xác minh video YouTube bất kỳ live mới hoặc dịch tổng quát; không phát sinh dịch vụ trả phí.
 
 ## Kiểm tra thiếu thuật ngữ khi dịch và phục hồi trong bài (2026-12-18)
 

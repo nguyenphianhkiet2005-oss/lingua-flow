@@ -15,9 +15,8 @@ import {
 import { createLocalTutorResponse } from "@/lib/ai/local-tutor";
 import { ALTERNATE_TRANSLATION_PACK_ID, getLanguagePack, readLanguagePackState } from "@/lib/ai/language-packs";
 import { translateAlternateSentence } from "@/lib/ai/alternate-translation";
-import { translateContextualSentence } from "@/lib/ai/contextual-translation";
-import { translateStructuredSentence } from "@/lib/ai/structured-translation";
-import { markTranslationPackDownloading, preservesSubtitleFacts, translateLocalSentence } from "@/lib/ai/local-translation";
+import { sentenceRuleSuggestion, usableSavedStudyAnswer } from "@/lib/ai/sentence-translation-choice";
+import { markTranslationPackDownloading, translateLocalSentence } from "@/lib/ai/local-translation";
 
 const emptyPracticeResults: PracticeResult[] = [];
 const workspaceActions: AiTutorAction[] = ["translate", "vocabulary", "grammar", "structure", "expression", "practice"];
@@ -64,6 +63,7 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
   const [submittedAnswers, setSubmittedAnswers] = useState<number[]>([]);
   const [translationProgress, setTranslationProgress] = useState<number | null>(null);
   const [translationError, setTranslationError] = useState("");
+  const [translationSource, setTranslationSource] = useState<{ label: string; evidence?: string }>();
   const [selectedWord, setSelectedWord] = useState("");
   const [wordAnchor, setWordAnchor] = useState("");
   const [wordError, setWordError] = useState("");
@@ -95,6 +95,7 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
     setAnswers({});
     setSubmittedAnswers([]);
     setTranslationError("");
+    setTranslationSource(undefined);
 
     window.setTimeout(() => {
       if (version !== requestVersion.current) return;
@@ -113,25 +114,50 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
     const pack = getLanguagePack("en-vi-optima-mt");
     if (loading || alternateLoading) return;
     if (word && lookupStudyGlossary(word, sentence, sourceLanguage, targetLanguage, nearbyTranscript)) {
-      setAction("translate"); setSelectedWord(word); setWordAnchor(anchor); setWordError(""); setResult(null); setError(""); setTranslationError("");
+      setAction("translate"); setSelectedWord(word); setWordAnchor(anchor); setWordError(""); setResult(null); setError(""); setTranslationError(""); setTranslationSource(undefined);
       return;
     }
-    if (!pack || sourceLanguage !== pack.sourceLanguage || targetLanguage !== pack.targetLanguage) {
-      if (!word) { generate("translate"); return; }
-      setAction("translate"); setSelectedWord(word); setWordAnchor(anchor); setWordError(""); setResult(null); setError("");
-      setTranslationError("Cặp ngôn ngữ này chưa có gói dịch từ tự động. Bạn vẫn có thể lưu nghĩa do mình nhập.");
-      return;
-    }
+    const fullContext = !word && useContext && !!sentenceContext;
+    const original = word || (fullContext ? sentenceContext?.text ?? sentence : sentence);
+    const saved = fullContext ? savedContextSentence : savedSentence;
+    const savedText = !word ? usableSavedStudyAnswer(saved, original, sourceLanguage, targetLanguage) : undefined;
+    const rule = !word ? sentenceRuleSuggestion(original, sourceLanguage, targetLanguage, fullContext ? [] : nearbyTranscript) : undefined;
+    const request: AiTutorRequest = { lessonId, sentenceId, sentence: original, surroundingTranscript, sourceLanguage, targetLanguage, explanationLanguage };
+
     setAction("translate");
     setSelectedWord(word);
     setWordAnchor(anchor);
     setWordError("");
     setError("");
-    setTranslatedContext(useContext && !!sentenceContext);
-    if (!word) setEditContext(useContext && !!sentenceContext);
+    setTranslatedContext(fullContext);
+    if (!word) setEditContext(fullContext);
     setResult(null);
-    setLoading(true);
     setTranslationError("");
+    setTranslationSource(undefined);
+
+    // Same priority as the subtitle view: a usable exact saved answer, then
+    // a bounded, fact-checked rule, then optional local model inference.
+    if (!word && (savedText || rule)) {
+      const next = createLocalTutorResponse(request);
+      const translation = savedText ?? rule!.translation;
+      setModelAnswer(undefined);
+      setChosenSuggestion(savedText ? undefined : { sourceText: original, translation, origin: "local-rule" });
+      const label = savedText && saved ? `Bản dịch đã lưu · ${savedSentenceOrigin(saved)}${saved.translationOrigin === "learner" ? " · chưa xác minh" : ""}` : rule?.kind === "contextual" ? "Bản dịch theo ngữ cảnh gần · chưa xác minh" : "Bản dịch theo cấu trúc · chưa xác minh";
+      setTranslationSource({ label, evidence: savedText ? undefined : rule?.evidence });
+      setResult({ ...next, translation, provider: "LinguaFlow · local", capabilities: { ...next.capabilities, translate: "supported" }, warnings: ["Bản dịch chưa được xác minh độc lập."] });
+      return;
+    }
+
+    if (!pack || sourceLanguage !== pack.sourceLanguage || targetLanguage !== pack.targetLanguage) {
+      if (!word) {
+        const next = createLocalTutorResponse(request);
+        setResult({ ...next, translation: `Cặp ${sourceLanguage} → ${targetLanguage} chưa có dịch tự động. Bạn vẫn có thể nhập và lưu bản dịch.` });
+        return;
+      }
+      setTranslationError("Cặp ngôn ngữ này chưa có gói dịch từ tự động. Bạn vẫn có thể lưu nghĩa do mình nhập.");
+      return;
+    }
+    setLoading(true);
     try {
       const state = await readLanguagePackState(pack.packId).catch(() => undefined);
       if (state?.status !== "ready") {
@@ -140,7 +166,7 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
         await markTranslationPackDownloading(0);
       }
       const translated = await translateLocalSentence({
-        sentence: word || (useContext ? sentenceContext?.text : undefined) || sentence,
+        sentence: original,
         sourceLanguage,
         targetLanguage,
         onProgress: (progress) => {
@@ -152,8 +178,14 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
         setTranslationError("Gợi ý từ mô hình bị lặp hoặc không hợp lệ. Hãy thử cụm từ liền kề hoặc tự nhập nghĩa.");
         return;
       }
-      if (!word) { setChosenSuggestion(undefined); setModelAnswer({ sourceText: (useContext ? sentenceContext?.text : undefined) || sentence, translation: translated.translation }); }
-      const next = createLocalTutorResponse({ lessonId, sentenceId, sentence, surroundingTranscript, sourceLanguage, targetLanguage, explanationLanguage });
+      if (!word) {
+        // A previous blocked answer is preserved on disk; the successful
+        // replacement is only a suggestion until explicitly saved.
+        setChosenSuggestion(saved && savedSentenceAnswer(saved) ? { sourceText: original, translation: translated.translation, origin: "local-model" } : undefined);
+        setModelAnswer({ sourceText: original, translation: translated.translation });
+        setTranslationSource({ label: "Gợi ý mô hình OptimaMT · chưa xác minh" });
+      }
+      const next = createLocalTutorResponse(request);
       setResult({ ...next, translation: translated.translation, provider: `Transformers.js · OptimaMT/en-vi · ${translated.runtime}`, capabilities: { ...next.capabilities, translate: "supported" }, warnings: [translated.cached ? "Translation loaded from the local cache." : "Translation ran locally. No sentence data was sent to an inference service."] });
     } catch (error) {
       setTranslationError(error instanceof Error ? error.message : "The local translation pack could not be loaded.");
@@ -217,11 +249,10 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
   const alternatePack = getLanguagePack(ALTERNATE_TRANSLATION_PACK_ID);
   const canCompare = alternatePack?.sourceLanguage === sourceLanguage && alternatePack?.targetLanguage === targetLanguage;
   const alternateForSource = alternate?.source === editSource ? alternate : undefined;
-  const contextualRule = !editContext ? translateContextualSentence(editSource, nearbyTranscript, sourceLanguage, targetLanguage) : undefined;
-  const ruleCandidate = translateStructuredSentence(editSource, sourceLanguage, targetLanguage) ?? contextualRule;
-  const completeRule = sentenceContext ? translateStructuredSentence(sentenceContext.text, sourceLanguage, targetLanguage) : undefined;
-  const completeSuggestion = completeRule && sentenceContext && preservesSubtitleFacts(sentenceContext.text, completeRule.translation) ? completeRule.translation : undefined;
-  const ruleSuggestion = ruleCandidate && preservesSubtitleFacts(editSource, ruleCandidate.translation) ? ruleCandidate : undefined;
+  const ruleSuggestion = sentenceRuleSuggestion(editSource, sourceLanguage, targetLanguage, editContext ? [] : nearbyTranscript);
+  const contextualRule = ruleSuggestion?.kind === "contextual" ? ruleSuggestion : undefined;
+  const completeSuggestion = sentenceContext ? sentenceRuleSuggestion(sentenceContext.text, sourceLanguage, targetLanguage)?.translation : undefined;
+  const unusableSaved = !!savedAnswer && !usableSavedStudyAnswer(editSaved, editSource, sourceLanguage, targetLanguage);
 
   async function compareTranslation() {
     if (!alternatePack || !canCompare || loading || alternateLoading) return;
@@ -283,6 +314,7 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
             setChosenSuggestion({ sourceText: sentenceContext.text, translation: completeSuggestion, origin: "local-rule" });
           }}>Dùng gợi ý câu đầy đủ</button>}
           <button type="button" className="secondary-button" disabled={loading || alternateLoading} onClick={() => void installAndTranslate("", true)}>Dịch câu đầy đủ</button>
+          <button type="button" className="text-button" disabled={loading || alternateLoading} onClick={() => void installAndTranslate()}>Dịch riêng đoạn này</button>
         </section>
       )}
       <div className="ai-action-grid" role="group" aria-label="Công cụ học câu">
@@ -295,7 +327,7 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
             type="button"
             disabled={loading || alternateLoading}
             aria-pressed={action === item}
-            onClick={() => item === "translate" ? void installAndTranslate() : generate(item, analysisContext)}
+            onClick={() => item === "translate" ? void installAndTranslate("", !!sentenceContext) : generate(item, analysisContext)}
           >
             <Icon size={19} aria-hidden="true" />
             <span>{actionLabels[item]}</span>
@@ -324,6 +356,7 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
             <section className="tutor-result-card">
               <strong>{selectedWord ? `Nghĩa gợi ý của “${selectedWord}”` : translatedContext ? `Bản dịch câu đầy đủ · ${targetLanguage}` : `Bản dịch đoạn đã chọn · ${targetLanguage}`}</strong>
               <p className="tutor-translation" lang={targetLanguage === "Vietnamese" ? "vi" : undefined}>{actionResult.translation}</p>
+              {!selectedWord && translationSource && <p className="settings-help">{translationSource.label}{translationSource.evidence && <> · Dựa vào đoạn liền kề: <span lang="en">{translationSource.evidence}</span></>}</p>}
               {selectedWord && <p className="settings-help">Gợi ý từ riêng lẻ, chưa xác minh theo ngữ cảnh. Hãy đối chiếu câu gốc.</p>}
               {actionResult.capabilities?.translate !== "supported" && sourceLanguage === "English" && targetLanguage === "Vietnamese" && (
                 <button type="button" className="secondary-button" onClick={() => void installAndTranslate()}>{translationProgress === null ? "Install translation pack · 109.53 MiB" : `Downloading translation pack · ${Math.round(translationProgress)}%`}</button>
@@ -489,6 +522,8 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
             </label>
             <button type="submit" className="secondary-button" disabled={loading || alternateLoading}>Lưu bản dịch</button>
           </form>
+          {editSaved?.translationOrigin === "local-model" && ruleSuggestion && savedAnswer && savedAnswer !== ruleSuggestion.translation && <p className="settings-help">Bản dịch mô hình đã lưu khác gợi ý trên. So sánh hai bản và chỉ lưu bản sửa nếu cần.</p>}
+          {unusableSaved && <p className="settings-help">Bản dịch đã lưu chưa đủ điều kiện dùng làm gợi ý tự động. Nội dung cũ vẫn được giữ; kiểm tra và chỉ lưu bản sửa nếu bạn muốn.</p>}
           {editSaved && <p role="status">{savedSentenceOrigin(editSaved)} · đã lưu trên thiết bị.</p>}
           <p className="settings-help">Bản dịch tự động là gợi ý, có thể sai nghĩa hoặc thuật ngữ. Bạn có thể sửa trước khi lưu.</p>
         </section>

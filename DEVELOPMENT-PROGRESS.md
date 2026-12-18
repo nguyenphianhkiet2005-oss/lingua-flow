@@ -2,6 +2,12 @@
 
 Updated: 2026-12-18
 
+## Unified direct sentence translation with shared caption rules (2026-12-18)
+
+- Direct Translate now prefers the exact usable saved answer, the same bounded structure/context rules as captions, then the existing consent-gated OptimaMT fallback. Recognized groups default to full-sentence translation with an explicit fragment-only action. Display provenance/evidence, preserve existing edits and blocked old answers for explicit correction, do not overwrite data automatically. Unavailable automatic pair clearly labeled, optional M2M100 remains available. Shared saved-answer and rule selection helpers prevent drift between tutor and caption.
+- [Actual 13-sample CPU comparison](docs/reports/UNIFIED-TUTOR-TRANSLATION-BENCHMARK.md), OptimaMT and M2M100 q8: 10 selected rule-covered cases match the authored references; one non-rule OptimaMT response preserves the door prohibition and two are blocked. M2M100 retains voltage where OptimaMT failed but still mistranslates river bank and context. Covered examples include old telescope/train/firewall and new negative server, sensor, bus times, grams, electrical current, two charge senses. Not a general accuracy rate or model change.
+- **120/120 Node tests**, lint, typegen/typecheck, build, diff check, [eight Chromium scripts](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50383827749) passed. Synthetic SRT, 11 structured direct answers, contextual port/charge, grouped telescope/train, explicit fragment consent refusal, unsupported pair, actual OptimaMT/M2M100 inference, blocked draft recovery and user edits, save/reload/notebook/review, pair isolation, keyboard, dark mobile/light desktop/reduced motion, no external POST in relevant fixtures. Existing batch/combined cue regressions and opt-in comparison pack removal retained saved answers. No new automatic language pair, live arbitrary YouTube, broad accuracy claim, or paid API.
+
 ## Model-only terminology omission checks and in-lesson recovery (2026-12-18)
 
 - [Actual twelve-sentence CPU results](docs/reports/MODEL-TARGET-PREFIX-BENCHMARK.md): OptimaMT vs Xenova OPUS with/without target prefix and existing M2M100. Identical OPUS conversion outputs; prefix improves time but not overall quality. M2M100 preserves encryption and measurement units on selected samples but mistranslates mercury/river bank/telescope. Keep existing model registry and opt-in comparison.

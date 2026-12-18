@@ -1,9 +1,8 @@
 import type { SavedSentence } from "../../app/lib/demoData.ts";
 import { savedSentenceAnswer } from "../../app/lib/savedSentences.ts";
 import { modelSemanticWarning, preservesSubtitleFacts } from "../ai/local-translation.ts";
-import { translateStructuredSentence } from "../ai/structured-translation.ts";
+import { sentenceRuleSuggestion, usableSavedStudyAnswer } from "../ai/sentence-translation-choice.ts";
 import { adjacentSubtitleContext, buildCompleteSentenceContext, type SubtitleCue } from "./subtitles.ts";
-import { translateContextualSentence } from "../ai/contextual-translation.ts";
 
 export type CaptionTranslation = { text: string; origin: "learner" | "model" | "rule"; blocked?: boolean };
 
@@ -19,7 +18,7 @@ export function savedCaptionTranslations(cues: readonly SubtitleCue[], saved: re
     if (item.translationOrigin !== "learner" && item.translationOrigin !== "local-model" && item.translationOrigin !== "local-rule") continue;
     const text = savedSentenceAnswer(item);
     if (!text) continue;
-    const blocked = source === "English" && target === "Vietnamese" && (!preservesSubtitleFacts(cue.text, text) || (item.translationOrigin === "local-model" && !!modelSemanticWarning(cue.text, text)));
+    const blocked = !usableSavedStudyAnswer(item, cue.text, source, target);
     entries[cue.id] = { text, origin: item.translationOrigin === "learner" ? "learner" : item.translationOrigin === "local-rule" ? "rule" : "model", ...(blocked ? { blocked: true } : {}) };
   }
   return entries;
@@ -42,8 +41,8 @@ export function captionWork(cues: readonly SubtitleCue[], translated: Readonly<R
 // alignment of a joined sentence. The learner's saved interpretation still wins.
 export function structuredCaptionTranslations(cues: readonly SubtitleCue[], source: string, target: string): Record<string, string> {
   return Object.fromEntries(cues.flatMap((cue, index) => {
-    const rule = translateStructuredSentence(cue.text, source, target) ?? translateContextualSentence(cue.text, adjacentSubtitleContext(cues.slice(Math.max(0,index-1),index+2),cue.id), source, target);
-    return rule && preservesSubtitleFacts(cue.text, rule.translation) ? [[cue.id, rule.translation]] : [];
+    const rule = sentenceRuleSuggestion(cue.text, source, target, adjacentSubtitleContext(cues.slice(Math.max(0,index-1),index+2),cue.id));
+    return rule ? [[cue.id, rule.translation]] : [];
   }));
 }
 
@@ -75,11 +74,11 @@ export function joinedCaptionAnswers(groups: readonly JoinedCaptionGroup[], save
     if (item) {
       const text = savedSentenceAnswer(item);
       output[group.key] = { text, origin: item.translationOrigin === "learner" ? "learner" : item.translationOrigin === "local-rule" ? "rule" : "model",
-        ...((!preservesSubtitleFacts(group.text, text) || (item.translationOrigin === "local-model" && !!modelSemanticWarning(group.text, text))) ? { blocked: true } : {}) };
+        ...(!usableSavedStudyAnswer(item, group.text, source, target) ? { blocked: true } : {}) };
       continue;
     }
-    const rule = translateStructuredSentence(group.text, source, target);
-    if (rule && preservesSubtitleFacts(group.text, rule.translation)) {
+    const rule = sentenceRuleSuggestion(group.text, source, target);
+    if (rule) {
       output[group.key] = { text: rule.translation, origin: "rule" };
       continue;
     }
