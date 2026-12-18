@@ -6,6 +6,7 @@ import { Check, Plus, Search, Trash2, Volume2 } from "lucide-react";
 import Link from "next/link";
 import { initialSavedSentences, initialVocabulary, languages, STORAGE_KEYS, type SavedSentence, type VocabularyItem } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
+import { savedSentenceAnswer, savedSentenceOrigin } from "../lib/savedSentences";
 import { getReviewStatus } from "../../lib/learning/scheduling";
 
 export default function VocabularyPage() {
@@ -136,7 +137,17 @@ export default function VocabularyPage() {
         <div className="sentence-toolbar"><label className="search-field"><Search size={16}/><input value={sentenceQuery} onChange={(event) => setSentenceQuery(event.target.value)} placeholder="Search saved sentences" aria-label="Search saved sentences" /></label><select value={sentenceStatus} onChange={(event) => setSentenceStatus(event.target.value)} aria-label="Filter sentence review status"><option>All statuses</option><option>New</option><option>Learning</option><option>Reviewing</option><option>Mastered</option><option>Due</option><option>Overdue</option><option>Upcoming</option></select><select value={sentenceSort} onChange={(event) => setSentenceSort(event.target.value as typeof sentenceSort)} aria-label="Sort saved sentences"><option value="recent">Recent</option><option value="oldest">Oldest</option><option value="next-review">Next review</option></select></div>
         {!sentencesReady ? <div className="empty-state">Loading saved sentences…</div> : filteredSentences.length ? filteredSentences.map((sentence) => (
           <article className="saved-sentence-row" key={sentence.id}>
-            <div><strong>{sentence.sourceText}</strong><small>{sentence.translation}</small><small>{sentence.source} · {sentence.language} → {sentence.targetLanguage}</small></div>
+            <div><strong>{sentence.sourceText}</strong><small>{savedSentenceAnswer(sentence) || "Chưa có bản dịch"}</small><small>{savedSentenceOrigin(sentence)}</small><small>{sentence.source} · {sentence.language} → {sentence.targetLanguage}</small></div>
+            <details className="sentence-answer-editor"><summary className="secondary-button">Chỉnh bản dịch</summary>
+              <form className="sentence-answer-form" onSubmit={(event) => {
+                event.preventDefault();
+                const answer = String(new FormData(event.currentTarget).get("answer") ?? "").trim();
+                if (answer && answer.length <= 4000) setSentences((items) => items.map((item) => item.id === sentence.id ? { ...item, translation: answer, translationOrigin: answer === savedSentenceAnswer(item) ? item.translationOrigin : "learner" } : item));
+              }}>
+                <label>Bản dịch của câu {sentence.sourceText}<textarea name="answer" required maxLength={4000} defaultValue={savedSentenceAnswer(sentence)} rows={3} /></label>
+                <button className="secondary-button" type="submit">Lưu chỉnh sửa</button>
+              </form>
+            </details>
             <button className="row-action-button" aria-label={"Delete saved sentence " + sentence.sourceText} onClick={() => window.confirm("Delete this saved sentence?") && setSentences((current) => current.filter((item) => item.id !== sentence.id))}><Trash2 size={16}/></button>
           </article>
         )) : <div className="empty-state"><strong>No saved sentences</strong><span>Select a subtitle in Learn and save it for later review.</span></div>}
