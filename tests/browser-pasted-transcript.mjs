@@ -8,6 +8,8 @@ try {
   for (const [width, colorScheme] of [[390,'dark'], [1280,'light']]) {
     const page = await browser.newPage({viewport:{width,height:844},colorScheme,reducedMotion:'reduce'});
     const requests = [];
+    let externalPosts = 0;
+    page.on("request", request => { if (request.method() === "POST" && !request.url().startsWith(base)) externalPosts++; });
     await page.route('**/api/video-lesson?*', route => {
       requests.push(route.request().method());
       return route.fulfill({status:404,json:{code:'catalog_only'}});
@@ -55,7 +57,18 @@ try {
     await page.waitForURL('**/learn/lesson-*');
     const lesson = page.url();
     await page.locator('button.transcript-item').first().waitFor();
-    assert.equal(await page.locator('button.transcript-item').count(),2);
+    const items = page.locator('button.transcript-item');
+    assert.equal(await items.count(),2);
+    const telescopeReference = 'Kính thiên văn sử dụng một tấm gương.';
+    const trainReference = 'Tàu khởi hành lúc 7:15, không phải 7:50.';
+    await items.nth(0).getByText(telescopeReference,{exact:false}).waitFor();
+    await items.nth(1).getByText(trainReference,{exact:false}).waitFor();
+    await items.nth(0).click();
+    const editor = page.getByRole('region',{name:'Lưu bản dịch để ôn tập'});
+    await editor.getByRole('button',{name:'Dùng bản dịch cấu trúc'}).click();
+    assert.equal(await editor.getByRole('textbox',{name:'Bản dịch bạn muốn lưu'}).inputValue(),telescopeReference);
+    await editor.getByRole('button',{name:'Lưu bản dịch',exact:true}).click();
+    await editor.getByText('Bản dịch theo cấu trúc · chưa xác minh · đã lưu trên thiết bị.',{exact:true}).waitFor();
     await page.getByText('Bản chép lời do bạn dán · mốc kết thúc ước tính',{exact:false}).waitFor();
     assert.match(await page.locator('iframe[title="Imported YouTube video"]').getAttribute('src'),new RegExp('/embed/'+firstId));
     await page.getByRole('button',{name:'Luyện nghe',exact:true}).click();
@@ -70,6 +83,8 @@ try {
     assert.equal(record.sourceUrl,'https://www.youtube.com/watch?v='+firstId);
     assert.equal(record.sourceLanguage,'English');
     assert.equal(record.targetLanguage,'Vietnamese');
+    await items.nth(0).click();
+    assert.equal(await editor.getByRole('textbox',{name:'Bản dịch bạn muốn lưu'}).inputValue(),telescopeReference);
     await page.goto(base+'/learn');
     await url.fill('https://youtu.be/'+firstId);
     await page.getByRole('button',{name:'Bắt đầu học',exact:true}).click();
@@ -101,7 +116,8 @@ try {
     await page.waitForURL('**/learn/lesson-*');
     await page.getByRole('navigation',{name:'Điều hướng danh sách học'}).getByText('Video 2/2 trong danh sách học').waitFor();
     assert.deepEqual(requests,['GET']);
-    console.log('Paste transcript fixture direct (zero API), validation, reload, cached reopen, approximate timing, withheld clip practice, playlist fallback passed at '+width+'px '+colorScheme+'.');
+    assert.equal(externalPosts,0);
+    console.log('Paste transcript fixture direct (zero API), validation, reload, cached reopen, approximate timing, withheld clip practice, two reference translations saved/reopened, playlist fallback passed at '+width+'px '+colorScheme+'.');
     await page.close();
   }
 } finally { await browser.close(); }

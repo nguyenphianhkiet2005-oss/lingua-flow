@@ -35,3 +35,4 @@ jobs:
           node tests/browser-publisher-lessons.mjs
           node tests/browser-youtube-fallback.mjs
           node tests/browser-structured-translation.mjs
+          node tests/browser-caption-batch.mjs
