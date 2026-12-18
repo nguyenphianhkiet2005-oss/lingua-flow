@@ -1,7 +1,13 @@
 # Master Development Status
 
-**Updated:** 2026-12-18 (Contextual grammar study)
+**Updated:** 2026-12-18 (Timed listening practice)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Luyện nghe chép chính tả ngay trong bài (2026-12-18)
+
+- Thêm tab Luyện nghe cho đoạn phụ đề có mốc thời gian thật (0,5–30 giây). Tạm ẩn transcript/phụ đề LinguaFlow và công cụ câu, giữ nguyên thiết lập phụ đề. Phát đoạn bằng trình phát hiện có, tự dừng ở cuối đoạn; thông báo kết nối, phát, gián đoạn/hết thời gian, hoàn tất. Phụ đề CC của video nhúng có thể cần tắt thủ công. Bài chỉ có văn bản không được ghi điểm nghe.
+- Nhập lời nghe được, kiểm tra sau khi đồng hồ trình phát hoàn tất đoạn; xem đáp án không ghi điểm, luyện lại hoặc chuyển đoạn. So khớp lời thoại bỏ qua hoa/thường và dấu câu thông thường, giữ từ, phủ định, giá trị số, dấu âm, dấu giờ/thập phân, ký hiệu đơn vị. Lưu câu gốc, câu nhập, ID đoạn/bài, ngôn ngữ nguồn và kết quả thật vào kho luyện tập cục bộ hiện có, có thể xuất dữ liệu. Không dùng phép so khớp này để tuyên bố điểm thành thạo nghe hoặc phát âm.
+- **98/98 test Node**, lint, Next typegen, typecheck, build, diff check đạt. [Chromium ứng viên](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50267786807) phát WAV giọng nói tổng hợp gốc trong phần tử media thật (không giả lập đồng hồ), kiểm tra dừng đúng đoạn, ẩn lời thoại, đúng/sai phủ định, xem đáp án không điểm, reload, dừng khi đổi tab, bàn phím, 390px/dark, 1280px/light, reduced motion. Fixture chỉ phụ đề chặn luyện nghe và ghi điểm. YouTube dùng fixture callback IFrame API để thử kết nối, tua/phát/dừng và regression trình phát, không khẳng định playback YouTube live. Regression ngữ pháp và OptimaMT thật trên SRT mẫu đạt; kính thiên văn/lịch tàu giữ bản đúng đã đối chiếu, firewall còn sai và khối lượng vẫn cần sửa tay. Không thay mô hình, không xác nhận thêm cặp dịch, không dùng API trả phí hoặc tăng chi phí.
 
 ## Học và luyện ngữ pháp từ chính câu phụ đề (2026-12-18)
 

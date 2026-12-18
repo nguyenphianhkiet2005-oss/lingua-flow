@@ -10,6 +10,8 @@ import { matchingSavedSentence, upsertSavedSentence } from "./lib/savedSentences
 import AiTutorPanel from "./components/AiTutorPanel";
 import MediaImportPanel, { type LessonPlaybackControls } from "./components/MediaImportPanel";
 import VideoStudyGuide from "./components/VideoStudyGuide";
+import ListeningPracticePanel from "./components/ListeningPracticePanel";
+import type { ClipAvailability, ClipPlayback } from "@/lib/media/listening-practice";
 import { getLessonRuntime, hydrateLessonRuntime, readLessons, type LessonRecord } from "./lib/lessons";
 import { buildCompleteSentenceContext, type SubtitleCue } from "@/lib/media/subtitles";
 import "./lesson-workspace.css";
@@ -37,8 +39,11 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
   const [sourceOverride, setSourceOverride] = useState<string>();
   const [targetOverride, setTargetOverride] = useState<string>();
   const [focusMode, setFocusMode] = useState(false);
-  const [studyPane, setStudyPane] = useState<"sentence" | "overview" | "practice">("sentence");
+  const [studyPane, setStudyPane] = useState<"sentence" | "overview" | "practice" | "listening">("sentence");
   const playbackControls = useRef<LessonPlaybackControls>(null);
+  const [clipAvailability, setClipAvailability] = useState<ClipAvailability>("none");
+  const [clipPlayback, setClipPlayback] = useState<ClipPlayback>({ status: "idle" });
+  const listeningMode = !focusMode && studyPane === "listening";
   const studyPanel = useRef<HTMLElement>(null);
   const [lesson] = useState<LessonRecord | null>(() => lessonId ? readLessons().find((item) => item.id === lessonId) ?? null : null);
   const [lessonRuntime, setLessonRuntime] = useState(() => lessonId ? getLessonRuntime(lessonId) : undefined);
@@ -121,9 +126,17 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
     }, ...sessions.filter((session) => session.id !== sessionId)]);
   }
 
+  function switchPane(pane: typeof studyPane) {
+    if (pane !== studyPane) {
+      playbackControls.current?.stopListeningCue();
+      setClipPlayback({ status: "idle" });
+      setStudyPane(pane);
+    }
+  }
+
   function selectCue(cue: SubtitleCue) {
     setSelectedCue(cue);
-    setStudyPane("sentence");
+    switchPane("sentence");
   }
 
   function studyCurrentCue(cue: SubtitleCue) {
@@ -166,22 +179,23 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
         <div className="learn-workspace-heading"><h1>{lesson?.title ?? "The Power of Consistency"}</h1><small>{lesson?.source ?? "LinguaFlow Demo"} · {sourceLanguage} → {targetLanguage}</small></div>
         <div className="learn-workspace-actions">
           {lesson?.sourceUrl && <details className="learn-source-menu"><summary>Source</summary><a href={lesson.sourceUrl} target="_blank" rel="noreferrer">Open on YouTube</a>{lesson.captionSourceUrl && <a href={lesson.captionSourceUrl} target="_blank" rel="noreferrer">Caption source</a>}</details>}
-          <button type="button" className="focus-mode-button" onClick={() => setFocusMode((value) => !value)} aria-pressed={focusMode}>{focusMode ? "Thoát tập trung" : "Chế độ tập trung"}</button>
+          <button type="button" className="focus-mode-button" onClick={() => { if (listeningMode) switchPane("sentence"); setFocusMode((value) => !value); }} aria-pressed={focusMode}>{focusMode ? "Thoát tập trung" : "Chế độ tập trung"}</button>
         </div>
       </header>
 
       <div className="workspace">
         <section className="learning-column">
-          {isDemoLesson ? <DemoPlayer progress={progress} playing={playing} onToggle={() => { if (!playing) recordLearningSession(); setPlaying((value) => !value); }} onSeek={setProgress} /> : <MediaImportPanel key={`${lessonId}-${lessonRuntime?.localVideo?.objectUrl ?? "pending"}`} realLesson lessonId={lessonId} sourceLanguage={sourceLanguage} targetLanguage={targetLanguage} subtitleMode={settings.subtitleMode} knownVocabulary={learnedVocabulary} onCueSelect={selectCue} onStudyCue={studyCurrentCue} onTranscriptChange={updateTranscript} playbackControls={playbackControls} onPlaybackStart={recordLearningSession} initialLocalVideo={lessonRuntime?.localVideo} initialYouTubeUrl={lesson?.sourceUrl} initialCues={lessonRuntime?.cues} initialTranslatedCues={lessonRuntime?.translatedCues} />}
+          {isDemoLesson ? <DemoPlayer progress={progress} playing={playing} onToggle={() => { if (!playing) recordLearningSession(); setPlaying((value) => !value); }} onSeek={setProgress} /> : <MediaImportPanel key={`${lessonId}-${lessonRuntime?.localVideo?.objectUrl ?? "pending"}`} realLesson lessonId={lessonId} sourceLanguage={sourceLanguage} targetLanguage={targetLanguage} subtitleMode={settings.subtitleMode} knownVocabulary={learnedVocabulary} onCueSelect={selectCue} onStudyCue={studyCurrentCue} onTranscriptChange={updateTranscript} playbackControls={playbackControls} listeningMode={listeningMode} onClipAvailability={setClipAvailability} onClipPlayback={setClipPlayback} onPlaybackStart={recordLearningSession} initialLocalVideo={lessonRuntime?.localVideo} initialYouTubeUrl={lesson?.sourceUrl} initialCues={lessonRuntime?.cues} initialTranslatedCues={lessonRuntime?.translatedCues} />}
           {isDemoLesson && <DemoTranscript activeIndex={demoIndex} onSelect={(index) => { setProgress(demoCues[index].start); setPlaying(false); }} />}
         </section>
 
         <aside className="insight-panel learn-learning-panel" id="lesson-study-tools" ref={studyPanel} tabIndex={-1} aria-label="Công cụ học">
           {!focusMode && realCue && (
             <div className="study-pane-switch" role="group" aria-label="Chọn nội dung học">
-              <button type="button" aria-pressed={studyPane === "sentence"} onClick={() => setStudyPane("sentence")}>Học câu</button>
-              <button type="button" aria-pressed={studyPane === "overview"} onClick={() => setStudyPane("overview")}>Nội dung video</button>
-              <button type="button" aria-pressed={studyPane === "practice"} onClick={() => setStudyPane("practice")}>Bài tập theo video</button>
+              <button type="button" aria-pressed={studyPane === "sentence"} onClick={() => switchPane("sentence")}>Học câu</button>
+              <button type="button" aria-pressed={studyPane === "overview"} onClick={() => switchPane("overview")}>Nội dung video</button>
+              <button type="button" aria-pressed={studyPane === "practice"} onClick={() => switchPane("practice")}>Bài tập theo video</button>
+              <button type="button" aria-pressed={studyPane === "listening"} onClick={() => switchPane("listening")}>Luyện nghe</button>
             </div>
           )}
           <div hidden={!focusMode && !!realCue && studyPane !== "sentence"}>
@@ -197,6 +211,13 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
                 onListen={lesson?.sourceUrl || lessonRuntime?.localVideo ? (cue) => playbackControls.current?.listenToCue(cue.id) : undefined} />
             </div>
           )) : null}
+          {listeningMode && videoCues && <div className="study-practice-pane">
+            <ListeningPracticePanel key={`${lessonId}-${sourceLanguage}-${videoCues.map(cue => cue.id).join("|")}`} cues={videoCues} lessonId={lessonId}
+              sourceLanguage={sourceLanguage} explanationLanguage={explanationLanguage} selectedCueId={realCue?.id}
+              availability={clipAvailability} playback={clipPlayback}
+              onPlay={id => playbackControls.current?.playListeningCue(id)}
+              onStop={() => { playbackControls.current?.stopListeningCue(); setClipPlayback({ status: "idle" }); }} />
+          </div>}
           <details className="study-settings">
             <summary><SlidersHorizontal size={16} aria-hidden="true" /> Ngôn ngữ và phụ đề</summary>
             <div className="study-settings-fields">
