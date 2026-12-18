@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Award, Clock3, Flame, Play, TrendingUp, Trophy, Volume2 } from "lucide-react";
 import { initialDailyGoal, initialHistory, initialSavedSentences, initialVocabulary, STORAGE_KEYS, type DailyGoalSettings, type ReviewEvent } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
+import { hasSavedSentenceAnswer } from "../lib/savedSentences";
 import { getRecentActivityMinutes } from "../lib/progress";
 import { calculateRecallRate, calculateReviewStreak, countReviewStatuses, getReviewsOnDay } from "../../lib/learning/metrics";
 import { calculateXp, getAchievements } from "../../lib/learning/gamification";
@@ -33,7 +34,7 @@ export default function DashboardPage() {
   const recentWords = userVocabulary.slice(0, 4);
   const reviewItems = [
     ...userVocabulary.map((item) => ({ id: item.id, reviewState: item.reviewState })),
-    ...sentences.map((item) => ({ id: item.id, reviewState: item.reviewState })),
+    ...sentences.filter(hasSavedSentenceAnswer).map((item) => ({ id: item.id, reviewState: item.reviewState })),
   ];
   const statusCounts = now ? countReviewStatuses(reviewItems, now) : {};
   const reviewsToday = now ? getReviewsOnDay(reviewEvents, now) : 0;

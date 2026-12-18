@@ -2,8 +2,9 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { BookOpen, Bookmark, Check, ClipboardCheck, Languages, ListTree, LoaderCircle, MessageCircle, TextCursorInput } from "lucide-react";
-import { initialVocabulary, STORAGE_KEYS, type PracticeResult, type VocabularyItem } from "@/app/lib/demoData";
+import { initialVocabulary, STORAGE_KEYS, type PracticeResult, type SavedSentence, type VocabularyItem } from "@/app/lib/demoData";
 import usePersistentState from "@/app/lib/usePersistentState";
+import { savedSentenceAnswer, savedSentenceOrigin } from "@/app/lib/savedSentences";
 import {
   type AiTutorAction,
   type AiTutorRequest,
@@ -41,9 +42,12 @@ type AiTutorPanelProps = {
   sourceCueId?: string;
   sentenceSaved?: boolean;
   onSaveSentence?: () => void;
+  savedSentence?: SavedSentence;
+  savedContextSentence?: SavedSentence;
+  onSaveTranslation?: (sourceText: string, translation: string, origin: SavedSentence["translationOrigin"]) => void;
 };
 
-export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, lessonId, surroundingTranscript = [], targetLanguage, sourceLanguage, explanationLanguage = targetLanguage, sourceName = "LinguaFlow lesson", sourceCueId, sentenceSaved, onSaveSentence }: AiTutorPanelProps) {
+export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, lessonId, surroundingTranscript = [], targetLanguage, sourceLanguage, explanationLanguage = targetLanguage, sourceName = "LinguaFlow lesson", sourceCueId, sentenceSaved, onSaveSentence, savedSentence, savedContextSentence, onSaveTranslation }: AiTutorPanelProps) {
   const [action, setAction] = useState<AiTutorAction>("translate");
   const [result, setResult] = useState<AiTutorResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -54,6 +58,8 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
   const [translationError, setTranslationError] = useState("");
   const [selectedWord, setSelectedWord] = useState("");
   const [translatedContext, setTranslatedContext] = useState(false);
+  const [modelAnswer, setModelAnswer] = useState<{ sourceText: string; translation: string }>();
+  const [editContext, setEditContext] = useState(false);
   const [savedWords, setSavedWords] = usePersistentState(STORAGE_KEYS.vocabulary, initialVocabulary);
   const [, setPracticeResults] = usePersistentState<PracticeResult[]>(STORAGE_KEYS.practiceResults, []);
   const requestVersion = useRef(0);
@@ -93,6 +99,7 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
     setAction("translate");
     setSelectedWord(word);
     setTranslatedContext(useContext && !!sentenceContext);
+    if (!word) setEditContext(useContext && !!sentenceContext);
     setResult(null);
     setLoading(true);
     setTranslationError("");
@@ -112,6 +119,7 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
           if (progress.status === "progress_total" && typeof progress.progress === "number") setTranslationProgress(progress.progress);
         },
       });
+      if (!word) setModelAnswer({ sourceText: (useContext ? sentenceContext?.text : undefined) || sentence, translation: translated.translation });
       const next = createLocalTutorResponse({ lessonId, sentenceId, sentence, surroundingTranscript, sourceLanguage, targetLanguage, explanationLanguage });
       setResult({ ...next, translation: translated.translation, provider: `Transformers.js · OptimaMT/en-vi · ${translated.runtime}`, capabilities: { ...next.capabilities, translate: "supported" }, warnings: [translated.cached ? "Translation loaded from the local cache." : "Translation ran locally. No sentence data was sent to an inference service."] });
     } catch (error) {
@@ -161,6 +169,20 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
   }
 
   const actionResult = result;
+  const editSource = editContext && sentenceContext ? sentenceContext.text : sentence;
+  const editSaved = editContext && sentenceContext ? savedContextSentence : savedSentence;
+  const savedAnswer = editSaved ? savedSentenceAnswer(editSaved) : "";
+  const currentSuggestion = modelAnswer?.sourceText === editSource ? modelAnswer.translation : "";
+  const initialAnswer = savedAnswer || currentSuggestion;
+
+  function saveEditedAnswer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const answer = String(new FormData(event.currentTarget).get("answer") ?? "").trim();
+    if (!answer || answer.length > 4000) return;
+    const origin = answer === savedAnswer && editSaved?.translationOrigin ? editSaved.translationOrigin
+      : answer === currentSuggestion ? "local-model" : "learner";
+    onSaveTranslation?.(editSource, answer, origin);
+  }
 
   return (
     <section className="ai-tutor" aria-labelledby="ai-tutor-title">
@@ -325,6 +347,26 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
         </div>
       ) : (
         <p className="ai-tutor-hint">Choose a learning tool to explore this subtitle with AI.</p>
+      )}
+      {onSaveTranslation && sentence && (
+        <section className="tutor-result-card" aria-label="Lưu bản dịch để ôn tập">
+          <strong>Lưu hoặc chỉnh bản dịch để ôn tập</strong>
+          {sentenceContext && <label className="sentence-answer-select">Lưu cho
+            <select value={editContext ? "context" : "cue"} onChange={(event) => setEditContext(event.target.value === "context")}>
+              <option value="cue">Đoạn đã chọn</option>
+              <option value="context">Câu đầy đủ</option>
+            </select>
+          </label>}
+          <p lang={sourceLanguage === "English" ? "en" : undefined}>{editSource}</p>
+          <form className="sentence-answer-form" onSubmit={saveEditedAnswer} key={`${editSource}-${initialAnswer}`}>
+            <label>Bản dịch bạn muốn lưu
+              <textarea name="answer" defaultValue={initialAnswer} required maxLength={4000} rows={3} placeholder="Nhập hoặc chỉnh bản dịch theo ngữ cảnh" />
+            </label>
+            <button type="submit" className="secondary-button" disabled={loading}>Lưu bản dịch</button>
+          </form>
+          {editSaved && <p role="status">{savedSentenceOrigin(editSaved)} · đã lưu trên thiết bị.</p>}
+          <p className="settings-help">Bản dịch tự động là gợi ý, có thể sai nghĩa hoặc thuật ngữ. Bạn có thể sửa trước khi lưu.</p>
+        </section>
       )}
     </section>
   );

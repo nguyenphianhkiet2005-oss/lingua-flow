@@ -1,6 +1,12 @@
 # LinguaFlow development progress
 
-Updated: 2026-12-17
+Updated: 2026-12-18
+
+## Save and review actual translations (2026-12-18)
+
+- Sentence study now saves an actual local-model suggestion or a learner-edited answer, including after a numeric guard rejection. A complete joined sentence is saved separately from its original cue. Identity is lesson/source/pair-specific; updates retain existing review state. The notebook permits correction, and review/dashboard exclude unanswered or legacy placeholder sentences. Recovery retains a pending saved-sentence edit when immediate navigation interrupts the IndexedDB mirror. Saved suggestions remain labeled unverified, and learner corrections have separate provenance.
+- [Ten measured decoding comparisons](docs/reports/DECODING-TRANSLATION-BENCHMARK.md) found no semantic gain from constrained decoding: less looping, but only three of eight complete sentences acceptable under existing repairs, two numeric errors blocked, three cybersecurity errors undetected by the numeric guard. Both incomplete fragments remain wrong. Production decoder unchanged, no additional verified language pair.
+- 88/88 tests, lint, Next typegen, typecheck, build, diff check passed; [Chromium candidate](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50233188811) with synthetic SRT and actual local inference exercised saving, joined context, manual correction, reload, notebook edit, review and blank-answer exclusion on mobile/dark and desktop/light with reduced motion and keyboard. No paid API or new YouTube live verification.
 
 ## Complete-sentence context translation (2026-12-17)
 

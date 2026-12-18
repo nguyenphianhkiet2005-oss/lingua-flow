@@ -2386,3 +2386,17 @@ html, body { background: var(--lf-bg); color: var(--lf-text); }
 .youtube-playlist-picker .playlist-video-select select { min-width: 0; max-width: 100%; min-height: 44px; padding: 8px; border: 1px solid var(--lf-border); border-radius: 8px; background: var(--lf-surface); color: var(--lf-text); font: inherit; }
 .youtube-playlist-picker :is(button, a) { justify-self: start; max-width: 100%; }
 .youtube-playlist-picker :is(button, a, select):focus-visible { outline: 2px solid var(--lf-primary-strong); outline-offset: 3px; }
+
+
+/* Local sentence answers share accessible controls across study and notebook. */
+.sentence-answer-form, .sentence-answer-form label, .sentence-answer-select { display: grid; gap: 8px; min-width: 0; }
+.sentence-answer-form textarea, .sentence-answer-select select { display: block; width: 100%; max-width: 100%; min-width: 0; border: 1px solid var(--lf-border); border-radius: 8px; padding: 10px; background: var(--lf-surface); color: var(--lf-text); font: inherit; }
+.sentence-answer-form textarea { resize: vertical; }
+.sentence-answer-form button { justify-self: start; }
+.sentence-answer-form :is(textarea,button):focus-visible, .sentence-answer-select select:focus-visible { outline: 2px solid var(--lf-primary-strong); outline-offset: 2px; }
+.saved-sentence-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--lf-border); }
+.saved-sentence-row > div { display: grid; gap: 4px; overflow-wrap: anywhere; }
+.sentence-answer-editor { min-width: 0; }
+.sentence-answer-editor summary { width: fit-content; cursor: pointer; }
+.sentence-answer-editor form { margin-top: 8px; }
+@media(max-width: 640px) { .saved-sentence-row { grid-template-columns: minmax(0, 1fr) auto; } .saved-sentence-row > div { grid-column: 1 / -1; } }

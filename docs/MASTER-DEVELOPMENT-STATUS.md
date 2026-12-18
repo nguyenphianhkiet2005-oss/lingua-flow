@@ -1,7 +1,13 @@
 # Master Development Status
 
-**Updated:** 2026-12-17 (Complete-sentence context translation)
+**Updated:** 2026-12-18 (Saved translation review)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Lưu, chỉnh sửa và ôn bản dịch thực tế (2026-12-18)
+
+- Học từng câu cho phép lưu bản dịch mô hình hoặc tự chỉnh ngay tại bài học, kể cả khi kiểm tra số liệu chặn kết quả. Có lựa chọn lưu mảnh gốc hoặc câu đầy đủ; bản dịch đã lưu được ưu tiên khi mở lại và phân biệt theo bài học/cặp ngôn ngữ/câu. Sổ tay có thể chỉnh trực tiếp, giữ lịch sử ôn tập; phục hồi bản chỉnh đang chờ ghi IndexedDB khi chuyển trang ngay. Ôn tập và thống kê bỏ qua câu chưa có nghĩa thật, kể cả thông báo cũ dạng placeholder.
+- Gợi ý mô hình được ghi rõ **chưa xác minh**; bản dịch do người học nhập có nhãn riêng. [Đối chiếu hai cách giải mã trên 10 mẫu](reports/DECODING-TRANSLATION-BENCHMARK.md): 3/8 câu đầy đủ đạt nghĩa tham chiếu nhờ các sửa lỗi hiện có; 2 mẫu số liệu bị chặn; cả 3 mẫu an ninh mạng vẫn sai nghĩa. Hai mảnh câu vẫn sai dù giảm lặp. Không đổi mô hình/decoder sản xuất, không tuyên bố chất lượng dịch chung hoặc thêm cặp ngôn ngữ.
+- **88/88 test Node**, lint, Next typegen, typecheck, build và diff check đạt. [Chromium](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50233188811) dùng SRT fixture và suy luận OptimaMT thật: lưu bản dịch kính thiên văn, lịch tàu câu ghép, sửa firewall/khối lượng, tải lại, chỉnh sổ tay, ôn đúng nghĩa và loại câu trống; 390px/dark, 1280px/light, reduced motion, thao tác bàn phím. Không gọi API trả phí hoặc kiểm chứng thêm nguồn YouTube.
 
 ## Dịch theo câu đầy đủ khi phụ đề bị ngắt (2026-12-17)
 

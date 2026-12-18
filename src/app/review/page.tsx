@@ -6,6 +6,7 @@ import AppShell from "../components/AppShell";
 import { ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { initialSavedSentences, initialVocabulary, STORAGE_KEYS, type ReviewEvent, type SavedSentence, type VocabularyItem } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
+import { hasSavedSentenceAnswer, savedSentenceOrigin } from "../lib/savedSentences";
 import { getDueItems, getReviewStatus, getUpcomingItems, recordReview, type ReviewRating, type ReviewableItem } from "@/lib/learning/scheduling";
 import CatMascot from "../components/CatMascot";
 
@@ -43,7 +44,7 @@ export default function ReviewPage() {
       vocabulary,
       reviewState: vocabulary.reviewState,
     })),
-    ...sentences.map((sentence) => ({
+    ...sentences.filter(hasSavedSentenceAnswer).map((sentence) => ({
       id: sentence.id,
       itemType: "sentence" as const,
       sentence,
@@ -103,6 +104,7 @@ export default function ReviewPage() {
         <article className="stat-card"><div><span>New</span><strong>{ready ? newCount : "—"}</strong><small>Never reviewed</small></div></article>
         <article className="stat-card"><div><span>Upcoming</span><strong>{ready ? upcomingItems.length : "—"}</strong><small>Scheduled later</small></div></article>
       </section>
+      {ready && sentences.some((sentence) => !hasSavedSentenceAnswer(sentence)) && <p className="settings-help">Câu chưa có bản dịch không được đưa vào ôn tập. <Link href="/vocabulary">Bổ sung bản dịch trong sổ tay</Link>.</p>}
       {!ready ? <div className="review-empty">Loading your review data…</div> : current ? (
         <section className="review-shell">
           <div className="review-progress"><i style={{ width: ((index + 1) / dueItems.length * 100) + "%" }} /></div>
@@ -119,7 +121,7 @@ export default function ReviewPage() {
                 <div className="flashcard-back">
                   <small>ANSWER</small>
                   <h2>{current.itemType === "vocabulary" ? current.vocabulary?.translation : current.sentence?.translation}</h2>
-                  <p>{current.itemType === "vocabulary" ? current.vocabulary?.meaning : "Review the original sentence and its saved translation."}</p>
+                  <p>{current.itemType === "vocabulary" ? current.vocabulary?.meaning : current.sentence ? savedSentenceOrigin(current.sentence) : ""}</p>
                   {current.itemType === "vocabulary" && current.vocabulary?.example && <em>{current.vocabulary.example}<br />{current.vocabulary.exampleTranslation}</em>}
                 </div>
               )}
