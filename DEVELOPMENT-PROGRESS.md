@@ -2,6 +2,11 @@
 
 Updated: 2026-12-17
 
+## Restored NASA publisher-caption import (2026-12-17)
+
+- NASA SVS moved to its new science.nasa.gov site on December 16; the prior production smoke test returned 502 twice. Updated the three exact publisher catalog entries to their official migrated asset links and added bounded, validated VTT-to-SRT recovery, without redirect following or third-party billing.
+- 84/84 Node tests, lint, type generation, typecheck, production build and diff check passed. [Live-source Chromium candidate run](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50201046392) imported 82, 41 and 42 timed English cues for the three videos, reloaded and reopened the cached lessons at mobile/desktop widths. Embedded video identity verified, not actual playback. No arbitrary YouTube coverage claim.
+
 ## YouTube fallback with user-provided subtitles (2026-12-17)
 
 - When automatic preparation fails, retain the exact selected video and offer a local SRT/VTT upload with explicit provenance and chosen language, instead of forcing a separate transcript-only lesson. Invalid files stay on the form; successful import opens the video with timed cues, persists the lesson and reuses it on later paste. The local media picker accepts audio as well.

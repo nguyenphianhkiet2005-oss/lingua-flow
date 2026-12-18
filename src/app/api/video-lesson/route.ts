@@ -1,5 +1,5 @@
 import { findPublisherLesson } from "@/lib/media/publisher-lessons";
-import { parseSubtitleText } from "@/lib/media/subtitles";
+import { loadPublisherCaptions } from "@/lib/media/publisher-captions";
 import { parseNativeTranscript } from "@/lib/media/native-transcript";
 import { checkAiTutorRateLimit } from "@/lib/ai/rate-limit";
 import type { NextRequest } from "next/server";
@@ -40,18 +40,7 @@ export async function GET(request: NextRequest) {
   if (!lesson) return loadNativeCaptions(request, videoId);
 
   try {
-    const response = await fetch(lesson.captionsUrl, {
-      redirect: "error",
-      signal: AbortSignal.timeout(8000),
-      next: { revalidate: 86400 },
-    });
-    if (!response.ok) throw new Error("Publisher captions are unavailable");
-    const text = await response.text();
-    if (!text.trimStart().startsWith("WEBVTT") || text.length > 250000) {
-      throw new Error("Unexpected caption file");
-    }
-    const { cues } = parseSubtitleText(text, "vtt");
-    if (cues.length === 0) throw new Error("No usable caption cues");
+    const cues = await loadPublisherCaptions(lesson);
     return Response.json({ cues, language: "en" });
   } catch {
     return Response.json({ code: "source_unavailable" }, { status: 502 });

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readSubtitleImport } from "../src/lib/media/subtitle-import.ts";
-import { findPublisherLesson, nasaMoonLesson } from "../src/lib/media/publisher-lessons.ts";
+import { loadPublisherCaptions } from "../src/lib/media/publisher-captions.ts";
+import { findPublisherLesson, nasaMoonLesson, publisherLessons } from "../src/lib/media/publisher-lessons.ts";
 import { MAX_LOCAL_VIDEO_BYTES, parseYouTubePlaylistUrl, parseYouTubeUrl, validateLocalVideoFile } from "../src/lib/media/source.ts";
 
 test("recognizes a playlist while preserving watch links within a playlist", () => {
@@ -47,7 +48,7 @@ test("only prepares publisher captions for an exact catalog match", () => {
   const supported = parseYouTubeUrl("https://youtu.be/vUQAc0RYjzc?t=12");
   assert.ok(supported);
   assert.equal(findPublisherLesson(supported.videoId), nasaMoonLesson);
-  assert.equal(new URL(nasaMoonLesson.captionsUrl).hostname, "svs.gsfc.nasa.gov");
+  assert.equal(new URL(nasaMoonLesson.captionsUrl).hostname, "assets.science.nasa.gov");
   assert.equal(findPublisherLesson("yrE0fEEChu4"), undefined);
 });
 
@@ -82,4 +83,44 @@ test("rejects empty, invalid, oversized and incorrectly targeted subtitle import
     new File(["a".repeat(2_000_001)], "oversized.srt"),
   ]) assert.equal((await readSubtitleImport(file, "WlOslEy3ztg")).ok, false);
   assert.equal((await readSubtitleImport(valid, "not-video")).ok, false);
+});
+
+test("publisher catalog points only to the migrated official NASA pages and caption formats", () => {
+  for (const lesson of publisherLessons) {
+    assert.equal(new URL(lesson.sourceUrl).hostname, "science.nasa.gov");
+    assert.equal(new URL(lesson.captionsUrl).hostname, "assets.science.nasa.gov");
+    assert.equal(lesson.captionsUrl.replace(/\.vtt$/, ".srt"), lesson.captionsSrtUrl);
+    assert.match(lesson.captionsUrl, /-en_US\.vtt$/);
+  }
+});
+
+test("publisher loader selects valid VTT without requesting SRT", async () => {
+  const called: string[] = [];
+  const cues = await loadPublisherCaptions(nasaMoonLesson, async (url, init) => {
+    called.push(url);
+    assert.equal(init.redirect, "error");
+    return new Response("WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nA test cue.\n");
+  });
+  assert.deepEqual(called, [nasaMoonLesson.captionsUrl]);
+  assert.equal(cues[0].startMs, 1000);
+  assert.equal(cues[0].text, "A test cue.");
+});
+
+test("publisher loader tries official SRT when VTT is missing, invalid or unavailable", async () => {
+  for (const invalid of [() => new Response("", {status: 404}), () => new Response("<html>unavailable</html>"), () => { throw new Error("redirect"); }]) {
+    const called: string[] = [];
+    const cues = await loadPublisherCaptions(nasaMoonLesson, async url => {
+      called.push(url);
+      return url === nasaMoonLesson.captionsUrl
+        ? invalid()
+        : new Response("1\n00:00:01,000 --> 00:00:03,000\nA migrated cue.\n");
+    });
+    assert.deepEqual(called, [nasaMoonLesson.captionsUrl, nasaMoonLesson.captionsSrtUrl]);
+    assert.equal(cues[0].text, "A migrated cue.");
+  }
+});
+
+test("publisher loader rejects invalid or oversized captions in both formats", async () => {
+  await assert.rejects(() => loadPublisherCaptions(nasaMoonLesson, async () => new Response("<html>unavailable</html>")), /unavailable/);
+  await assert.rejects(() => loadPublisherCaptions(nasaMoonLesson, async () => new Response("a".repeat(250001))), /unavailable/);
 });

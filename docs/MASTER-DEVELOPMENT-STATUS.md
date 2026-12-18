@@ -1,7 +1,13 @@
 # Master Development Status
 
-**Updated:** 2026-12-17 (YouTube subtitle recovery)
+**Updated:** 2026-12-17 (NASA publisher-caption migration)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Phục hồi nguồn phụ đề chính thức NASA (2026-12-17)
+
+- [NASA SVS chuyển website ngày 16/12/2026](https://science.nasa.gov/sciact-team/scientific-visualization-studio/); endpoint production cũ trả HTTP 502 ở cả hai lần chạy [smoke check](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50192952570). Đối chiếu từng trang chính thức mới và cập nhật link VTT/SRT trực tiếp trên `assets.science.nasa.gov` của đúng 3 video, giữ nguồn và ghi công NASA Goddard.
+- Bộ tải dùng VTT trước, nếu lỗi/không có cue hợp lệ thì dùng SRT được nhà xuất bản liệt kê cho đúng video. Không đi theo redirect, không nhận URL do người dùng cung cấp, không gọi API phụ đề bên thứ ba trong luồng này. Mỗi lần thử có timeout, giới hạn dữ liệu/kiểm tra định dạng; nếu cả hai lỗi vẫn trả lỗi 502 rõ ràng.
+- **84/84 test Node đạt**, lint, Next typegen, typecheck, build và diff check đạt. [Chromium bản build ứng viên, nguồn live](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50201046392) dán link cả ba video, tải lần lượt 82/41/42 đoạn phụ đề tiếng Anh thật, mở bài với player đúng ID, lưu và tải lại, dán lại không gọi API. Kiểm tra 390px và 1280px; không dùng fixture cho nguồn NASA. Chưa kiểm chứng phát video YouTube thật trong bài hay toàn bộ UI/cặp ngôn ngữ; không đồng nghĩa với hỗ trợ tự động mọi video YouTube. Không bật API mới hoặc chi phí.
 
 ## Khôi phục bài học YouTube bằng phụ đề có sẵn (2026-12-17)
 
