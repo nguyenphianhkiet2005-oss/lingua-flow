@@ -828,6 +828,7 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
             <h2>Transcript <small>{cues.length} đoạn</small></h2>
             <button type="button" className="text-button" aria-pressed={followPlayback} onClick={() => setFollowPlayback((value) => !value)}>{followPlayback ? "Dừng tự cuộn" : "Theo video"}</button>
           </div>
+          {cues.some(cue => cue.origin === "pasted-start") && <p className="settings-help">Bản chép lời do bạn dán · mốc kết thúc ước tính; có thể hiển thị lâu hơn lời nói thật.</p>}
           {cues.some(cue => cue.origin === "local-asr") && <p className="settings-help">Phụ đề nhận dạng AI trên thiết bị · chưa xác minh độc lập.</p>}
           {cues.map((cue, index) => (
             <button id={`study-cue-${cue.id}`} type="button" data-cue-index={index} className={activeCue === index ? "transcript-item active" : "transcript-item"} key={cue.id} onClick={() => seekToCue(cue, index)}>

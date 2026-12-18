@@ -214,7 +214,7 @@ export default function SpeakingPracticePanel({ cues, lessonId, sourceLanguage, 
     <h2>Luyện nói nhại theo câu</h2>
     <p>Nghe mẫu nếu có, đọc lại câu, nghe bản ghi rồi tự đánh giá. Không có điểm phát âm tự động.</p>
     <p className="settings-help">Chỉ bật micro khi bạn bấm ghi. Âm thanh ở bộ nhớ phiên này, không tải lên hoặc lưu tự động; khi chuyển câu hoặc rời tab bài học, bản ghi bị bỏ. Chỉ kết quả tự đánh giá và văn bản bạn chọn lưu mới được giữ trên thiết bị.</p>
-    {!cue ? <p role="status">Chưa có đoạn lời thoại ngắn phù hợp để luyện nói.</p> : <div className="listening-exercise">
+    {!cue ? <p role="status">{cues.some(item => item.origin === "pasted-start") ? "Bản chép lời chỉ có mốc bắt đầu. Hãy nhập SRT/VTT có mốc kết thúc chính xác để luyện nói theo đoạn." : "Chưa có đoạn lời thoại ngắn phù hợp để luyện nói."}</p> : <div className="listening-exercise">
       <div className="listening-navigation">
         <button type="button" className="secondary-button" disabled={currentIndex === 0 || modelBusy} onClick={() => move(currentIndex - 1)}>Đoạn trước</button>
         <span aria-live="polite">Đoạn {currentIndex + 1}/{eligible.length}</span>

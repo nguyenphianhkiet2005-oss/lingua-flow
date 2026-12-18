@@ -4,7 +4,7 @@ export type ClipAvailability = "none" | "loading" | "ready" | "error";
 export type ClipPlayback = { cueId?: string; status: "idle" | "starting" | "playing" | "completed" | "error" };
 
 export function listeningCues(cues: readonly SubtitleCue[]): SubtitleCue[] {
-  return cues.filter(cue => Number.isFinite(cue.startMs) && Number.isFinite(cue.endMs) &&
+  return cues.filter(cue => cue.origin !== "pasted-start" && Number.isFinite(cue.startMs) && Number.isFinite(cue.endMs) &&
     cue.startMs >= 0 && cue.endMs - cue.startMs >= 500 && cue.endMs - cue.startMs <= 30000 &&
     cue.normalizedText.trim().length <= 350 && /\p{L}/u.test(cue.normalizedText) &&
     !/^[\[(].*[\])]$|^[♪♫]/u.test(cue.normalizedText.trim()));
