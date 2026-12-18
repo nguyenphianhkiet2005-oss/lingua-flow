@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { hasVocabularyAnswer } from "./lib/savedVocabulary";
 import { SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -13,6 +14,8 @@ import VideoStudyGuide from "./components/VideoStudyGuide";
 import ListeningPracticePanel from "./components/ListeningPracticePanel";
 import SpeakingPracticePanel from "./components/SpeakingPracticePanel";
 import type { ClipAvailability, ClipPlayback } from "@/lib/media/listening-practice";
+import { PLAYLIST_SESSION_KEY, adjacentPlaylistEntry, matchesPlaylistLesson, readPlaylistSession, selectPlaylistEntry } from "@/lib/media/playlist-session";
+import { parseYouTubeUrl } from "@/lib/media/source";
 import { getLessonRuntime, hydrateLessonRuntime, readLessons, type LessonRecord } from "./lib/lessons";
 import { adjacentSubtitleContext, buildCompleteSentenceContext, type SubtitleCue } from "@/lib/media/subtitles";
 import "./lesson-workspace.css";
@@ -30,6 +33,8 @@ function formatTime(seconds: number) {
 }
 
 export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
+  const router = useRouter();
+  const [storedPlaylist, setStoredPlaylist] = usePersistentState<unknown>(PLAYLIST_SESSION_KEY, null);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [settings, setSettings] = usePersistentState(STORAGE_KEYS.settings, initialSettings);
@@ -56,6 +61,10 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
     setLessonRuntime((current) => current?.cues === cues ? current : { ...current, cues });
     setSelectedCue((current) => current && !cues.some((cue) => cue.id === current.id) ? null : current);
   }, []);
+  const playlist = readPlaylistSession(storedPlaylist);
+  const activePlaylist = playlist && matchesPlaylistLesson(playlist, lessonId, lesson?.sourceUrl ? parseYouTubeUrl(lesson.sourceUrl)?.videoId : undefined) ? playlist : null;
+  const previousVideo = activePlaylist && adjacentPlaylistEntry(activePlaylist, -1);
+  const nextVideo = activePlaylist && adjacentPlaylistEntry(activePlaylist, 1);
   const sourceLanguage = sourceOverride ?? lesson?.sourceLanguage ?? settings.sourceLanguage;
   const storedTarget = lesson?.targetLanguage ?? settings.targetLanguage;
   const targetLanguage = targetOverride ?? (storedTarget === sourceLanguage && settings.nativeLanguage !== sourceLanguage
@@ -187,6 +196,14 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
         </div>
       </header>
 
+      {activePlaylist && !focusMode && (
+        <nav className="playlist-lesson-nav" aria-label="Điều hướng danh sách học">
+          <span>Video {activePlaylist.selectedIndex + 1}/{activePlaylist.total} trong danh sách học</span>
+          {previousVideo && <button type="button" className="secondary-button" onClick={() => { setStoredPlaylist(selectPlaylistEntry(activePlaylist, previousVideo.index)); router.push("/learn"); }}>← Video trước</button>}
+          <Link className="secondary-button" href="/learn">Danh sách video</Link>
+          {nextVideo && <button type="button" className="primary-button" onClick={() => { setStoredPlaylist(selectPlaylistEntry(activePlaylist, nextVideo.index)); router.push("/learn"); }}>Video tiếp theo →</button>}
+        </nav>
+      )}
       <div className="workspace">
         <section className="learning-column">
           {isDemoLesson ? <DemoPlayer progress={progress} playing={playing} onToggle={() => { if (!playing) recordLearningSession(); setPlaying((value) => !value); }} onSeek={setProgress} /> : <MediaImportPanel key={`${lessonId}-${lessonRuntime?.localVideo?.objectUrl ?? "pending"}`} realLesson lessonId={lessonId} sourceLanguage={sourceLanguage} targetLanguage={targetLanguage} subtitleMode={settings.subtitleMode} knownVocabulary={learnedVocabulary} onCueSelect={selectCue} onStudyCue={studyCurrentCue} onTranscriptChange={updateTranscript} playbackControls={playbackControls} listeningMode={listeningMode || speakingMode} onClipAvailability={setClipAvailability} onClipPlayback={setClipPlayback} onPlaybackStart={recordLearningSession} initialLocalVideo={lessonRuntime?.localVideo} initialYouTubeUrl={lesson?.sourceUrl} initialCues={lessonRuntime?.cues} initialTranslatedCues={lessonRuntime?.translatedCues} initialJoinedTranslations={lessonRuntime?.joinedTranslations} savedSentences={savedSentences} />}

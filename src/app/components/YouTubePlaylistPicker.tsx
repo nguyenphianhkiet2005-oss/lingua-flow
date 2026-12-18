@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { loadYouTubePlayerApi, type YouTubePlayer } from "@/lib/media/youtube-player";
+import type { PlaylistSession } from "@/lib/media/playlist-session";
 import { readYouTubePlaylistSelection, type YouTubePlaylistEntry } from "@/lib/media/source";
 
 type PlaylistState = {
@@ -16,7 +17,7 @@ type PlaylistState = {
 export default function YouTubePlaylistPicker({ playlistId, preparing, onSelect, onSelectionChange }: {
   playlistId: string;
   preparing: boolean;
-  onSelect: (videoId: string) => void;
+  onSelect: (videoId: string, session: PlaylistSession) => void;
   onSelectionChange: () => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -105,7 +106,7 @@ export default function YouTubePlaylistPicker({ playlistId, preparing, onSelect,
           <p>{current.entries.length}/{current.total} video có mã hợp lệ. Chọn theo thứ tự hoặc mã video; danh sách không cung cấp tiêu đề.</p>
           <button type="button" className="primary-button" disabled={preparing} onClick={() => {
             setState((previous) => previous && previous.attempt === attempt ? { ...previous, manual: true } : previous);
-            onSelect(selected.id);
+            onSelect(selected.id, { playlistId, entries: current.entries, total: current.total, selectedIndex: selected.index });
           }}>
             Tạo bài từ video {selected.index + 1}/{current.total}
           </button>

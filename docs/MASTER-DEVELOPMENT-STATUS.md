@@ -1,7 +1,12 @@
 # Master Development Status
 
-**Updated:** 2026-12-18 (Complete-sentence caption translation)
+**Updated:** 2026-12-18 (Playlist lesson continuation)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Nối tiếp bài học từ playlist (2026-12-18)
+
+- Sau khi chọn tạo bài từ playlist, lưu danh sách ID hợp lệ, vị trí gốc và lựa chọn gần nhất trên thiết bị. Trong bài có phụ đề đã mở thành công, điều hướng sang video trước/sau (bỏ vị trí ID không hợp lệ) hoặc quay về danh sách; reload vẫn giữ lựa chọn. Quay lại thư viện không tải IFrame lại hoặc gọi dịch vụ phụ đề cho đến khi người học bấm mở bài hay cập nhật danh sách. Tái sử dụng bài đã có transcript theo mục tiêu ngôn ngữ hiện hành; lỗi vẫn có phục hồi cho đúng video, nhập SRT/VTT hợp lệ gắn đúng bài và tiếp tục danh sách. Không tự tạo tiêu đề, số hoàn thành hay chỉ số thành thạo, không gọi hàng loạt API. Chỉ lưu **một playlist gần nhất** như bộ nhớ điều hướng (không nằm trong export), không thay đổi dữ liệu bài học; không phải khóa học hoàn chỉnh hay tải cả playlist.
+- **115/115 test Node**, lint, Next typegen, typecheck, build, diff check và [Chromium ứng viên](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50349701242) đạt. Fixture callback IFrame 3 vị trí (1 ID sai) kiểm tra lỗi/retry, bàn phím, lựa chọn, chuyển video qua hai đầu, reload, không gọi API khi điều hướng, hồi phục bằng SRT gốc fixture và tái mở bài NASA không gọi API mới; 390px/dark và 1280px/light, reduced motion. Caption NASA **live** 82 đoạn trong luồng playlist, hồi quy ba nguồn thật 82/41/42 đoạn; fallback riêng fixture đạt. SRT fixture không phải lời thoại thật của video không có phụ đề. Không kiểm chứng mới phụ đề Professor Messer hay phát YouTube live, chưa giải quyết mọi playlist; không dùng lượt provider, không thêm cặp dịch đã xác minh.
 
 ## Dịch tự động theo câu đầy đủ thay vì mảnh phụ đề (2026-12-18)
 
