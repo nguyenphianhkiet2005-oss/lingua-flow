@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parsePastedTranscript } from "../src/lib/media/pasted-transcript.ts";
+import { adjacentSubtitleContext, buildCompleteSentenceContext } from "../src/lib/media/subtitles.ts";
+import { listeningCues } from "../src/lib/media/listening-practice.ts";
 import { readSubtitleImport } from "../src/lib/media/subtitle-import.ts";
 import { loadPublisherCaptions } from "../src/lib/media/publisher-captions.ts";
 import { findPublisherLesson, nasaMoonLesson, publisherLessons } from "../src/lib/media/publisher-lessons.ts";
@@ -158,4 +161,29 @@ test("playlist continuation preserves original positions and cannot attach a dif
     { ...session, entries: [...session.entries, session.entries[0]] },
     { ...session, entries: [{ id: "invalid", index: 2 }] }, { ...session, total: 2 },
   ]) assert.equal(readPlaylistSession(invalid), null);
+});
+
+test("paste visible transcript with start times and explicit final boundary without inventing verified clip timing", () => {
+  const result = parsePastedTranscript("0:02\r\nThe telescope uses a mirror.\r\n0:08\r\nThe train leaves at 7:15, not 7:50.\r\nDo not open the door.", "0:12");
+  assert.ok(result.ok);
+  assert.deepEqual(result.cues.map(cue => [cue.startMs, cue.endMs, cue.text, cue.origin]), [
+    [2000, 8000, "The telescope uses a mirror.", "pasted-start"],
+    [8000, 12000, "The train leaves at 7:15, not 7:50. Do not open the door.", "pasted-start"],
+  ]);
+  assert.equal(listeningCues(result.cues).length, 0);
+  assert.deepEqual(adjacentSubtitleContext(result.cues, result.cues[1].id), []);
+  const fragments = parsePastedTranscript("1:02:03 The telescope\n1:02:05 uses a mirror.", "1:02:10");
+  assert.ok(fragments.ok);
+  assert.equal(fragments.cues[0].startMs, 3723000);
+  assert.equal(buildCompleteSentenceContext(fragments.cues, fragments.cues[0].id), undefined);
+});
+
+test("paste rejects invalid clocks, missing or duplicate boundaries and untimed text", () => {
+  for (const [text, end] of [
+    ["", "0:10"], ["Transcript\n0:01\nExample", "0:10"], ["0:99\nExample", "2:00"],
+    ["0:05\nFirst\n0:05\nSecond", "0:10"], ["0:05\nFirst\n0:02\nSecond", "0:10"],
+    ["0:05\n0:08\nSecond", "0:10"], ["0:01\nFirst\n0:08", "0:10"],
+    ["0:05 Example", "0:05"], ["0:05 Example", ""], ["0:05 Example", "25:00:00"],
+    ["00:00:01,000 --> 00:00:02,000\nExample", "0:10"], ["0:01\n" + "x".repeat(4001), "0:10"],
+  ]) assert.equal(parsePastedTranscript(text, end).ok, false, text.slice(0, 50));
 });

@@ -1,7 +1,14 @@
 # Master Development Status
 
-**Updated:** 2026-12-18 (Playlist lesson continuation)
+**Updated:** 2026-12-18 (Local transcript paste)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Dán bản chép lời có mốc giờ, không cần tệp hoặc provider (2026-12-18)
+
+- Thêm đường dự phòng trực tiếp từ URL video, picker playlist, playlist đã lưu và trạng thái không tìm được phụ đề: người học có thể sao chép bản chép lời hiển thị mà mình có quyền sử dụng, dán theo dạng mốc phút:giây/giờ:phút:giây riêng dòng hoặc cùng dòng, nhập mốc kết thúc sau mốc cuối, kiểm tra và xác nhận tạo bài. Từ chối mốc trùng/đảo, văn bản không mốc, đoạn trống và vượt giới hạn; đổi video xóa lựa chọn cũ. Không bắt buộc SRT/VTT, không tự tải bản chép lời YouTube, không gọi provider khi chọn đường dán trực tiếp. Bài gắn đúng URL, cặp ngôn ngữ, tổng quan từ lời thoại, điều hướng playlist và cache; không ghi đè bài trước.
+- Giữ nguồn `pasted-start` ở từng đoạn. Mốc bắt đầu do người học cung cấp; mốc kết thúc dùng để hiển thị là ước tính theo mốc kế hoặc mốc cuối do người học nhập. Hiển thị cảnh báo sau reload; không dùng khoảng cách ước tính để ghép câu hoặc suy nghĩa từ đoạn liền, không ghi điểm nghe/nói theo đoạn khi chỉ có mốc bắt đầu. Vẫn học câu, dịch, lưu và ôn tập; có thể nhập SRT/VTT chính xác để luyện theo đoạn. Bản chép lời lưu trên máy, trình phát YouTube vẫn kết nối bên ngoài. Không tăng quyền extension hoặc bật API/chi phí mới.
+- **117/117 test Node**, lint, Next typegen, typecheck, build, diff check và [Chromium ứng viên](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50363200113) đạt. Fixture lời thoại tự biên soạn, không phải bản chép lời thật của video, callback IFrame giả lập: nhập trực tiếp không gọi API, kiểm tra lỗi/mốc cuối, thay đổi video, fallback playlist, reload/cache, hiển thị giới hạn nghe/nói, bàn phím, 390px/dark, 1280px/light, reduced motion. Chặn lưu lượng ngoài của fixture; không phát hiện gửi lời thoại ra ngoài. Các lượt trước khi cô lập hoàn toàn fixture ghi nhận POST telemetry từ player YouTube/Google, không chứa các chuỗi lời thoại thử; không tuyên bố trình phát thật không gửi telemetry. Hồi quy nguồn NASA **live** 82/41/42 đoạn, SRT fallback và playlist đạt.
+- Đối chiếu trong Chromium: hai câu kính thiên văn/lịch tàu của bài dán khớp tham chiếu bằng quy tắc hiện có, lưu và mở lại bản kính thiên văn. Hồi quy batch thực sự chạy OptimaMT cho hai câu ngoài quy tắc: phủ định cửa tàu “Đừng mở cửa cho đến khi tàu dừng lại.” giữ nghĩa; river bank vẫn sai chi tiết bờ sông (“Nước sông ngập tràn sau cơn mưa lớn.”). 8/10 câu còn lại khớp tham chiếu bằng quy tắc, gồm số đo, giờ và thuật ngữ; 7 tổ hợp quy tắc mới từ bộ hồi quy khác đạt và hai trường hợp từ chối đúng. Không đổi model, không công bố thêm cặp hoặc tỷ lệ chính xác tổng quát. Chưa xác minh thao tác sao chép từ YouTube live hay transcript tự động mọi link/playlist.
 
 ## Nối tiếp bài học từ playlist (2026-12-18)
 

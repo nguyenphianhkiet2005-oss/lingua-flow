@@ -57,6 +57,7 @@ export default function ListeningPracticePanel({ cues, lessonId, sourceLanguage,
   return <section className="content-card listening-practice" aria-label="Luyện nghe chép chính tả">
     <h2>Luyện nghe chép chính tả</h2>
     <p>Nghe một đoạn từ video hoặc âm thanh gốc, rồi nhập lời thoại. Phụ đề của LinguaFlow được ẩn trong lúc luyện; nếu video có phụ đề riêng, hãy tắt CC.</p>
+    {!cue && cues.some(item => item.origin === "pasted-start") && <p role="status">Bản chép lời chỉ có mốc bắt đầu. Hãy nhập SRT/VTT có mốc kết thúc chính xác để luyện nghe có kiểm tra đáp án.</p>}
     {availability === "none" ? <p role="status">Bài chỉ có văn bản, chưa có video hoặc âm thanh để luyện nghe. Hãy thêm tệp phát được trong tùy chọn video.</p>
       : availability === "loading" ? <p role="status">Đang kết nối trình phát…</p>
         : availability === "error" ? <p role="alert">Chưa thể phát âm thanh. Kiểm tra trình phát hoặc thử kết nối lại; không ghi nhận kết quả nghe.</p>
