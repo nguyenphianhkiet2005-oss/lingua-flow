@@ -1,7 +1,12 @@
 # Master Development Status
 
-**Updated:** 2026-12-21 (Interrupted backup import recovery)
+**Updated:** 2026-12-21 (Technical relation translation)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Dịch quan hệ kỹ thuật theo cấu trúc và clip mới (2026-12-21)
+
+- [Bảng đầu ra model thật và tham chiếu](reports/TECHNICAL-RELATIONS.md): 13 mẫu trước + 15 tổ hợp/đối chứng mới, OptimaMT và M2M100 q8 CPU. Thêm cấu trúc khép kín ghép chủ thể/hành động/tân ngữ, quá khứ/phủ định router, mật khẩu hết hạn theo số/đơn vị thời gian, switch kết nối thiết bị mạng và cấm ngắt kết nối trước/đến khi hoàn tất. 4 mẫu primary sai trước nay khớp tham chiếu; 11 mẫu ngoài quy tắc trước đạt 6 đúng nghĩa, 5 chỉ hiện gốc. 15 mẫu mới primary 12 khớp (10 cấu trúc kỹ thuật, giờ và gam theo quy tắc cũ), 1 công tắc đèn đúng nghĩa từ model, 2 ngoài cấu trúc bị chặn vì sai thuật ngữ. Alternate vẫn sai công tắc đèn, 12 khớp nhờ cấu trúc và 2 bị chặn. Không tính câu gốc là đúng, không dùng tỷ lệ mẫu nhỏ để công bố chất lượng chung; cấu trúc không phải lookup câu mẫu, không đoán phần ngoài phạm vi; kiểm tra thuật ngữ model chỉ là tín hiệu, không bảo đảm nghĩa. Không đổi model mặc định.
+- [CI 50869902135](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50869902135) đạt **130/130 Node**, lint, typegen/typecheck, diff, build, 3 Chromium scripts. WAV eSpeak tự tạo + SRT tự soạn: “The router did not forward a packet.” → “Bộ định tuyến đã không chuyển tiếp một gói tin.”; “The temporary password expires after 12 hours.” → “Mật khẩu tạm thời hết hạn sau 12 giờ.”. Cả phụ đề và Học câu khớp, lưu bàn phím, phát đoạn thực dừng đúng khoảng, reload giữ bản lưu và audio. Mobile dark/desktop light reduced motion, không tải model/POST ngoài ở clip cấu trúc. Hồi quy suy luận model thật (khóa riêng alternate đúng sau khi primary bị chặn), 11 câu cấu trúc cũ, không đoán 2 câu, sửa tay, cách ly cặp ngôn ngữ đạt. Chưa xác minh YouTube live mới/ASR hay dịch ngữ cảnh tổng quát. Tiếp tục ưu tiên link-first và dịch ngoài phạm vi.
 
 ## Khôi phục import gián đoạn (2026-12-21)
 

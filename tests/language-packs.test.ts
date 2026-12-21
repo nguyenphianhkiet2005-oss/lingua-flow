@@ -171,3 +171,19 @@ test("blocks observed omissions of cryptographic and electrical terms in both mo
   assert.equal(modelSemanticWarning("Keep the private key offline.", "Giữ khóa bí mật ngoại tuyến."), undefined);
   assert.equal(modelSemanticWarning("She kept the private letter.", "Cô ấy giữ bức thư riêng."), undefined);
 });
+
+test("flags dropped technical actions and terms from observed model drafts, not physical switches", async () => {
+ const { modelSemanticWarning } = await import("../src/lib/ai/local-translation.ts");
+ const records = [
+ ["The router did not forward the packet.","Bộ chỉ đường không chuyển hướng.","Bộ định tuyến đã không chuyển tiếp gói tin.","router"],
+ ["The password expires after 90 days.","Mật khẩu chỉ sau 90 ngày.","Mật khẩu hết hạn sau 90 ngày.","password"],
+ ["The switch is not connected to the router.","Công tắc không kết nối đến bộ định vị.","Bộ chuyển mạch không được kết nối với bộ định tuyến.","network switch"],
+ ["Do not disconnect the device before the update finishes.","Không bỏ chọn thiết bị trước khi cập nhật.","Đừng ngắt kết nối thiết bị trước khi bản cập nhật hoàn tất.","disconnect"],
+ ];
+ for(const [source, raw, reference, term] of records){
+   assert.match(modelSemanticWarning(source,raw)??"",new RegExp(term));
+   assert.equal(modelSemanticWarning(source,reference),undefined,source);
+ }
+ assert.equal(modelSemanticWarning("The switch controls the lamp.","Công tắc điều khiển đèn."),undefined);
+ assert.equal(modelSemanticWarning("The router sometimes forwards packets.","Router đôi khi chuyển tiếp gói tin."),undefined);
+});

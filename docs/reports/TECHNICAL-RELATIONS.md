@@ -1,0 +1,78 @@
+# Technical relations, fresh compositions and model audit (2026-12-21)
+
+Base 7b9229e5f4a42665724e7dd03dda163e6cb6d4ec (interrupted backup recovery already verified; Vercel succeeded). Verified candidate 5788ecb0e7a6331c8084d18b0497504d22b1e0b6, [CI 50869902135](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50869902135). Existing free OptimaMT/en-vi and Xenova/m2m100_418M q8 CPU, no new service or model. The reference column is authored; actual raw model output is separate from the app's candidate selection. Original-only is not translation success. 13 old samples from MODEL-FACT-AUDIT plus 15 fresh compositions/abstention controls, time and mass regressions. Some fresh examples are in the new grammar's intended scope, not statistically independent blind holdouts.
+
+## Output evidence
+
+| Model | Source | Reference | Actual raw | Candidate (rule preferred, otherwise checked model) |
+| --- | --- | --- | --- | --- |
+| OptimaMT/en-vi | The telescope uses a mirror. | Kính thiên văn sử dụng một tấm gương. | Kính thiên văn trong gương. | Kính thiên văn sử dụng một tấm gương. (structured) |
+| OptimaMT/en-vi | The train leaves at 7:15, not 7:50. | Tàu khởi hành lúc 7:15, không phải 7:50. | Tàu khởi hành lúc 7:15, không phải là 1 giờ 50. | Tàu khởi hành lúc 7:15, không phải 7:50. (structured) |
+| OptimaMT/en-vi | The router did not forward the packet. | Bộ định tuyến đã không chuyển tiếp gói tin. | Bộ chỉ đường không chuyển hướng. | Bộ định tuyến đã không chuyển tiếp gói tin. (structured) |
+| OptimaMT/en-vi | The server never sends private keys. | Máy chủ không bao giờ gửi khóa riêng. | Máy chủ không bao giờ cung cấp bí mật. | Original only (blocked) |
+| OptimaMT/en-vi | The seminar begins at 16:20, not 16:55. | Hội thảo bắt đầu lúc 16:20, không phải 16:55. | Cuộc hội thảo bắt đầu vào lúc 16:20, chứ không phải là 16 giờ 15. | Cuộc hội thảo bắt đầu vào lúc 16:20, không phải 16:55. (model) |
+| OptimaMT/en-vi | The motor draws 8 amperes, not 18 amperes. | Động cơ tiêu thụ dòng điện 8 ampe, không phải 18 ampe. | Động cơ kéo 8 con sóng, không phải 18 con. | Original only (blocked) |
+| OptimaMT/en-vi | The tank holds 24 liters of water. | Bồn chứa 24 lít nước. | Cái bể chứa 24 lít nước. | Cái bể chứa 24 lít nước. (model) |
+| OptimaMT/en-vi | The password expires after 90 days. | Mật khẩu hết hạn sau 90 ngày. | Mật khẩu chỉ sau 90 ngày. | Mật khẩu hết hạn sau 90 ngày. (structured) |
+| OptimaMT/en-vi | The technician replaced the faulty circuit breaker. | Kỹ thuật viên đã thay cầu dao bị hỏng. | Cái máy thay thế bộ phận. | Original only (blocked) |
+| OptimaMT/en-vi | The switch is not connected to the router. | Bộ chuyển mạch không được kết nối với bộ định tuyến. | Công tắc không kết nối đến bộ định vị. | Bộ chuyển mạch không được kết nối với bộ định tuyến. (structured) |
+| OptimaMT/en-vi | Do not disconnect the device before the update finishes. | Đừng ngắt kết nối thiết bị trước khi bản cập nhật hoàn tất. | Không bỏ chọn thiết bị trước khi cập nhật. | Đừng ngắt kết nối thiết bị trước khi bản cập nhật hoàn tất. (structured) |
+| OptimaMT/en-vi | The sample weighs 4.2 milligrams, not 42 milligrams. | Mẫu nặng 4,2 miligam, không phải 42 miligam. | Mẫu kích thước 4.2 mg, không phải 42 m. | Original only (blocked) |
+| OptimaMT/en-vi | The pump stopped at 11:40 p.m. | Máy bơm dừng lúc 23:40. | Máy bơm đã dừng lúc 11:40 chiều. | Original only (blocked) |
+| OptimaMT/en-vi | The router did not forward a packet. | Bộ định tuyến đã không chuyển tiếp một gói tin. | Bộ chỉ đường không chuyển một chữ. | Bộ định tuyến đã không chuyển tiếp một gói tin. (structured) |
+| OptimaMT/en-vi | The router forwarded the packets. | Bộ định tuyến đã chuyển tiếp các gói tin. | Các tuyến đường đã chuyển qua đường số. | Bộ định tuyến đã chuyển tiếp các gói tin. (structured) |
+| OptimaMT/en-vi | The router does not forward multicast packets. | Bộ định tuyến không chuyển tiếp các gói tin đa hướng. | Bộ chỉ đường không truyền cho người phát thanh. | Bộ định tuyến không chuyển tiếp các gói tin đa hướng. (structured) |
+| OptimaMT/en-vi | The temporary password expires after 12 hours. | Mật khẩu tạm thời hết hạn sau 12 giờ. | Mật khẩu mật khẩu máy phục vụ sau 12 giờ. | Mật khẩu tạm thời hết hạn sau 12 giờ. (structured) |
+| OptimaMT/en-vi | The password does not expire after 7 days. | Mật khẩu không hết hạn sau 7 ngày. | Mật khẩu không phải chỉ sau 7 ngày. | Mật khẩu không hết hạn sau 7 ngày. (structured) |
+| OptimaMT/en-vi | The password expires after 45 days. | Mật khẩu hết hạn sau 45 ngày. | Mật khẩu đã được mật khẩu sau 45 ngày. | Mật khẩu hết hạn sau 45 ngày. (structured) |
+| OptimaMT/en-vi | The network switch is connected to the router. | Bộ chuyển mạch được kết nối với bộ định tuyến. | Hệ thống mạng kết nối với thiết bị định vị. | Bộ chuyển mạch được kết nối với bộ định tuyến. (structured) |
+| OptimaMT/en-vi | The switch was not connected to the firewall. | Bộ chuyển mạch đã không được kết nối với tường lửa. | Công tắc không liên quan đến bức tường. | Bộ chuyển mạch đã không được kết nối với tường lửa. (structured) |
+| OptimaMT/en-vi | Do not disconnect the cable before the installation finishes. | Đừng ngắt kết nối cáp trước khi quá trình cài đặt hoàn tất. | Không được ngắt cáp trước khi cài đặt. | Đừng ngắt kết nối cáp trước khi quá trình cài đặt hoàn tất. (structured) |
+| OptimaMT/en-vi | Do not disconnect the device until the update finishes. | Đừng ngắt kết nối thiết bị cho đến khi bản cập nhật hoàn tất. | Không bỏ chọn thiết bị cho đến khi cập nhật. | Đừng ngắt kết nối thiết bị cho đến khi bản cập nhật hoàn tất. (structured) |
+| OptimaMT/en-vi | The switch controls the lamp. | Công tắc điều khiển đèn. | Cái công tắc điều khiển đèn. | Cái công tắc điều khiển đèn. (model) |
+| OptimaMT/en-vi | The router sometimes forwards multicast packets. | Bộ định tuyến đôi khi chuyển tiếp các gói tin đa hướng. | Các tuyến báo đôi khi thông qua các tin đồn. | Original only (blocked) |
+| OptimaMT/en-vi | The temporary password expires after 12 hours unless it is renewed. | Mật khẩu tạm thời hết hạn sau 12 giờ trừ khi được gia hạn. | Mật khẩu chữ ký tạm sau 12 giờ, trừ khi nó được tạo lại. | Original only (blocked) |
+| OptimaMT/en-vi | The train leaves at 6:12, not 6:42. | Tàu khởi hành lúc 6:12, không phải 6:42. | Con tàu có thể đi lúc 6:12, chứ không phải là 6.2. | Tàu khởi hành lúc 6:12, không phải 6:42. (structured) |
+| OptimaMT/en-vi | The sample contains 6.25 grams of salt. | Mẫu chứa 6,25 gam muối. | Mẫu này chứa 6.25 gram muối. | Mẫu chứa 6,25 gam muối. (structured) |
+| Xenova/m2m100_418M | The telescope uses a mirror. | Kính thiên văn sử dụng một tấm gương. | Các thiên văn học sử dụng gương. | Kính thiên văn sử dụng một tấm gương. (structured) |
+| Xenova/m2m100_418M | The train leaves at 7:15, not 7:50. | Tàu khởi hành lúc 7:15, không phải 7:50. | Chuyến tàu rời đi lúc 7:15 chứ không phải lúc 7:50. | Tàu khởi hành lúc 7:15, không phải 7:50. (structured) |
+| Xenova/m2m100_418M | The router did not forward the packet. | Bộ định tuyến đã không chuyển tiếp gói tin. | Router không đưa gói. | Bộ định tuyến đã không chuyển tiếp gói tin. (structured) |
+| Xenova/m2m100_418M | The server never sends private keys. | Máy chủ không bao giờ gửi khóa riêng. | Máy chủ không bao giờ gửi khóa riêng. | Máy chủ không bao giờ gửi khóa riêng. (model) |
+| Xenova/m2m100_418M | The seminar begins at 16:20, not 16:55. | Hội thảo bắt đầu lúc 16:20, không phải 16:55. | Hội thảo bắt đầu lúc 16:20, không phải lúc 16:55. | Hội thảo bắt đầu lúc 16:20, không phải lúc 16:55. (model) |
+| Xenova/m2m100_418M | The motor draws 8 amperes, not 18 amperes. | Động cơ tiêu thụ dòng điện 8 ampe, không phải 18 ampe. | Động cơ kéo 8 amper, không phải 18 amper. | Động cơ kéo 8 amper, không phải 18 amper. (model) |
+| Xenova/m2m100_418M | The tank holds 24 liters of water. | Bồn chứa 24 lít nước. | Hộp chứa 24 lít nước. | Hộp chứa 24 lít nước. (model) |
+| Xenova/m2m100_418M | The password expires after 90 days. | Mật khẩu hết hạn sau 90 ngày. | Mã số sẽ hết hạn sau 90 ngày. | Mật khẩu hết hạn sau 90 ngày. (structured) |
+| Xenova/m2m100_418M | The technician replaced the faulty circuit breaker. | Kỹ thuật viên đã thay cầu dao bị hỏng. | Kỹ thuật viên thay thế máy phá vỡ đường dây sai. | Original only (blocked) |
+| Xenova/m2m100_418M | The switch is not connected to the router. | Bộ chuyển mạch không được kết nối với bộ định tuyến. | Chuyển đổi không được kết nối với router. | Bộ chuyển mạch không được kết nối với bộ định tuyến. (structured) |
+| Xenova/m2m100_418M | Do not disconnect the device before the update finishes. | Đừng ngắt kết nối thiết bị trước khi bản cập nhật hoàn tất. | Đừng tắt thiết bị trước khi update kết thúc. | Đừng ngắt kết nối thiết bị trước khi bản cập nhật hoàn tất. (structured) |
+| Xenova/m2m100_418M | The sample weighs 4.2 milligrams, not 42 milligrams. | Mẫu nặng 4,2 miligam, không phải 42 miligam. | Nhóm này có trọng lượng 4,2 milligrams, không phải 42 milligrams. | Nhóm này có trọng lượng 4,2 milligrams, không phải 42 milligrams. (model) |
+| Xenova/m2m100_418M | The pump stopped at 11:40 p.m. | Máy bơm dừng lúc 23:40. | Bơm dừng lại lúc 11:40. | Original only (blocked) |
+| Xenova/m2m100_418M | The router did not forward a packet. | Bộ định tuyến đã không chuyển tiếp một gói tin. | Router không đưa ra một gói. | Bộ định tuyến đã không chuyển tiếp một gói tin. (structured) |
+| Xenova/m2m100_418M | The router forwarded the packets. | Bộ định tuyến đã chuyển tiếp các gói tin. | Router đã gửi gói. | Bộ định tuyến đã chuyển tiếp các gói tin. (structured) |
+| Xenova/m2m100_418M | The router does not forward multicast packets. | Bộ định tuyến không chuyển tiếp các gói tin đa hướng. | Router không chuyển giao các gói đa điểm. | Bộ định tuyến không chuyển tiếp các gói tin đa hướng. (structured) |
+| Xenova/m2m100_418M | The temporary password expires after 12 hours. | Mật khẩu tạm thời hết hạn sau 12 giờ. | Mã tạm thời hết hạn sau 12 giờ. | Mật khẩu tạm thời hết hạn sau 12 giờ. (structured) |
+| Xenova/m2m100_418M | The password does not expire after 7 days. | Mật khẩu không hết hạn sau 7 ngày. | Mã không hết hạn sau 7 ngày. | Mật khẩu không hết hạn sau 7 ngày. (structured) |
+| Xenova/m2m100_418M | The password expires after 45 days. | Mật khẩu hết hạn sau 45 ngày. | Mã số sẽ hết hạn sau 45 ngày. | Mật khẩu hết hạn sau 45 ngày. (structured) |
+| Xenova/m2m100_418M | The network switch is connected to the router. | Bộ chuyển mạch được kết nối với bộ định tuyến. | Mạng lưới chuyển đổi được kết nối với router. | Bộ chuyển mạch được kết nối với bộ định tuyến. (structured) |
+| Xenova/m2m100_418M | The switch was not connected to the firewall. | Bộ chuyển mạch đã không được kết nối với tường lửa. | Cửa đổi không được kết nối với firewall. | Bộ chuyển mạch đã không được kết nối với tường lửa. (structured) |
+| Xenova/m2m100_418M | Do not disconnect the cable before the installation finishes. | Đừng ngắt kết nối cáp trước khi quá trình cài đặt hoàn tất. | Đừng tắt cáp trước khi cài đặt kết thúc. | Đừng ngắt kết nối cáp trước khi quá trình cài đặt hoàn tất. (structured) |
+| Xenova/m2m100_418M | Do not disconnect the device until the update finishes. | Đừng ngắt kết nối thiết bị cho đến khi bản cập nhật hoàn tất. | Đừng tắt thiết bị cho đến khi cập nhật kết thúc. | Đừng ngắt kết nối thiết bị cho đến khi bản cập nhật hoàn tất. (structured) |
+| Xenova/m2m100_418M | The switch controls the lamp. | Công tắc điều khiển đèn. | Chuyển đổi điều khiển đèn. | Chuyển đổi điều khiển đèn. (model) |
+| Xenova/m2m100_418M | The router sometimes forwards multicast packets. | Bộ định tuyến đôi khi chuyển tiếp các gói tin đa hướng. | Router đôi khi tiến về phía trước các gói đa chiều. | Original only (blocked) |
+| Xenova/m2m100_418M | The temporary password expires after 12 hours unless it is renewed. | Mật khẩu tạm thời hết hạn sau 12 giờ trừ khi được gia hạn. | Mã tạm thời sẽ hết hạn sau 12 giờ trừ khi nó được đổi mới. | Original only (blocked) |
+| Xenova/m2m100_418M | The train leaves at 6:12, not 6:42. | Tàu khởi hành lúc 6:12, không phải 6:42. | Chuyến tàu rời đi lúc 6:12, không phải lúc 6:42. | Tàu khởi hành lúc 6:12, không phải 6:42. (structured) |
+| Xenova/m2m100_418M | The sample contains 6.25 grams of salt. | Mẫu chứa 6,25 gam muối. | Mẫu chứa 6,25 gram muối. | Mẫu chứa 6,25 gam muối. (structured) |
+
+## Interpretation
+
+- Previous primary 11 non-rule examples: 4 previously mistranslated technical relations now exact with bounded compositional rules (router past negative; password duration; network switch connection; prohibition before update completion). The previous seminar and tank remain meaning-equivalent; five wrong cases remain blocked. Two previous regression cues remain exact. Thus 6/11 meaning-equivalent, 5 original-only, no displayed wrong in *this selected set*, not a general quality figure.
+- Fresh 15: 10 new technical compositions match reference exactly (both evaluated rule-selection paths), plus new clock and mass values match via existing rules. Primary physical switch/lamp preserved meaning without a rule; router with "sometimes" and conditional password renewal fail raw and are blocked. Thus 12 exact + 1 equivalent + 2 original-only (not 15 successes). Alternate physical switch is wrong ("Chuyển đổi điều khiển đèn.") and passes; two extra-clause cases blocked, 12 exact via rules. Do not default to alternate or claim arbitrary context solved.
+- Closed whole-sentence construction of known technical subjects, verbs, objects, past/negative aspect, explicit duration units, connected-to network device, and before/until completion. No exact-sentence lookup added. Context “switch” is only disambiguated in the narrow network connection construction; distinct physical switch example abstains. Extra clauses, unknown modifiers, unsupported objects or languages abstain. Shared model-draft omission checks for router/forward/packets, network switch, password expiry and disconnect warn on missing signals, not validation of syntax/negation or full semantics; can miss wrong and reject valid phrasing. Existing learner-edited answers not automatically overwritten. No default model change.
+- The optional alternate's raw motor verb, tank noun and milligram subject remain inaccurate. General cross-sentence context, broader technical and other language quality remain incomplete.
+
+## Actual learner path
+
+Original eSpeak speech WAV, authored SRT, no ASR/YouTube. Chromium mobile 390px dark reduced-motion; new router-packet and temporary-password lines both render English + exact Vietnamese reference in subtitle and direct Học câu. Keyboard saves rule answer, real bounded playback pauses at 6.535097 s (within cue-end tolerance), reload retains translated answer and media. Desktop 1280px light and no overflow; no model download/dialog or external POST for structured clip.
+Actual previous local model inference regression (private key wrong primary blocked, M2M100 exact saved, motor untranslated, real clip/reload) passes. Earlier 11 grammar outputs, 2 abstentions, no model request, keyboard, save/reload/manual override, French isolation and responsive regression pass. Node 130/130, lint, Next typegen/typecheck, diff check, build and three Chromium scripts passed. [Job logs](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50869902135/job/157013725594).
+
+Next: return to link-only learning and validate provider-independent authorized sources/live paths, or fresh out-of-grammar model evaluation; do not count this sample grammar coverage as complete general translation. No new live arbitrary YouTube verification.

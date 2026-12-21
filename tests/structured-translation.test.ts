@@ -33,7 +33,7 @@ test("abstains on extra words, ambiguity, other tenses, questions, unknown termi
  for (const source of [
  "The firewall sometimes blocks incoming connections.", "The firewall blocks incoming connections?",
  "The firewall does not block all incoming connections.", "The firewall does not blocks incoming connections.",
- "The router forwarded packets between networks.", "The server should accept incoming connections.",
+ "The router had forwarded packets between networks.", "The server should accept incoming connections.",
  "The telescope uses a mirror", "The telescope uses a mirror. The lens is broken.",
  "The sample contains -1.5 grams of salt.", "The sample contains 1.5 grams of salt and sugar.",
  "The parcel weighs 2.5 kilograms, not 2.5.", "The pump operates at 12:05, not 12:05.",
@@ -81,4 +81,56 @@ test("saved study answers reuse only exact source and pair, rejecting blocked ol
  assert.equal(usableSavedStudyAnswer({...wrong,translationOrigin:"learner"},wrong.sourceText,"English","Vietnamese"),wrong.translation);
  const french:SavedSentence={...saved,targetLanguage:"French",translation:"Le train part à 7 h 15, pas à 7 h 50."};
  assert.equal(usableSavedStudyAnswer(french,french.sourceText,"English","French"),french.translation);
+});
+
+test("composes technical relations across tense, negation, quantity and event without matching extra clauses", () => {
+ const added = [
+  [
+    "The router did not forward a packet.",
+    "Bộ định tuyến đã không chuyển tiếp một gói tin."
+  ],
+  [
+    "The router forwarded the packets.",
+    "Bộ định tuyến đã chuyển tiếp các gói tin."
+  ],
+  [
+    "The router does not forward multicast packets.",
+    "Bộ định tuyến không chuyển tiếp các gói tin đa hướng."
+  ],
+  [
+    "The temporary password expires after 12 hours.",
+    "Mật khẩu tạm thời hết hạn sau 12 giờ."
+  ],
+  [
+    "The password does not expire after 7 days.",
+    "Mật khẩu không hết hạn sau 7 ngày."
+  ],
+  [
+    "The password expires after 45 days.",
+    "Mật khẩu hết hạn sau 45 ngày."
+  ],
+  [
+    "The network switch is connected to the router.",
+    "Bộ chuyển mạch được kết nối với bộ định tuyến."
+  ],
+  [
+    "The switch was not connected to the firewall.",
+    "Bộ chuyển mạch đã không được kết nối với tường lửa."
+  ],
+  [
+    "Do not disconnect the cable before the installation finishes.",
+    "Đừng ngắt kết nối cáp trước khi quá trình cài đặt hoàn tất."
+  ],
+  [
+    "Do not disconnect the device until the update finishes.",
+    "Đừng ngắt kết nối thiết bị cho đến khi bản cập nhật hoàn tất."
+  ]
+];
+ for (const [source, expected] of added) {
+  assert.equal(translateStructuredSentence(source,"English","Vietnamese")?.translation,expected,source);
+  assert(preservesSubtitleFacts(source,expected),source);
+ }
+ for(const source of ["The switch controls the lamp.","The router sometimes forwards multicast packets.","The temporary password expires after 12 hours unless it is renewed.","The switch is connected to the lamp.","The password expires after 12 hours and 30 minutes.","Do not disconnect the device before the update starts.","The router didn't forwarded the packet.","Do not disconnect the power cable before the update finishes."]) {
+  assert.equal(translateStructuredSentence(source,"English","Vietnamese"),undefined,source);
+ }
 });

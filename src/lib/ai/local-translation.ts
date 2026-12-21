@@ -159,6 +159,10 @@ export function preservesSubtitleFacts(source: string, translation: string): boo
 // These checks do not prove meaning or reject learner-authored paraphrases. The
 // accepted variants are practical signals only; display the source when absent.
 const semanticChecks: readonly { source: RegExp; target: RegExp; term: string; meaning: string }[] = [
+  { source: /\brouter\b[^.!?]*\bforward(?:s|ed|ing)?\b[^.!?]*\bpackets?\b/i, target: /^(?=[\s\S]*(?:bộ\s+định\s+tuyến|router))(?=[\s\S]*(?:chuyển\s+tiếp|forward))(?=[\s\S]*(?:gói\s+tin|packet))/iu, term: "router / forward packets", meaning: "bộ định tuyến / chuyển tiếp gói tin" },
+  { source: /\b(?:network\s+)?switch\b[^.!?]*\bconnected\s+to\s+(?:the\s+)?(?:router|firewall|server)\b/i, target: /(?:bộ|thiết bị)\s+chuyển\s+mạch|network\s+switch|switch\s+mạng/iu, term: "network switch", meaning: "bộ chuyển mạch mạng" },
+  { source: /\bpassword\b[^.!?]*\bexpire(?:s|d)?\b/i, target: /^(?=[\s\S]*(?:mật\s+khẩu|password))(?=[\s\S]*(?:hết\s+hạn|hết\s+hiệu\s+lực|không\s+còn\s+hiệu\s+lực|expire))/iu, term: "password expiry", meaning: "mật khẩu hết hạn" },
+  { source: /\b(?:do not|don't)\s+disconnect\s+(?:the\s+)?(?:device|(?:network\s+|usb\s+)?cable)\b[^.!?]*\b(?:before|until)\b/i, target: /ngắt\s+kết\s+nối|ngắt\s+liên\s+kết|rút\s+(?:dây\s+)?cáp|tháo\s+(?:dây\s+)?cáp/iu, term: "disconnect", meaning: "ngắt kết nối / rút cáp" },
   { source: /\bprivate keys?\b/i, target: /kh[oó]a\s+(?:riêng|bí mật)|(?:^|[^\p{L}])private keys?(?!\p{L})/iu, term: "private key", meaning: "khóa riêng" },
   { source: /\bcircuit breakers?\b/i, target: /cầu\s+dao|(?:áp|ap)tomat|aptomat|(?:bộ|thiết bị|máy)\s+(?:ngắt|cắt)\s+mạch|circuit breaker/iu, term: "circuit breaker", meaning: "cầu dao, bộ ngắt mạch" },
   { source: /\briver banks?\b/i, target: /(?:bờ|ven|mép|bãi)\s+(?:con\s+)?sông|river bank/iu, term: "river bank", meaning: "bờ sông" },

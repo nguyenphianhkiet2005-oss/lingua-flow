@@ -2,6 +2,11 @@
 
 Updated: 2026-12-21
 
+## Technical relation translation and fresh learner clip (2026-12-21)
+
+- [Actual CPU outputs and references](docs/reports/TECHNICAL-RELATIONS.md): 13 prior + 15 fresh sample compositions/controls, existing OptimaMT and M2M100 q8. Closed whole-sentence construction for router past/negative forwarding, password expiry with explicit duration, network switch connection, and negative disconnect-before/until completion. Four previously wrong primary technical examples now exact; previous 11 non-rule set 6 meaning-equivalent, 5 original-only. Fresh primary 12 exact (10 new technical + 2 old grammar clock/mass), one physical-switch equivalent, two out-of-grammar wrong raw blocked. Alternate physical switch still wrong, 12 exact selected via rules, two blocked. Not a blind evaluation or general accuracy score; no default model change. Model omission checks guard technical signals only, not full meaning.
+- [CI 50869902135](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50869902135) 130/130 Node, lint, typegen/typecheck, diff, build and 3 Chromium scripts pass. New original WAV with authored SRT: both new technical subtitle and Học câu match exact references; keyboard save, actual bounded playback and reload retained media/answer; 390px dark/1280px light reduced-motion, no model download or external POST in structured clip. Prior real-model primary refusal/alternate recovery and old grammar/learner edit/pair isolation regressions pass. Not live YouTube or ASR. Return to link-first and broader context; no paid service.
+
 ## Interrupted backup import recovery (2026-12-21)
 
 - Portable transcript runtime marks exact validated metadata from its own import. If lesson-index write fails after cues commit, retry can attach only the identical untouched imported runtime; no overwriting/deleting existing lessons, media or other orphan runtimes. Learning-data replacement now awaits both local snapshot and one mirror transaction with migration markers; caught failure restores snapshots written by this attempt, incomplete/uncertain status explicit. Successful replacement still requires confirmation; partial new transcript can remain and is skipped on retry. Old v1 supported. No ACID claim across storage/browser crash/tabs or unrecoverable storage errors.
