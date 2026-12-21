@@ -187,3 +187,13 @@ test("paste rejects invalid clocks, missing or duplicate boundaries and untimed 
     ["00:00:01,000 --> 00:00:02,000\nExample", "0:10"], ["0:01\n" + "x".repeat(4001), "0:10"],
   ]) assert.equal(parsePastedTranscript(text, end).ok, false, text.slice(0, 50));
 });
+
+test("caption language decisions never guess missing, unsupported or ambiguous tags", async () => {
+  const { resolveCaptionLanguage } = await import("../src/lib/media/caption-language.ts");
+  for (const [tag, expected] of [["en-US", "English"], ["FR-ca", "French"], ["zh-Hant-TW", "Chinese (Traditional)"], ["zh-Hans", "Chinese (Simplified)"], ["vi", "Vietnamese"]]) {
+    assert.equal(resolveCaptionLanguage(tag), expected);
+  }
+  for (const tag of [undefined, null, "", "unknown", "pt-BR", "zh", "zh-MO", "en<script>", "constructor", 1]) {
+    assert.equal(resolveCaptionLanguage(tag), undefined);
+  }
+});

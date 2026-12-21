@@ -1,7 +1,12 @@
 # Master Development Status
 
-**Updated:** 2026-12-21 (Technical relation translation)
+**Updated:** 2026-12-21 (Caption language choice)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Xác nhận đúng ngôn ngữ phụ đề từ link (2026-12-21)
+
+- Tìm bài cache theo đúng cả ngôn ngữ nguồn và đích. Khi nguồn khác ngôn ngữ học, hiển thị cặp thật và chỉ mở sau xác nhận, hoặc chuyển sang tệp/bản chép lời có quyền; đổi link/cặp/lựa chọn playlist hủy xác nhận cũ. Không đoán tag thiếu/không hỗ trợ/mơ hồ, không tự đổi tùy chọn ngôn ngữ, không ghi đè bài khác. Lượt CI đầu phát hiện mở nhầm bài tiếng Anh sau khi chuyển nhanh sang tiếng Pháp; bảo vệ snapshot đã sửa khỏi hydration bất đồng bộ và dùng pending mirror hiện có cho settings.
+- [CI 50881193694](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50881193694) đạt **131/131 Node**, lint, typegen/typecheck, diff, build, 4 Chromium scripts. NASA live 82 đoạn: xác nhận từ French → English, lưu/reload, từ chối bài cache khác nguồn, nhập SRT French tự soạn, mở lại đúng 2 cặp không gọi lại API, tag thiếu fixture bị chặn. 390px dark/1280px light/reduced motion, bàn phím; hồi quy playlist fixture và fallback, cả 3 nguồn NASA live 82/41/42 đoạn. [Bằng chứng](reports/CAPTION-LANGUAGE.md). Không phải phụ đề tiếng Pháp của NASA hoặc YouTube playback live; chưa xác minh thêm model/ASR hay mọi link. Không thêm dịch vụ. Tiếp tục ưu tiên caption/link-first và dịch ngữ cảnh ngoài phạm vi quy tắc.
 
 ## Dịch quan hệ kỹ thuật theo cấu trúc và clip mới (2026-12-21)
 

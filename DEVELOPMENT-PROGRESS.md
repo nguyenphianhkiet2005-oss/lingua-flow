@@ -2,6 +2,11 @@
 
 Updated: 2026-12-21
 
+## Explicit caption language and exact cached lesson pairs (2026-12-21)
+
+- Paste URL searches exact source/target cache; alternate or detected different source requires explicit confirmation, or existing file/transcript/audio recovery. Unsupported/missing/ambiguous language is not guessed. Pair/link/playlist changes invalidate a pending choice. No overwrite of existing lessons or automatic language preference change. First candidate exposed fast pair changes reopening wrong lesson; guard asynchronous hydration against changed local snapshot and use existing pending mirror for settings.
+- [CI 50881193694](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50881193694): **131/131 Node**, lint, typegen/typecheck, diff, build, four Chromium scripts. Live NASA 82 cues with mismatch confirmation, reload, cached alternative, authored French SRT as separate lesson, exact-pair cached reopens, missing-language synthetic response rejected. Keyboard, 390px dark/1280px light/reduced motion; playlist and file fallback fixtures; 3 live NASA caption sources 82/41/42. [Evidence](docs/reports/CAPTION-LANGUAGE.md). No new model/ASR verification or general YouTube playback claim, no paid service.
+
 ## Technical relation translation and fresh learner clip (2026-12-21)
 
 - [Actual CPU outputs and references](docs/reports/TECHNICAL-RELATIONS.md): 13 prior + 15 fresh sample compositions/controls, existing OptimaMT and M2M100 q8. Closed whole-sentence construction for router past/negative forwarding, password expiry with explicit duration, network switch connection, and negative disconnect-before/until completion. Four previously wrong primary technical examples now exact; previous 11 non-rule set 6 meaning-equivalent, 5 original-only. Fresh primary 12 exact (10 new technical + 2 old grammar clock/mass), one physical-switch equivalent, two out-of-grammar wrong raw blocked. Alternate physical switch still wrong, 12 exact selected via rules, two blocked. Not a blind evaluation or general accuracy score; no default model change. Model omission checks guard technical signals only, not full meaning.
