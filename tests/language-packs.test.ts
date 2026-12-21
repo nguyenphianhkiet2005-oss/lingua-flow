@@ -137,3 +137,37 @@ test("detects missing terms observed in real model output without claiming full 
   assert.equal(modelSemanticWarning("The river banks were muddy.", "Ven sông lầy lội."), undefined);
   assert.equal(modelSemanticWarning("The battery contains no mercury.", "Pin không chứa Hg."), undefined);
 });
+
+test("rejects actual missing ampere and milligram units, including a rejected amount", () => {
+  const motor = "The motor draws 8 amperes, not 18 amperes.";
+  assert.equal(preservesSubtitleFacts(motor, "Động cơ kéo 8 con sóng, không phải 18 con."), false);
+  assert.equal(preservesSubtitleFacts(motor, "Động cơ kéo 8 amper, không phải 18 amper."), true);
+  assert.equal(preservesSubtitleFacts(motor, "Động cơ dùng 8 A hoặc 18 A."), false);
+  const sample = "The sample weighs 4.2 milligrams, not 42 milligrams.";
+  assert.equal(preservesSubtitleFacts(sample, "Mẫu kích thước 4.2 mg, không phải 42 m."), false);
+  assert.equal(preservesSubtitleFacts(sample, "Mẫu nặng 4,2 miligam, không phải 42 miligam."), true);
+  assert.equal(preservesSubtitleFacts("The fuse is rated at 15 amps.", "Cầu chì định mức 15 mg."), false);
+  assert.equal(preservesSubtitleFacts("The fuse is rated at 15 amps.", "Cầu chì định mức 15 A."), true);
+  assert.equal(preservesSubtitleFacts("Take 3mg per sample.", "Lấy 3 mg mỗi mẫu."), true);
+  assert.equal(preservesSubtitleFacts("Take 3mg per sample.", "Lấy 30 mg mỗi mẫu."), false);
+  assert.equal(preservesSubtitleFacts("Give item 8 a name.", "Đặt tên cho mục 8."), true);
+});
+
+test("rejects an impossible Vietnamese time of day observed in the model audit", () => {
+  const source = "The pump stopped at 11:40 p.m.";
+  assert.equal(preservesSubtitleFacts(source, "Máy bơm đã dừng lúc 11:40 chiều."), false);
+  assert.equal(preservesSubtitleFacts(source, "Máy bơm đã dừng lúc 11:40 đêm."), true);
+  assert.equal(preservesSubtitleFacts(source, "Máy bơm đã dừng lúc 23:40."), true);
+  assert.equal(preservesSubtitleFacts("The class starts at 2:15 p.m.", "Lớp bắt đầu lúc 2:15 chiều."), true);
+});
+
+test("blocks observed omissions of cryptographic and electrical terms in both models", async () => {
+  const { modelSemanticWarning } = await import("../src/lib/ai/local-translation.ts");
+  const source = "The server never sends private keys.";
+  assert.match(modelSemanticWarning(source, "Máy chủ không bao giờ cung cấp bí mật.") ?? "", /private key/);
+  assert.equal(checkAlternateTranslation(source, "Máy chủ không bao giờ gửi khóa riêng."), "Máy chủ không bao giờ gửi khóa riêng.");
+  assert.match(modelSemanticWarning("The technician replaced the faulty circuit breaker.", "Cái máy thay thế bộ phận.") ?? "", /circuit breaker/);
+  assert.equal(modelSemanticWarning("Turn off the circuit breaker.", "Tắt bộ ngắt mạch."), undefined);
+  assert.equal(modelSemanticWarning("Keep the private key offline.", "Giữ khóa bí mật ngoại tuyến."), undefined);
+  assert.equal(modelSemanticWarning("She kept the private letter.", "Cô ấy giữ bức thư riêng."), undefined);
+});

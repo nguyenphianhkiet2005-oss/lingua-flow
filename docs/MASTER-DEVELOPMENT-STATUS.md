@@ -1,7 +1,12 @@
 # Master Development Status
 
-**Updated:** 2026-12-21 (Portable transcript backup)
+**Updated:** 2026-12-21 (Local-model technical fact audit)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Đối chiếu mô hình Anh–Việt ngoài quy tắc (2026-12-21)
+
+- [Đầu ra thật và tham chiếu](reports/MODEL-FACT-AUDIT.md): 2 mẫu hồi quy, 11 mẫu mới với OptimaMT và M2M100 q8 chạy CPU. Primary đúng nghĩa 2/11 mẫu mới; chặn 5 bản sai trước đây (khóa riêng, dòng điện, cầu dao, miligam, thời điểm 11:40 p.m.), vẫn còn 4 sai (router/chuyển tiếp, mật khẩu hết hạn, switch/router, ngắt kết nối). Hai hồi quy khớp tham chiếu theo quy tắc cũ. M2M100 cho đúng câu khóa riêng; giữ dòng điện nhưng câu chưa tự nhiên, sai chủ thể câu miligam. Không tính hiện câu gốc là đúng dịch. Thêm kiểm tra dữ kiện và thuật ngữ chung, không hardcode câu mới, không đổi engine mặc định và không kết luận độ chính xác tổng quát.
+- [CI ứng viên](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50847042328) đạt **128/128 Node**, lint, typegen/typecheck, diff, build, hai Chromium scripts. Audio eSpeak tự tạo thực sự phát, SRT tự soạn (không ASR): hai dòng sai primary giữ gốc với cảnh báo, Học câu có lỗi rõ, M2M100 chọn rõ ràng cho đúng khóa riêng, lưu và phát đoạn đúng khoảng, reload giữ bản dịch và audio; dòng dòng điện vẫn chỉ hiện gốc. Hồi quy có sửa tay, bản mô hình cũ không vào ôn tập, cách ly cặp, bàn phím, 390px dark/1280px light reduced motion, không POST ra ngoài. Chưa test YouTube live mới. Cần tiếp tục lỗi ngữ nghĩa còn lại và thử câu mới, chưa đạt toàn bộ đặc tả.
 
 ## Sao lưu và khôi phục bài phụ đề trên thiết bị (2026-12-21)
 

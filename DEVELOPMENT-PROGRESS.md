@@ -2,6 +2,11 @@
 
 Updated: 2026-12-21
 
+## Local-model technical fact audit and learner recovery (2026-12-21)
+
+- [Actual CPU model comparison](docs/reports/MODEL-FACT-AUDIT.md): 11 new non-rule holdouts + 2 regression, existing OptimaMT and M2M100 q8. Primary preserves meaning on 2 new examples, 5 previously wrong now blocked, 4 still wrong; exact regression remains. Alternate private key exact, motor unit retained but awkward and milligram subject still wrong. General targeted safeguards for explicit current/milligram amount and contrast, time of day, private key and circuit breaker; no exact-sentence patch or engine replacement. Original-only is not translation success.
+- [Candidate CI](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50847042328) 128/128 Node, lint, Next typegen/typecheck, diff, build and two Chromium scripts pass. Actual original speech WAV and authored SRT: both inaccurate primary cues stay original-only, direct tutor warning, explicit alternate exact private key, save, actual bounded playback, persisted after reload, second cue remains untranslated. Regression includes legacy model warning, pair isolation, keyboard, dark mobile/light desktop/reduced motion, no external POST. Not live YouTube or ASR. Next: remaining technical/semantic failures and fresh holdouts, backup storage failure.
+
 ## Portable transcript backup and new original clip (2026-12-21)
 
 - Optional v1 transcript section in JSON export/import retains lesson/cue identities, timestamps, origins, source metadata, language pair and separately exported saved study answers. Existing lessons and orphan runtime IDs never overwritten; existing learning-data replacement explicitly confirmed, old exports remain supported. Media blobs, model packs and generated translation cache excluded. Restored local transcript remains readable without audio; listening unavailable. Partial localStorage failure can leave an orphan runtime; quota failure not exercised, not a complete media backup.
