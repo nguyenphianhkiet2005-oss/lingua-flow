@@ -51,7 +51,7 @@ try {
  await page.locator('input[type=file][accept=".srt,.vtt,text/vtt,application/x-subrip"]').first().setInputFiles({name:'fact-audit.srt',mimeType:'application/x-subrip',buffer:Buffer.from(subtitle)});
  const rows=page.locator('button.transcript-item');
  const batch=page.getByRole('region',{name:'Dịch toàn bộ phụ đề'});
- await batch.getByRole('button',{name:'Dịch các đoạn còn lại',exact:true}).click();
+ await batch.getByRole('button',{name:'Dịch toàn bộ',exact:true}).click();
  await batch.getByText('0/2 đoạn có bản dịch · 2 cần chỉnh · 0 chưa dịch',{exact:true}).waitFor({timeout:180000});
  for(let i=0;i<2;i++){
    assert.equal(await rows.nth(i).locator('.transcript-translation').count(),0);
