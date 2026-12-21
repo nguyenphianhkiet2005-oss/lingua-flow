@@ -7,8 +7,32 @@ export const nasaMoonLesson = {
   captionsSrtUrl: "https://assets.science.nasa.gov/content/dam/science/cds/svs/a010000/a014300/a014383/LRODiscoveries_CAPTIONS-en_US.srt",
 };
 
+const osirisInterviewPage = "https://science.nasa.gov/svs/osiris-rex-social-media-interviews/";
+const osirisInterviewAssets = "https://assets.science.nasa.gov/content/dam/science/cds/svs/a010000/a013200/a013207/";
+
+// Two separate NASA/GSFC scientist interviews on the same publisher page.
+// Match by the exact YouTube ID, never by the shared article URL.
+export const nasaBennuFirstSight = {
+  videoId: "EI9vWvtl9lA",
+  title: "OSIRIS-REx: Amy Simon on First Seeing Bennu",
+  publisher: "NASA Goddard Space Flight Center",
+  sourceUrl: osirisInterviewPage,
+  captionsUrl: osirisInterviewAssets + "amy_first_sight-en_US.vtt",
+  captionsSrtUrl: osirisInterviewAssets + "amy_first_sight-en_US.srt",
+};
+export const nasaBennuSpectrometers = {
+  videoId: "HOWy7EY4sHs",
+  title: "OSIRIS-REx: Amy Simon on Two Spectrometers",
+  publisher: "NASA Goddard Space Flight Center",
+  sourceUrl: osirisInterviewPage,
+  captionsUrl: osirisInterviewAssets + "amy_two_spectrometers-en_US.vtt",
+  captionsSrtUrl: osirisInterviewAssets + "amy_two_spectrometers-en_US.srt",
+};
+
 export const publisherLessons = [
   nasaMoonLesson,
+  nasaBennuFirstSight,
+  nasaBennuSpectrometers,
   {
     videoId: "eigL8om7ulM",
     title: "Roadmap to the Moon: LRO to Artemis",
@@ -30,12 +54,13 @@ export const publisherLessons = [
 // Only the specific publisher-hosted edition listed alongside the matching
 // YouTube video and timed captions on its official page. Never proxy user URLs.
 export function findPublisherPlayback(videoId: string) {
-  if (videoId !== nasaMoonLesson.videoId) return undefined;
-  return {
-    sourceUrl: nasaMoonLesson.sourceUrl,
-    title: nasaMoonLesson.title,
-    mediaUrl: "https://assets.science.nasa.gov/content/dam/science/cds/svs/a010000/a014300/a014383/14383_LunarDiscoveriesLRO_YouTubeHD.webm",
-  };
+  const approved = [
+    { lesson: nasaMoonLesson, mediaUrl: "https://assets.science.nasa.gov/content/dam/science/cds/svs/a010000/a014300/a014383/14383_LunarDiscoveriesLRO_YouTubeHD.webm" },
+    { lesson: nasaBennuFirstSight, mediaUrl: osirisInterviewAssets + "13207_Amy_Simon_First_Sights.webm" },
+    { lesson: nasaBennuSpectrometers, mediaUrl: osirisInterviewAssets + "13207_Amy_Simon_Spectrometers.webm" },
+  ].find(entry => entry.lesson.videoId === videoId);
+  if (!approved) return undefined;
+  return { sourceUrl: approved.lesson.sourceUrl, title: approved.lesson.title, mediaUrl: approved.mediaUrl };
 }
 
 export function findPublisherLesson(videoId: string) {

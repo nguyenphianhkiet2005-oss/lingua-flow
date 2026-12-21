@@ -5,7 +5,7 @@ import { adjacentSubtitleContext, buildCompleteSentenceContext } from "../src/li
 import { listeningCues } from "../src/lib/media/listening-practice.ts";
 import { readSubtitleImport } from "../src/lib/media/subtitle-import.ts";
 import { loadPublisherCaptions } from "../src/lib/media/publisher-captions.ts";
-import { findPublisherLesson, nasaMoonLesson, publisherLessons } from "../src/lib/media/publisher-lessons.ts";
+import { findPublisherLesson, findPublisherPlayback, nasaBennuFirstSight, nasaBennuSpectrometers, nasaMoonLesson, publisherLessons } from "../src/lib/media/publisher-lessons.ts";
 import { adjacentPlaylistEntry, matchesPlaylistLesson, readPlaylistSession, selectPlaylistEntry } from "../src/lib/media/playlist-session.ts";
 import { MAX_LOCAL_VIDEO_BYTES, parseYouTubePlaylistUrl, parseYouTubeVideoPlaylistUrl, parseYouTubeUrl, readYouTubePlaylistSelection, validateLocalVideoFile } from "../src/lib/media/source.ts";
 
@@ -120,6 +120,20 @@ test("publisher catalog points only to the migrated official NASA pages and capt
     assert.equal(new URL(lesson.captionsUrl).hostname, "assets.science.nasa.gov");
     assert.equal(lesson.captionsUrl.replace(/\.vtt$/, ".srt"), lesson.captionsSrtUrl);
     assert.match(lesson.captionsUrl, /-en_US\.vtt$/);
+  }
+});
+
+test("separate NASA interviews sharing a page retain exact caption and playback identity", () => {
+  const first = findPublisherLesson("EI9vWvtl9lA");
+  const second = findPublisherLesson("HOWy7EY4sHs");
+  assert.equal(first, nasaBennuFirstSight);
+  assert.equal(second, nasaBennuSpectrometers);
+  assert.equal(first?.sourceUrl, second?.sourceUrl);
+  assert.notEqual(first?.captionsUrl, second?.captionsUrl);
+  assert.match(findPublisherPlayback("EI9vWvtl9lA")?.mediaUrl ?? "", /13207_Amy_Simon_First_Sights\.webm$/);
+  assert.match(findPublisherPlayback("HOWy7EY4sHs")?.mediaUrl ?? "", /13207_Amy_Simon_Spectrometers\.webm$/);
+  for (const id of ["eigL8om7ulM", "ncd11lvOhZo", "yrE0fEEChu4", first?.sourceUrl ?? ""]) {
+    assert.equal(findPublisherPlayback(id), undefined);
   }
 });
 

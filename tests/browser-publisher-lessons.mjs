@@ -8,6 +8,8 @@ const videos = [
   ['vUQAc0RYjzc', 'https://science.nasa.gov/svs/how-nasa-unlocks-the-moons-mysteries/'],
   ['eigL8om7ulM', 'https://science.nasa.gov/svs/roadmap-to-the-moon-lro-to-artemis/'],
   ['ncd11lvOhZo', 'https://science.nasa.gov/svs/how-astronauts-will-observe-the-moon-with-artemis-ii/'],
+  ['EI9vWvtl9lA', 'https://science.nasa.gov/svs/osiris-rex-social-media-interviews/'],
+  ['HOWy7EY4sHs', 'https://science.nasa.gov/svs/osiris-rex-social-media-interviews/'],
 ];
 const browser = await chromium.launch({headless:true});
 try {
