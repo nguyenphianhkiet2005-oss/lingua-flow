@@ -21,10 +21,11 @@ jobs:
       - run: npm run lint
       - run: npx next typegen && npx tsc --noEmit --incremental false && git diff --check HEAD^ HEAD
       - run: npm run build
-      - run: sudo apt-get update && sudo apt-get install -y espeak && npm install --no-save --package-lock=false playwright@1.55.0 && npx playwright install --with-deps chromium
+      - run: sudo apt-get update && sudo apt-get install -y espeak && npm install --no-save --package-lock=false playwright@1.55.0 esbuild@0.25.12 && npx playwright install --with-deps chromium
       - run: node --experimental-strip-types scripts/benchmark-envit5-browser.mjs
       - run: |
           npm run start -- --hostname 127.0.0.1 > /tmp/linguaflow.log 2>&1 &
           for i in {1..40}; do curl -fsS http://127.0.0.1:3000/learn >/dev/null && break; sleep 2; done
           export LINGUAFLOW_TEST_URL=http://127.0.0.1:3000
           node tests/browser-contextual-model-recovery.mjs
+          node tests/browser-clock-period-recovery.mjs

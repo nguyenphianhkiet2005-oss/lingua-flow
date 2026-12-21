@@ -2,17 +2,20 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile, readdir } from 'node:fs/promises';
+import { build } from 'esbuild';
 import { resolve, basename, extname } from 'node:path';
 import { chromium } from 'playwright';
 import { cases, record } from './benchmark-envit5-heldout.mjs';
-const dist=resolve('node_modules/@huggingface/transformers/dist');
+const dist=resolve('node_modules/onnxruntime-web/dist');
 const files=await readdir(dist);
-const bundle=files.find(x=>x==='transformers.web.js')??files.find(x=>x==='transformers.web.min.js')??files.find(x=>/^transformers\.web\..+\.js$/.test(x));
-assert(bundle,files.join(','));
+const bundle='model-research.js';
+const built=await build({stdin:{contents:"export { pipeline, env } from '@huggingface/transformers';",resolveDir:process.cwd()},bundle:true,platform:'browser',format:'esm',write:false});
+const code=built.outputFiles[0].contents;
 const contentTypes={'.js':'text/javascript','.mjs':'text/javascript','.wasm':'application/wasm','.map':'application/json'};
 const server=createServer(async(req,res)=>{
  try{
   if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><title>Model research only</title>');return;}
+  if(req.url==='/'+bundle){res.setHeader('Content-Type','text/javascript');res.end(code);return;}
   const name=basename(new URL(req.url,'http://localhost').pathname);
   if(!files.includes(name)){res.writeHead(404).end();return;}
   res.setHeader('Content-Type',contentTypes[extname(name)]??'application/octet-stream');
@@ -32,6 +35,7 @@ try{
   env.allowLocalModels=false;
   env.useBrowserCache=true;
   env.backends.onnx.wasm.numThreads=1;
+  env.backends.onnx.wasm.wasmPaths=location.origin+'/ort/';
   const id='huuquyet/envit5-translation';
   const files=new Map();
   const start=performance.now();

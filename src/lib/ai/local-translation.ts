@@ -25,10 +25,43 @@ let inferenceQueue = Promise.resolve();
 
 export class TranslationFactMismatch extends Error {}
 
+// Only whitespace inside a clock token is ignored. The same parser is used
+// for validation and conservative source-grounded repair.
+function vietnameseClockTimes(translation: string): RegExpMatchArray[] {
+  return [...translation.matchAll(/\b([01]?\d|2[0-3])(?::[ \t]*([0-5]\d)|\s+giờ\s+([0-5]?\d))\b(?:\s+phút\b)?(?:\s+(sáng|trưa|chiều|tối|đêm)(?!\p{L}))?/giu)];
+}
+
+function restoreOmittedClockPeriod(source: string, translation: string): string {
+  const sourceTimes = [...source.matchAll(/\b([01]?\d|2[0-3]):([0-5]\d)(?:\s*([ap])\.?m\b\.?|\b)/gi)];
+  const targetTimes = vietnameseClockTimes(translation);
+  if (sourceTimes.length !== targetTimes.length || !sourceTimes.length) return translation;
+  // Never change an explicitly translated day-part or changed number.
+  // Require an explicit time preposition in the Vietnamese draft. Keep every
+  // other word as generated; accept only if the full fact check then passes.
+  let repaired = translation;
+  for (let i = targetTimes.length - 1; i >= 0; i--) {
+    const [, sourceHour, minute, period] = sourceTimes[i];
+    const match = targetTimes[i];
+    const [, hour, colonMinute, spokenMinute, dayPart] = match;
+    if (!period || dayPart || Number(sourceHour) !== Number(hour) ||
+        Number(minute) !== Number(colonMinute ?? spokenMinute) || Number(sourceHour) < 1 || Number(sourceHour) > 12) continue;
+    const start = match.index!;
+    const end = start + match[0].length;
+    if (!/(?:^|[^\p{L}])(?:lúc|vào|từ|đến|tới)\s+$/iu.test(translation.slice(0, start))) continue;
+    if (/^\s*[ap]\.?m\b/iu.test(translation.slice(end))) continue;
+    const explicitHour = Number(sourceHour) % 12 + (period.toLowerCase() === "p" ? 12 : 0);
+    const value = explicitHour > 0 && explicitHour < 12
+      ? String(explicitHour) + ":" + minute + " sáng"
+      : String(explicitHour).padStart(2, "0") + ":" + minute;
+    repaired = repaired.slice(0, start) + value + repaired.slice(end);
+  }
+  return repaired !== translation && preservesSubtitleFacts(source, repaired) ? repaired : translation;
+}
+
 export function preservesClockTimes(source: string, translation: string): boolean {
   const sourceTimes = [...source.matchAll(/\b([01]?\d|2[0-3]):([0-5]\d)(?:\s*([ap])\.?m\b\.?|\b)/gi)];
   if (!sourceTimes.length) return true;
-  const targetTimes = [...translation.matchAll(/\b([01]?\d|2[0-3])(?::([0-5]\d)|\s+giờ\s+([0-5]?\d))\b(?:\s+phút\b)?(?:\s+(sáng|trưa|chiều|tối|đêm)(?!\p{L}))?/giu)];
+  const targetTimes = vietnameseClockTimes(translation);
   if (sourceTimes.length !== targetTimes.length) return false;
 
   return sourceTimes.every((sourceMatch, index) => {
@@ -159,6 +192,10 @@ export function preservesSubtitleFacts(source: string, translation: string): boo
 // These checks do not prove meaning or reject learner-authored paraphrases. The
 // accepted variants are practical signals only; display the source when absent.
 const semanticChecks: readonly { source: RegExp; target: RegExp; term: string; meaning: string }[] = [
+  { source: /\bopens?\s+at\b[\s\S]*\bcloses?\s+at\b/i, target: /^(?=[\s\S]*mở(?:\s+cửa)?)(?=[\s\S]*đóng(?:\s+cửa)?)/iu, term: "opening / closing", meaning: "mở cửa / đóng cửa" },
+  { source: /\bfirewall\b[^.!?]*\ballows?\b[^.!?]*\bdenies\b/i, target: /^(?=[\s\S]*(?:tường\s+lửa|firewall))(?=[\s\S]*(?:cho\s+phép|chấp\s+nhận))(?=[\s\S]*(?:từ\s+chối|chặn|không\s+cho\s+phép|phủ\s+nhận))/iu, term: "firewall allow / deny", meaning: "tường lửa cho phép / từ chối" },
+  { source: /\bresistors?\b/i, target: /điện\s+trở|(?:^|[^\p{L}])resistors?(?!\p{L})/iu, term: "resistor", meaning: "điện trở" },
+  { source: /\bcapacitors?\b/i, target: /tụ\s+điện|(?:^|[^\p{L}])capacitors?(?!\p{L})/iu, term: "capacitor", meaning: "tụ điện" },
   { source: /\brouter\b[^.!?]*\bforward(?:s|ed|ing)?\b[^.!?]*\bpackets?\b/i, target: /^(?=[\s\S]*(?:bộ\s+định\s+tuyến|router))(?=[\s\S]*(?:chuyển\s+tiếp|forward))(?=[\s\S]*(?:gói\s+tin|packet))/iu, term: "router / forward packets", meaning: "bộ định tuyến / chuyển tiếp gói tin" },
   { source: /\b(?:network\s+)?switch\b[^.!?]*\bconnected\s+to\s+(?:the\s+)?(?:router|firewall|server)\b/i, target: /(?:bộ|thiết bị)\s+chuyển\s+mạch|network\s+switch|switch\s+mạng/iu, term: "network switch", meaning: "bộ chuyển mạch mạng" },
   { source: /\bpassword\b[^.!?]*\bexpire(?:s|d)?\b/i, target: /^(?=[\s\S]*(?:mật\s+khẩu|password))(?=[\s\S]*(?:hết\s+hạn|hết\s+hiệu\s+lực|không\s+còn\s+hiệu\s+lực|expire))/iu, term: "password expiry", meaning: "mật khẩu hết hạn" },
@@ -187,6 +224,11 @@ export function correctKnownTranslation(source: string, translation: string): st
   if (normalize(source) === "the telescope uses a mirror" && normalize(translation) === "kính thiên văn trong gương") {
     return "Kính thiên văn sử dụng một tấm gương.";
   }
+
+  // A model may preserve both digits but omit the source's explicit a.m./p.m.
+  // Restore that known fact without changing a contradictory day-part.
+  const restoredPeriod = restoreOmittedClockPeriod(source, translation);
+  if (restoredPeriod !== translation) return restoredPeriod;
 
   // Recover an explicitly rejected clock time only when the first clause already
   // preserves its time and the translated tail contains only the rejection and a time.
