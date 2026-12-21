@@ -1,0 +1,5 @@
+# Shared video / playlist link — verification pending
+
+Base e04ea0f501d99532aba43c1f383349375e20bb02. Branch `work/shared-video-playlist`. Existing explicit playlist URLs use the IFrame API; mixed watch/list and short/list URLs previously opened only the video, with no way to retain playlist context from the shared URL. Keep direct import as primary (does not depend on playlist availability); add explicit accompanying list selection, prefer exact video ID rather than player position, preserve manual choice, explain absent video and permit one-click direct recovery. No provider, credential or service changes.
+
+Run branch workflow `Verify shared playlist links`. Existing/fresh tests use mocked playlist events (including error and omitted exact ID), real publisher caption endpoint for NASA, no arbitrary provider request. Pending: verify all CI steps, inspect logs, record actual cue counts and limitations, then commit verified changes to main without temporary workflow or WIP report. Do not claim verified before CI.

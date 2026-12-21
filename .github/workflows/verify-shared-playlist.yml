@@ -1,0 +1,30 @@
+name: Verify shared playlist links
+on:
+  push:
+    branches: [work/shared-video-playlist]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: npm run lint
+      - run: npx next typegen && npx tsc --noEmit --incremental false && git diff --check HEAD^ HEAD
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false playwright@1.55.0 && npx playwright install --with-deps chromium
+      - run: |
+          npm run start -- --hostname 127.0.0.1 > /tmp/linguaflow.log 2>&1 &
+          for i in {1..40}; do curl -fsS http://127.0.0.1:3000/learn >/dev/null && break; sleep 2; done
+          export LINGUAFLOW_TEST_URL=http://127.0.0.1:3000
+          node tests/browser-youtube-playlist.mjs
+          node tests/browser-publisher-lessons.mjs
+          node tests/browser-caption-language-choice.mjs

@@ -7,7 +7,7 @@ import { readSubtitleImport } from "../src/lib/media/subtitle-import.ts";
 import { loadPublisherCaptions } from "../src/lib/media/publisher-captions.ts";
 import { findPublisherLesson, nasaMoonLesson, publisherLessons } from "../src/lib/media/publisher-lessons.ts";
 import { adjacentPlaylistEntry, matchesPlaylistLesson, readPlaylistSession, selectPlaylistEntry } from "../src/lib/media/playlist-session.ts";
-import { MAX_LOCAL_VIDEO_BYTES, parseYouTubePlaylistUrl, parseYouTubeUrl, readYouTubePlaylistSelection, validateLocalVideoFile } from "../src/lib/media/source.ts";
+import { MAX_LOCAL_VIDEO_BYTES, parseYouTubePlaylistUrl, parseYouTubeVideoPlaylistUrl, parseYouTubeUrl, readYouTubePlaylistSelection, validateLocalVideoFile } from "../src/lib/media/source.ts";
 
 test("recognizes a playlist while preserving watch links within a playlist", () => {
   const list = "PLG49S3nxzAnl4QDVqK-hOnoqcSKEIDDuv";
@@ -16,6 +16,31 @@ test("recognizes a playlist while preserving watch links within a playlist", () 
   const watch = `https://youtube.com/watch?v=95NEPMw5ghc&list=${list}`;
   assert.equal(parseYouTubePlaylistUrl(watch), null);
   assert.equal(parseYouTubeUrl(watch)?.videoId, "95NEPMw5ghc");
+});
+
+test("shared watch and short links can explicitly open their accompanying playlist without changing the video", () => {
+  const list = "PLG49S3nxzAnl4QDVqK-hOnoqcSKEIDDuv";
+  for (const value of [
+    `https://www.youtube.com/watch?v=vUQAc0RYjzc&list=${list}&index=3`,
+    `https://youtu.be/vUQAc0RYjzc?list=${list}&si=x`,
+  ]) {
+    assert.equal(parseYouTubeVideoPlaylistUrl(value), list);
+    assert.equal(parseYouTubePlaylistUrl(value), null);
+    assert.equal(parseYouTubeUrl(value)?.videoId, "vUQAc0RYjzc");
+  }
+  for (const value of [
+    `https://example.com/watch?v=vUQAc0RYjzc&list=${list}`,
+    `https://youtube.com/watch?v=invalid&list=${list}`,
+    "https://youtu.be/vUQAc0RYjzc?list=../bad",
+    `https://youtube.com/playlist?list=${list}`,
+  ]) assert.equal(parseYouTubeVideoPlaylistUrl(value), null);
+});
+
+test("playlist selection prefers the exact shared video over the player's initial position", () => {
+  const ids = ["vUQAc0RYjzc", "invalid", "eigL8om7ulM", "vUQAc0RYjzc"];
+  assert.equal(readYouTubePlaylistSelection(ids, 0, ids[2]).selectedIndex, 2);
+  assert.equal(readYouTubePlaylistSelection(ids, 3, ids[0]).selectedIndex, 3);
+  assert.equal(readYouTubePlaylistSelection(ids, 2, "ncd11lvOhZo").selectedIndex, 2);
 });
 
 test("accepts supported YouTube URL shapes and produces an embed URL", () => {
