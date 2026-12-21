@@ -1,0 +1,31 @@
+name: Verify portable transcript backup candidate
+on:
+  push:
+    branches: [work/portable-transcript-backup]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run lint
+      - run: npx next typegen && npx tsc --noEmit --incremental false
+      - run: git diff --check d2e5ed9b8d6b6e0efcfae24eea87e2d78db04b69 HEAD
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.55.0
+      - run: npx playwright install --with-deps chromium
+      - name: Chromium regression
+        run: |
+          npm run start > /tmp/linguaflow.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:3000 >/dev/null && break; sleep 2; done
+          node tests/browser-lesson-backup.mjs
+          node tests/browser-pasted-transcript.mjs

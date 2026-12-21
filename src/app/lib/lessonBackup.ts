@@ -45,7 +45,7 @@ export function parsePortableLessons(value: unknown): PortableLesson[] {
       (l.captionSourceUrl !== undefined && !safeUrl(l.captionSourceUrl)) ||
       (l.generatedFromAudio !== undefined && typeof l.generatedFromAudio !== "boolean") ||
       (l.localPlaybackOnly !== undefined && typeof l.localPlaybackOnly !== "boolean") ||
-      (l.generatedFromAudio === true && l.sourceType === "youtube" && l.localPlaybackOnly !== true)) {
+      (l.sourceType === "youtube" && l.localPlaybackOnly !== true && entry.cues.some(cue => record(cue) && cue.origin === "local-asr"))) {
       throw new Error("Invalid or duplicate lesson metadata in transcript backup.");
     }
     lessonIds.add(l.id);
