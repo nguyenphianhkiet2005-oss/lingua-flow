@@ -6,6 +6,7 @@ import { Bell, Check, Moon, Sun } from "lucide-react";
 import { initialDailyGoal, initialHistory, initialSavedSentences, initialSettings, initialVocabulary, languages, STORAGE_KEYS, type LinguaSettings, type PracticeResult, type ReviewEvent, type DailyGoalSettings } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
 import { createDataExport, parseDataImport } from "../lib/dataTransfer";
+import { collectPortableLessons, restorePortableLessons } from "../lib/lessonBackupStorage";
 import { LANGUAGE_PACKS, readLanguagePackState, type InstalledLanguagePack } from "@/lib/ai/language-packs";
 import { removeLocalTranslationPack } from "@/lib/ai/local-translation";
 
@@ -28,6 +29,8 @@ export default function SettingsPage() {
   const [saved, setSaved] = useState(false);
   const [formError, setFormError] = useState("");
   const [dataMessage, setDataMessage] = useState("");
+  const [dataBusy, setDataBusy] = useState(false);
+  const [dataError, setDataError] = useState(false);
   const [translationPackStates, setTranslationPackStates] = useState<InstalledLanguagePack[]>([]);
 
   useEffect(() => {
@@ -60,25 +63,44 @@ export default function SettingsPage() {
     window.setTimeout(() => setSaved(false), 1800);
   }
 
-  function exportData() {
-    const payload = createDataExport(vocabulary, history, reviewEvents, savedSentences, practiceResults, settings, dailyGoal);
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `linguaflow-export-${new Date().toISOString().slice(0, 10)}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
-    setDataMessage("Export downloaded. Keep it somewhere safe.");
+  async function exportData() {
+    if (dataBusy) return;
+    setDataBusy(true);
+    setDataError(false);
+    setDataMessage("Preparing local backup…");
+    try {
+      const portableLessons = await collectPortableLessons();
+      const payload = createDataExport(vocabulary, history, reviewEvents, savedSentences, practiceResults, settings, dailyGoal, portableLessons);
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `linguaflow-export-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setDataMessage(`Export downloaded with ${portableLessons.length} saved lesson transcript(s). Media files are not included.`);
+    } catch (error) {
+      setDataError(true);
+      setDataMessage(error instanceof Error ? error.message : "Unable to read local backup data.");
+    } finally {
+      setDataBusy(false);
+    }
   }
 
   async function importData(file: File) {
+    if (dataBusy) return;
+    setDataBusy(true);
+    setDataError(false);
+    setDataMessage("Checking backup…");
     try {
       const payload = parseDataImport(JSON.parse(await file.text()));
-      if (!window.confirm("Replace the learning data currently stored in this browser with this export?")) {
+      if (!window.confirm("Replace vocabulary, saved answers, history and settings with this backup? New lesson transcripts will be added; existing lessons and media will not be overwritten. Media files are not included.")) {
         setDataMessage("Import cancelled. Existing browser data was kept.");
         return;
       }
+      const result = payload.data.portableLessons
+        ? await restorePortableLessons(payload.data.portableLessons)
+        : undefined;
       setVocabulary(payload.data.vocabulary);
       setHistory(payload.data.history);
       setReviewEvents(payload.data.reviewEvents);
@@ -86,9 +108,14 @@ export default function SettingsPage() {
       setPracticeResults(payload.data.practiceResults);
       setSettings(payload.data.settings);
       setDailyGoal(payload.data.dailyGoal);
-      setDataMessage("Import complete. Your browser data was replaced with the selected export.");
+      setDataMessage(result
+        ? `Import complete. ${result.restored} lesson transcript(s) restored; ${result.skipped} existing lesson(s) or stored runtime(s) skipped. Media files are not included.`
+        : "Import complete. This older export has no lesson transcripts; existing lessons were kept.");
     } catch (error) {
-      setDataMessage(error instanceof Error ? error.message : "Unable to import this file.");
+      setDataError(true);
+      setDataMessage((error instanceof Error ? error.message : "Unable to import this file.") + " If storage failed during restore, some new transcripts may already have been saved; existing lessons are not overwritten.");
+    } finally {
+      setDataBusy(false);
     }
   }
 
@@ -116,7 +143,7 @@ export default function SettingsPage() {
           <div className="range-setting"><div><label htmlFor="original-size">Original subtitle size</label><strong>{settings.originalSubtitleSize} px</strong></div><input id="original-size" type="range" min="16" max="36" value={settings.originalSubtitleSize} onChange={(event) => update("originalSubtitleSize", Number(event.target.value))}/></div>
           <div className="range-setting"><div><label htmlFor="translation-size">Translation subtitle size</label><strong>{settings.translationSubtitleSize} px</strong></div><input id="translation-size" type="range" min="14" max="32" value={settings.translationSubtitleSize} onChange={(event) => update("translationSubtitleSize", Number(event.target.value))}/></div>
           </section>
-          <section className="settings-section" id="data"><h2>Data management</h2><p className="settings-help">Learning data stays in this browser. Export regularly so you can keep a backup or move it to another device.</p><div className="page-actions"><button className="secondary-button" type="button" onClick={exportData}>Export data</button><label className="secondary-button">Import data<input type="file" accept="application/json,.json" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) void importData(file); event.currentTarget.value = ""; }} /></label></div>{dataMessage && <p className="form-message" role="status">{dataMessage}</p>}</section>
+          <section className="settings-section" id="data"><h2>Data management</h2><p className="settings-help">Learning data stays in this browser. Backups include saved learning data and imported lesson transcripts with their timestamps. Local media files, downloaded models and generated translation caches are not included. Keep the original media separately.</p><div className="page-actions"><button className="secondary-button" type="button" disabled={dataBusy} onClick={() => void exportData()}>Export data</button><label>Import data<input type="file" accept="application/json,.json" disabled={dataBusy} onChange={(event) => { const file = event.target.files?.[0]; if (file) void importData(file); event.currentTarget.value = ""; }} /></label></div>{dataMessage && <p className="form-message" role={dataError ? "alert" : "status"}>{dataMessage}</p>}</section>
           <section className="settings-section" id="preferences"><h2>Playback & appearance</h2>
             <div className="settings-choice-row"><div><strong>Default playback speed</strong><span>Applied in the video workspace</span></div><select aria-label="Default playback speed" value={settings.playbackSpeed} onChange={(event) => update("playbackSpeed", Number(event.target.value))}><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></div>
             <div className="settings-choice-row"><div><strong>Appearance</strong><span>Choose light, dark, or follow your system preference.</span></div><div className="theme-switch"><button className={settings.theme === "Light" ? "selected" : ""} onClick={() => update("theme", "Light")} aria-label="Use light theme"><Sun size={15}/> Light</button><button className={settings.theme === "Dark" ? "selected" : ""} onClick={() => update("theme", "Dark")} aria-label="Use dark theme"><Moon size={15}/> Dark</button><button className={settings.theme === "System" ? "selected" : ""} onClick={() => update("theme", "System")} aria-label="Follow system theme">Auto</button></div></div>

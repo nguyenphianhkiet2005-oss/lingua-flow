@@ -1,0 +1,111 @@
+// New original generated speech + real Chromium media playback; subtitle timestamps are authored, not ASR.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+const base=process.env.LINGUAFLOW_TEST_URL||'http://localhost:3000';
+const browser=await chromium.launch({headless:true});
+const dir=mkdtempSync(join(tmpdir(),'linguaflow-listen-'));
+const lines=['The router does not forward packets to the next hop.','The meeting starts at 14:10, not 14:45.'];
+const references=['Bộ định tuyến không chuyển tiếp các gói tin đến nút kế tiếp.','Cuộc họp bắt đầu lúc 14:10, không phải 14:45.'];
+function speech(text,index) {
+ const file=join(dir,index+'.wav');
+ execFileSync('espeak',['-s','150','-w',file,text]);
+ const wav=readFileSync(file);
+ assert.equal(wav.readUInt16LE(22),1);
+ assert.equal(wav.readUInt32LE(24),22050);
+ assert.equal(wav.readUInt16LE(34),16);
+ let offset=12;
+ while(wav.toString('ascii',offset,offset+4)!=='data') offset+=8+wav.readUInt32LE(offset+4)+(wav.readUInt32LE(offset+4)%2);
+ return wav.subarray(offset+8,offset+8+wav.readUInt32LE(offset+4));
+}
+const parts=lines.map(speech);
+const silence=Buffer.alloc(22050); // half a second at mono 16-bit 22.05 kHz
+const pcm=Buffer.concat([parts[0],silence,parts[1],silence]);
+const header=Buffer.alloc(44);
+header.write('RIFF'); header.writeUInt32LE(36+pcm.length,4); header.write('WAVEfmt ',8);
+header.writeUInt32LE(16,16); header.writeUInt16LE(1,20); header.writeUInt16LE(1,22);
+header.writeUInt32LE(22050,24); header.writeUInt32LE(44100,28); header.writeUInt16LE(2,32); header.writeUInt16LE(16,34);
+header.write('data',36); header.writeUInt32LE(pcm.length,40);
+const wav=Buffer.concat([header,pcm]);
+const firstEnd=Math.round(parts[0].length/44.1);
+const secondStart=firstEnd+500;
+const secondEnd=secondStart+Math.round(parts[1].length/44.1);
+const stamp=ms=>'00:00:'+String(Math.floor(ms/1000)).padStart(2,'0')+','+String(ms%1000).padStart(3,'0');
+const subtitle='1\n'+stamp(0)+' --> '+stamp(firstEnd)+'\n'+lines[0]+'\n\n2\n'+stamp(secondStart)+' --> '+stamp(secondEnd)+'\n'+lines[1]+'\n';
+try {
+ const page=await browser.newPage({viewport:{width:390,height:844},colorScheme:'dark',reducedMotion:'reduce',acceptDownloads:true});
+ const outgoing=[];
+ await page.route('**/*',r=>{if(r.request().url().startsWith(base))return r.continue();outgoing.push(r.request().method());return r.abort();});
+ await page.goto(base+'/learn');
+ await page.getByLabel('Ngôn ngữ học',{exact:true}).selectOption('English');
+ await page.getByLabel('Ngôn ngữ giải thích').selectOption('Vietnamese');
+ await page.locator('input[type=file][accept^="video/"]').first().setInputFiles({name:'new-lesson.wav',mimeType:'audio/wav',buffer:wav});
+ await page.waitForURL('**/learn/lesson-*');
+ const lessonUrl=page.url();
+ const media=page.locator('video.imported-video');
+ await media.waitFor();
+ await page.waitForFunction(()=>document.querySelector('video')?.readyState>=1);
+ await page.locator('input[type=file][accept=".srt,.vtt,text/vtt,application/x-subrip"]').first().setInputFiles({name:'new-lesson.srt',mimeType:'application/x-subrip',buffer:Buffer.from(subtitle)});
+ const rows=page.locator('button.transcript-item');
+ await rows.first().waitFor();
+ const tutor=page.getByRole('region',{name:'Học từng câu'});
+ for(let i=0;i<lines.length;i++){
+   await rows.nth(i).click();
+   const translation=rows.nth(i).locator('.transcript-translation');
+   const shown=await translation.count()?await translation.evaluate(e=>e.firstChild.textContent.trim()):null;
+   await tutor.getByRole('button',{name:'Dịch',exact:true}).click();
+   const actual=await tutor.locator('.tutor-translation').innerText();
+   const status=shown===references[i]&&actual===references[i]?'exact-reference':shown===null?'original-only':'different';
+   console.log('NEW_CLIP '+JSON.stringify({source:lines[i],reference:references[i],shown,actual,status}));
+   assert.equal(status,'exact-reference');
+ }
+ const editor=page.getByRole('region',{name:'Lưu bản dịch để ôn tập'});
+ await editor.getByRole('button',{name:'Dùng bản dịch cấu trúc'}).click();
+ await editor.getByRole('button',{name:'Lưu bản dịch',exact:true}).click();
+ await editor.getByText('Bản dịch theo cấu trúc · chưa xác minh · đã lưu trên thiết bị.',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Luyện nghe',exact:true}).click();
+ const panel=page.getByRole('region',{name:'Luyện nghe chép chính tả'});
+ await panel.waitFor();
+ // The selected study cue may change the initial listening selection. First
+ // play whichever cue is selected, then use the actual endpoint to identify it.
+ await panel.getByRole('button',{name:'Phát đoạn nghe',exact:true}).click();
+ await panel.getByText('Trình phát đã đi hết đoạn.',{exact:false}).waitFor({timeout:20000});
+ const played=await media.evaluate(v=>({paused:v.paused,time:v.currentTime}));
+ assert(played.paused && [firstEnd,secondEnd].some(end=>played.time>=end/1000-.1&&played.time<=end/1000+.8),JSON.stringify(played));
+ await page.getByRole('button',{name:'Học câu',exact:true}).click();
+ await page.reload();
+ await rows.nth(1).getByText(references[1],{exact:false}).waitFor();
+ await media.waitFor();
+ await rows.nth(1).click();
+ assert.equal(await editor.getByRole('textbox',{name:'Bản dịch bạn muốn lưu'}).inputValue(),references[1]);
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await page.goto(base+'/settings');
+ const downloading=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Export data'}).click();
+ const downloaded=await downloading;
+ const payload=JSON.parse(readFileSync(await downloaded.path(),'utf8'));
+ assert.equal(payload.data.portableLessons.length,1);
+ const entry=payload.data.portableLessons[0];
+ assert.equal(entry.lesson.sourceType,'local');
+ assert.equal(entry.cues[1].startMs,secondStart);
+ assert(!('blob' in entry)&&!('localVideo' in entry));
+ const fresh=await browser.newPage({viewport:{width:1280,height:900},colorScheme:'light',reducedMotion:'reduce'});
+ await fresh.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());
+ await fresh.goto(base+'/settings');
+ fresh.once('dialog',d=>d.accept());
+ await fresh.getByLabel('Import data').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(payload))});
+ await fresh.getByText('1 lesson transcript(s) restored; 0 existing lesson(s)',{exact:false}).waitFor();
+ await fresh.goto(lessonUrl);
+ await fresh.locator('button.transcript-item').nth(1).getByText(references[1],{exact:false}).waitFor();
+ assert.equal(await fresh.locator('video.imported-video').count(),0);
+ await fresh.getByRole('button',{name:'Luyện nghe',exact:true}).click();
+ await fresh.getByText('Bài chỉ có văn bản, chưa có video hoặc âm thanh để luyện nghe.',{exact:false}).waitFor();
+ assert(await fresh.getByRole('button',{name:'Phát đoạn nghe',exact:true}).isDisabled());
+ assert(await fresh.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ assert(!outgoing.includes('POST'));
+ console.log('New original WAV: exact reference outputs, tutor, bounded actual playback, reload with media, portable transcript restore without media and disabled listening verified.');
+ await fresh.close();await page.close();
+} finally {await browser.close();rmSync(dir,{recursive:true,force:true});}

@@ -1,5 +1,7 @@
 import type { DailyGoalSettings, LearningSession, LinguaSettings, PracticeResult, ReviewEvent, SavedSentence, VocabularyItem } from "./demoData";
 
+import { parsePortableLessons, type PortableLesson } from "./lessonBackup.ts";
+
 export const DATA_EXPORT_VERSION = 1;
 
 export type LinguaFlowExport = {
@@ -14,6 +16,8 @@ export type LinguaFlowExport = {
     practiceResults: PracticeResult[];
     settings: LinguaSettings;
     dailyGoal: DailyGoalSettings;
+    /** Optional in version 1: older backups contain no transcript records. */
+    portableLessons?: PortableLesson[];
   };
 };
 
@@ -25,12 +29,13 @@ export function createDataExport(
   practiceResults: PracticeResult[],
   settings: LinguaSettings,
   dailyGoal: DailyGoalSettings = { dailyReviewTarget: 10 },
+  portableLessons?: PortableLesson[],
 ): LinguaFlowExport {
   return {
     app: "linguaflow",
     version: DATA_EXPORT_VERSION,
     exportedAt: new Date().toISOString(),
-    data: { vocabulary, history, reviewEvents, savedSentences, practiceResults, settings, dailyGoal },
+    data: { vocabulary, history, reviewEvents, savedSentences, practiceResults, settings, dailyGoal, ...(portableLessons !== undefined ? { portableLessons: parsePortableLessons(portableLessons) } : {}) },
   };
 }
 
@@ -43,7 +48,7 @@ export function parseDataImport(value: unknown): LinguaFlowExport {
     throw new Error("This file is not a supported LinguaFlow export.");
   }
 
-  const { vocabulary, history, reviewEvents, savedSentences, practiceResults, settings, dailyGoal } = value.data;
+  const { vocabulary, history, reviewEvents, savedSentences, practiceResults, settings, dailyGoal, portableLessons } = value.data;
   if (!Array.isArray(vocabulary) || !Array.isArray(history) || !isRecord(settings)) {
     throw new Error("The LinguaFlow export is missing required data sections.");
   }
@@ -59,6 +64,7 @@ export function parseDataImport(value: unknown): LinguaFlowExport {
       savedSentences: (Array.isArray(savedSentences) ? savedSentences : []) as SavedSentence[],
       practiceResults: (Array.isArray(practiceResults) ? practiceResults : []) as PracticeResult[],
       settings: settings as unknown as LinguaSettings,
+      ...(portableLessons !== undefined ? { portableLessons: parsePortableLessons(portableLessons) } : {}),
       dailyGoal: isRecord(dailyGoal) && typeof dailyGoal.dailyReviewTarget === "number"
         ? { dailyReviewTarget: Math.max(1, Math.min(100, Math.round(dailyGoal.dailyReviewTarget))) }
         : { dailyReviewTarget: 10 },

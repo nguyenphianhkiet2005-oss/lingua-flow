@@ -1,6 +1,12 @@
 # LinguaFlow development progress
 
-Updated: 2026-12-18
+Updated: 2026-12-21
+
+## Portable transcript backup and new original clip (2026-12-21)
+
+- Optional v1 transcript section in JSON export/import retains lesson/cue identities, timestamps, origins, source metadata, language pair and separately exported saved study answers. Existing lessons and orphan runtime IDs never overwritten; existing learning-data replacement explicitly confirmed, old exports remain supported. Media blobs, model packs and generated translation cache excluded. Restored local transcript remains readable without audio; listening unavailable. Partial localStorage failure can leave an orphan runtime; quota failure not exercised, not a complete media backup.
+- [Candidate CI](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50833924967): 125/125 Node, lint, typegen/typecheck, diff check, build, three Chromium fixture scripts passed. Initial CI failed before Chromium because ubuntu-latest moved to 26.04; pin 24.04 resolved. Authored pasted transcript backup/restore, cancelled and duplicate import, wrong/old file, saved answer and approximate origin reload, 390px dark/1280px light/reduced motion, pasted playlist regression. Original eSpeak WAV with authored SRT used actual Chromium playback, bounded pause, saved answer/reload, clean browser without media and disabled listening. Not live YouTube or ASR verification.
+- New clip actual subtitle and direct study outputs matched both human references: router negation ("Bộ định tuyến không chuyển tiếp các gói tin đến nút kế tiếp.") and meeting 14:10 not 14:45 ("Cuộc họp bắt đầu lúc 14:10, không phải 14:45."). Separate direct-function test of 8.75 grams salt also matched. Existing telescope and train references passed regression. No new model or pair claim. Next: verify storage failure recovery and out-of-grammar actual local-model translation with evidence.
 
 ## Linked local audio recovery for YouTube and playlist (2026-12-18)
 

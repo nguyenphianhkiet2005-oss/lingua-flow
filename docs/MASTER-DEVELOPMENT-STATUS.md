@@ -1,7 +1,13 @@
 # Master Development Status
 
-**Updated:** 2026-12-18 (Linked local audio recovery)
+**Updated:** 2026-12-21 (Portable transcript backup)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Sao lưu và khôi phục bài phụ đề trên thiết bị (2026-12-21)
+
+- Settings xuất JSON phiên bản 1 mở rộng có bài nhập và cue gốc, giữ ID, thời gian, nguồn phụ đề, ngôn ngữ và bản dịch đã lưu; import xác nhận thay dữ liệu học như trước, thêm transcript chưa tồn tại và không ghi đè bài/tệp đã lưu hoặc runtime trùng ID. File cũ không có transcript vẫn đọc được. Không đưa media, model, bản dịch cache vào backup; khi khôi phục bài audio trên trình duyệt mới, vẫn đọc được lời thoại nhưng không chấm luyện nghe khi thiếu audio. Không tự tải/đồng bộ dữ liệu. Nếu lưu metadata thất bại sau khi lưu cue, có thể còn runtime chưa gắn bài; chưa kiểm thử lỗi quota giữa chừng và không tuyên bố sao lưu toàn bộ media hay mọi dữ liệu.
+- [CI ứng viên](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50833924967) đạt **125/125 Node**, lint, Next typegen/typecheck, diff check, build và 3 luồng Chromium. Lỗi CI đầu do ubuntu-latest chuyển 26.04/Playwright 1.55 không hỗ trợ, sửa pin Ubuntu 24.04 trong workflow ứng viên. Fixture transcript dán có thời gian ước tính, giữ câu kính thiên văn và tàu 7:15/7:50, xuất/import trình duyệt sạch, hủy, trùng ID, file sai/cũ, reload, 390px dark/1280px light reduced motion, playlist hồi quy. Tệp WAV tự tạo eSpeak thực sự phát, SRT tự soạn (không ASR), lưu/lấy lại câu và thời gian, giới hạn phát đoạn, import không có audio và tắt nút luyện nghe; không POST ra ngoài. Không xác minh YouTube live mới.
+- Hai câu mới trong WAV: “The router does not forward packets to the next hop.” → “Bộ định tuyến không chuyển tiếp các gói tin đến nút kế tiếp.”; “The meeting starts at 14:10, not 14:45.” → “Cuộc họp bắt đầu lúc 14:10, không phải 14:45.”. Cả phụ đề và Học câu thực tế khớp tham chiếu 2/2, không có câu chỉ hiện gốc trong hai mẫu. Thêm đối chiếu chạy hàm cục bộ riêng “The sample contains 8.75 grams of salt.” → “Mẫu chứa 8,75 gam muối.” khớp; không đổi engine hay công bố chất lượng tổng quát. Chưa thử model mới trong lượt này. Tiếp theo kiểm tra lỗi lưu giữa chừng và mẫu dịch ngoài phạm vi quy tắc, ưu tiên luồng nguyên vẹn.
 
 ## Duy trì bài YouTube/playlist khi tạo phụ đề từ tệp trên thiết bị (2026-12-18)
 
