@@ -1,0 +1,3 @@
+# Open translation candidates — WIP
+
+Base ed089173; compare actual CPU q8 outputs for existing and two new converted models on authored regression and fresh challenge sentences. Upstream VietAI/envit5-translation lists OpenRAIL, vinai/vinai-translate-en2vi-v2 AGPL-3.0; conversion cards differ, do not assume converters relicense upstream weights. Evaluation only, no weight redistribution or product integration. Inspect output manually before any change, record distinct raw/selected/blocked and exact vs meaning-equivalent, then choose improvement with evidence; CI includes real learner regressions. Resume work/open-translation-candidates.
