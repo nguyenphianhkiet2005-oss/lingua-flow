@@ -1,8 +1,15 @@
 # Master Development Status
 
-**Updated:** 2026-12-21 (Contextual translation candidate evidence)
+**Updated:** 2026-12-21 (Held-out browser translation and clock recovery)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+
+
+## Held-out browser model evidence and clock recovery (2026-12-21)
+
+- [Held-out report](./reports/ENVIT5-HELDOUT.md): 4 regression + 12 fresh EN–VI; 48 baseline CPU, 48 post-change CPU and 16 Chromium WASM candidate rows with actual output/reference. EnViT5 browser 14/16 strict incl. 2 rule answers, still wrong physical disconnect and blocked percentage-points; CPU 12/16 after versus 3/16 primary, 8/16 M2M100 in this narrow authored audit. ~305.3 MiB download, 4.684 s init in runner; JS heap excludes WASM/native; physical low-RAM device not verified. Upstream OpenRAIL vs conversion WTFPL unresolved, no new model enabled.
+- Restore only explicit omitted source clock period with matching digits/time preposition and complete fact check; whitespace after colon harmless, conflicting periods unchanged. Guard measured opening/closing, firewall allow/deny and resistor/capacitor omissions. Two wrong primary and one wrong alternate output now blocked, not counted as translation. Actual WAV + authored SRT: previous pump M2M100 recovered correct 23:40; fresh clinic primary/alternate failed, manual reference saved, actual bounded playback/reload, mobile dark/desktop light reduced motion. No YouTube/ASR claim.
+- Candidate `ff70f6945ec3c77b89c38898963f071bb0249ba8`, [CI 50903664427](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50903664427): 136 Node, lint, typegen/typecheck, build, diff, isolated browser candidate and two Chromium app flows passed. Initial CPU success/browser harness import failure fixed. No paid service, no production candidate model. Next prioritize link-first coverage and broader accuracy while rights/device evidence remains open.
 
 ## Contextual translation candidate evidence and recovery (2026-12-21)
 

@@ -217,3 +217,41 @@ test("checks explicit voltage values and the rejected alternative, not merely th
  assert.equal(preservesSubtitleFacts("The charger provides 19 volts.","Bộ sạc cung cấp 91 V."),false);
  assert.equal(preservesSubtitleFacts("Chapter 12 is on the exam.","Chương 12 có trong bài thi."),true);
 });
+
+test("preserves model clock typography without treating wrong day-parts as valid", () => {
+ const source="The lab opens at 9:25 a.m. and closes at 4:10 p.m.";
+ const raw="Phòng thí nghiệm mở cửa lúc 9: 25 sáng và đóng cửa lúc 4: 10 chiều.";
+ assert.equal(preservesSubtitleFacts(source,raw),true);
+ assert.equal(preservesSubtitleFacts(source,raw.replace("chiều","sáng")),false);
+ assert.equal(preservesSubtitleFacts(source,raw.replace("4: 10","4: 50")),false);
+});
+
+test("restores an omitted source clock period only with matching digits and explicit time context", () => {
+ assert.equal(correctKnownTranslation("The pump stopped at 11:40 p.m.", "Bơm dừng lại lúc 11:40."),"Bơm dừng lại lúc 23:40.");
+ assert.equal(checkAlternateTranslation("The shop closes at 7:35 p.m.", "Cửa hàng đóng cửa lúc 7:35."),"Cửa hàng đóng cửa lúc 19:35.");
+ assert.equal(correctKnownTranslation("The show begins at 8:45 a.m.", "Buổi diễn bắt đầu vào 8: 45."),"Buổi diễn bắt đầu vào 8:45 sáng.");
+ assert.equal(correctKnownTranslation("The train arrives at 12:10 a.m.", "Tàu đến lúc 12:10."),"Tàu đến lúc 00:10.");
+ assert.equal(correctKnownTranslation("The clinic opens at 8:35 a.m. and closes at 6:20 p.m.", "Phòng khám mở cửa lúc 8:35 và đóng cửa lúc 6:20."),"Phòng khám mở cửa lúc 8:35 sáng và đóng cửa lúc 18:20.");
+ const source="The museum closes at 10:35 p.m.";
+ for(const raw of ["Bảo tàng đóng cửa lúc 10:35 sáng.","Bảo tàng đóng cửa lúc 8:35.","Tỷ lệ 10:35.","Bảo tàng đóng cửa lúc 10:35 a.m."]){
+   assert.equal(correctKnownTranslation(source,raw),raw);
+   assert.equal(preservesSubtitleFacts(source,raw),false);
+ }
+});
+
+test("blocks observed opening action and electrical component omissions", async () => {
+ const { modelSemanticWarning } = await import("../src/lib/ai/local-translation.ts");
+ const hours="The clinic opens at 8:35 a.m. and closes at 6:20 p.m.";
+ const repaired=correctKnownTranslation(hours,"Phòng khám lúc 8:35 sáng và đóng cửa lúc 6 giờ 20 phút.");
+ assert.equal(repaired,"Phòng khám lúc 8:35 sáng và đóng cửa lúc 18:20.");
+ assert.match(modelSemanticWarning(hours,repaired)??"",/opening/);
+ assert.equal(modelSemanticWarning(hours,"Phòng khám mở cửa lúc 8:35 sáng và đóng cửa lúc 18:20."),undefined);
+ assert.equal(modelSemanticWarning("The door opens at 3:00.","Cửa mở lúc 3:00."),undefined);
+ const current="The current flows through the resistor, not the capacitor.";
+ assert.match(modelSemanticWarning(current,"Dòng chảy qua tĩnh mạch, không phải tụ điện.")??"",/resistor/);
+ assert.match(modelSemanticWarning(current,"Dòng điện chạy qua điện trở, không phải máy điều khiển.")??"",/capacitor/);
+ assert.equal(modelSemanticWarning(current,"Dòng điện chạy qua điện trở, không phải tụ điện."),undefined);
+ const network="The firewall allows traffic from the internal network but denies traffic from the internet.";
+ assert.match(modelSemanticWarning(network,"Các bức tường cho phép giao thông từ nội bộ mạng nhưng giao thông từ internet.")??"",/firewall/);
+ assert.equal(modelSemanticWarning(network,"Tường lửa cho phép lưu lượng từ mạng nội bộ nhưng từ chối lưu lượng từ Internet."),undefined);
+});
