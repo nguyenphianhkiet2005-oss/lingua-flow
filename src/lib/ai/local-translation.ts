@@ -52,7 +52,11 @@ export function preservesClockTimes(source: string, translation: string): boolea
       const dayPart = targetPeriod.toLowerCase();
       if (dayPart === "sáng") return hour <= 12 && hour % 12 === expectedHour;
       if (dayPart === "trưa" || dayPart === "chiều" || dayPart === "tối") {
-        return hour !== 0 && (hour < 12 ? hour + 12 : hour) === expectedHour;
+        const converted = hour < 12 ? hour + 12 : hour;
+        const plausible = dayPart === "trưa" ? converted >= 11 && converted <= 13
+          : dayPart === "chiều" ? converted >= 12 && converted <= 18
+          : converted >= 18 && converted <= 23;
+        return hour !== 0 && plausible && converted === expectedHour;
       }
       if (dayPart === "đêm") {
         if (hour === 12 || hour === 0) return expectedHour === 0;
@@ -127,14 +131,36 @@ function preservesPercentages(source: string, translation: string): boolean {
     amount === actual[index].amount && points === actual[index].points && (!rejected || actual[index].rejected));
 }
 
+
+// Compare explicit amounts, unit identity and a rejected alternative.  Do not
+// infer missing units or convert measurements: a model answer is only a draft.
+function preservesCurrentAndMilligrams(source: string, translation: string): boolean {
+  const values = (text: string, pattern: RegExp, rejection: RegExp) =>
+    [...text.matchAll(pattern)].map((match) => {
+      const [, value, unit] = match;
+      return {
+        amount: Number(value.replace(/^(?:−|minus\s+|âm\s+)/iu, "-").replace(",", ".")),
+        unit: /^(?:mg|mili|milli)/i.test(unit) ? "mg" : "A",
+        rejected: rejection.test(text.slice(0, match.index)),
+      };
+    });
+  const expected = values(source, /(?<![\p{L}\p{N}_.,])((?:[-−]|[Mm]inus\s+)?\d+(?:\.\d+)?)\s*([Aa]mperes?|[Aa]mps?|A|[Mm]illigrams?|[Mm][Gg])(?![\p{L}\p{N}_])/gu, /[,;—]\s*not\s+$/i);
+  if (!expected.length) return true;
+  const actual = values(translation.normalize("NFC"), /(?<![\p{L}\p{N}_.,])((?:[-−]|[Ââ]m\s+)?\d+(?:[.,]\d+)?)\s*([Aa]mp(?:e|er|ere)?s?|A|[Mm]ili(?:gam|gram)s?|[Mm]illigrams?|[Mm][Gg])(?![\p{L}\p{N}_])/gu, /(?:^|[^\p{L}])(?:không\s+phải(?:\s+là)?|chứ\s+không|thay\s+vì)\s+$/iu);
+  return expected.length === actual.length && expected.every(({ amount, unit, rejected }, index) =>
+    amount === actual[index].amount && unit === actual[index].unit && (!rejected || actual[index].rejected));
+}
+
 export function preservesSubtitleFacts(source: string, translation: string): boolean {
-  return preservesClockTimes(source, translation) && preservesDecimals(source, translation) && preservesDecimalContrast(source, translation) && preservesDecimalMassUnits(source, translation) && preservesDegreeUnits(source, translation) && preservesPercentages(source, translation);
+  return preservesClockTimes(source, translation) && preservesDecimals(source, translation) && preservesDecimalContrast(source, translation) && preservesDecimalMassUnits(source, translation) && preservesDegreeUnits(source, translation) && preservesPercentages(source, translation) && preservesCurrentAndMilligrams(source, translation);
 }
 
 // A deliberately limited omission detector for observed English→Vietnamese errors.
 // These checks do not prove meaning or reject learner-authored paraphrases. The
 // accepted variants are practical signals only; display the source when absent.
 const semanticChecks: readonly { source: RegExp; target: RegExp; term: string; meaning: string }[] = [
+  { source: /\bprivate keys?\b/i, target: /kh[oó]a\s+(?:riêng|bí mật)|(?:^|[^\p{L}])private keys?(?!\p{L})/iu, term: "private key", meaning: "khóa riêng" },
+  { source: /\bcircuit breakers?\b/i, target: /cầu\s+dao|(?:áp|ap)tomat|aptomat|(?:bộ|thiết bị|máy)\s+(?:ngắt|cắt)\s+mạch|circuit breaker/iu, term: "circuit breaker", meaning: "cầu dao, bộ ngắt mạch" },
   { source: /\briver banks?\b/i, target: /(?:bờ|ven|mép|bãi)\s+(?:con\s+)?sông|river bank/iu, term: "river bank", meaning: "bờ sông" },
   { source: /\boptical instruments?\b/i, target: /quang\s+(?:học|cụ)|dụng cụ quang|optical instrument/iu, term: "optical instrument", meaning: "dụng cụ quang học" },
   { source: /\b(?:file|files|data|message|messages)\b.*\b(?:encrypted|encryption|encrypt)\b/i, target: /m[ãa]\s*(?:hóa|hoá)|mật\s*mã|encrypt/iu, term: "encrypt", meaning: "mã hóa" },
@@ -274,6 +300,7 @@ async function runTranslation(input: {
   if (!preservesDecimalMassUnits(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi đơn vị khối lượng. Hãy xem câu gốc phía trên.");
   if (!preservesDegreeUnits(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi số đo theo độ. Hãy xem câu gốc phía trên.");
   if (!preservesPercentages(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi tỷ lệ phần trăm. Hãy xem câu gốc phía trên.");
+  if (!preservesCurrentAndMilligrams(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi số đo dòng điện hoặc miligam. Hãy xem câu gốc phía trên.");
   const semanticWarning = modelSemanticWarning(input.sentence, translation);
   if (semanticWarning) throw new TranslationFactMismatch(semanticWarning);
   memoryTranslationCache.set(id, translation);
