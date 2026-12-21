@@ -1,9 +1,15 @@
 # Master Development Status
 
-**Updated:** 2026-12-21 (Shared video/playlist link recovery)
+**Updated:** 2026-12-21 (NASA Bennu publisher playback and SRT fallback)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
 
+
+## NASA Bennu link-to-listening flow and real SRT fallback (2026-12-21)
+
+- Extended exact publisher catalog from 3 to 5 videos; 2 Amy Simon interviews have distinct IDs/captions/WebM on the same official NASA page. Direct publisher playback now available for 3 exact videos; user explicitly switches player, no arbitrary source fetch/rehosting or new provider. [Provenance and evidence](./reports/BENNU-PUBLISHER.md). First CI second source 502; subsequent real probe showed official SRT one-digit hour/dot rejected by precheck, now accepted with valid timing signature.
+- Candidate `1abda92ef4ed82a14ba622e4446019d98a3abbe2`, [CI 50925941124](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50925941124): **140/140 Node**, lint, typegen/typecheck, build, diff, 3 Chromium scripts. 16 live SRT cues match live VTT exactly after simulated VTT error. New actual publisher WebM 27.2s / 6 cues and 62.866s / 16 cues; select cue 3, bounded replay paused at 15.789738s and 15.521683s respectively (end 15.640/15.360s), reference-text dictation check, switch/reload/cache; 390px dark, 1280px light, reduced motion. Regressions existing NASA 82/41/42 caption cues and Moon live playback; playlist events fixture. No human listening/YouTube live playback or automatic translation quality claim.
+- Next: actual EN–VI context audit of new publisher clip with independent reference, preserve errors/source-only as non-passes and compare on fresh & regression negation/clock/measure/technical cases. Rights and general YouTube provider/ASR limits unchanged; no new spend.
 
 ## Shared video/playlist link and exact-video recovery (2026-12-21)
 

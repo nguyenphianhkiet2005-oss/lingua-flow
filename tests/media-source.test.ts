@@ -5,7 +5,7 @@ import { adjacentSubtitleContext, buildCompleteSentenceContext } from "../src/li
 import { listeningCues } from "../src/lib/media/listening-practice.ts";
 import { readSubtitleImport } from "../src/lib/media/subtitle-import.ts";
 import { loadPublisherCaptions } from "../src/lib/media/publisher-captions.ts";
-import { findPublisherLesson, nasaMoonLesson, publisherLessons } from "../src/lib/media/publisher-lessons.ts";
+import { findPublisherLesson, findPublisherPlayback, nasaBennuFirstSight, nasaBennuSpectrometers, nasaMoonLesson, publisherLessons } from "../src/lib/media/publisher-lessons.ts";
 import { adjacentPlaylistEntry, matchesPlaylistLesson, readPlaylistSession, selectPlaylistEntry } from "../src/lib/media/playlist-session.ts";
 import { MAX_LOCAL_VIDEO_BYTES, parseYouTubePlaylistUrl, parseYouTubeVideoPlaylistUrl, parseYouTubeUrl, readYouTubePlaylistSelection, validateLocalVideoFile } from "../src/lib/media/source.ts";
 
@@ -123,6 +123,20 @@ test("publisher catalog points only to the migrated official NASA pages and capt
   }
 });
 
+test("separate NASA interviews sharing a page retain exact caption and playback identity", () => {
+  const first = findPublisherLesson("EI9vWvtl9lA");
+  const second = findPublisherLesson("HOWy7EY4sHs");
+  assert.equal(first, nasaBennuFirstSight);
+  assert.equal(second, nasaBennuSpectrometers);
+  assert.equal(first?.sourceUrl, second?.sourceUrl);
+  assert.notEqual(first?.captionsUrl, second?.captionsUrl);
+  assert.match(findPublisherPlayback("EI9vWvtl9lA")?.mediaUrl ?? "", /13207_Amy_Simon_First_Sights\.webm$/);
+  assert.match(findPublisherPlayback("HOWy7EY4sHs")?.mediaUrl ?? "", /13207_Amy_Simon_Spectrometers\.webm$/);
+  for (const id of ["eigL8om7ulM", "ncd11lvOhZo", "yrE0fEEChu4", first?.sourceUrl ?? ""]) {
+    assert.equal(findPublisherPlayback(id), undefined);
+  }
+});
+
 test("publisher loader selects valid VTT without requesting SRT", async () => {
   const called: string[] = [];
   const cues = await loadPublisherCaptions(nasaMoonLesson, async (url, init) => {
@@ -147,6 +161,18 @@ test("publisher loader tries official SRT when VTT is missing, invalid or unavai
     assert.deepEqual(called, [nasaMoonLesson.captionsUrl, nasaMoonLesson.captionsSrtUrl]);
     assert.equal(cues[0].text, "A migrated cue.");
   }
+});
+
+test("official SRT fallback accepts one-digit hours and decimal dots without accepting HTML", async () => {
+  const calls: string[] = [];
+  const cues = await loadPublisherCaptions(nasaBennuSpectrometers, async url => {
+    calls.push(url);
+    return url.endsWith(".vtt")
+      ? new Response("", {status: 503})
+      : new Response("1\n0:00:07.680 --> 0:00:11.060\nThe instrument measures light.\n");
+  });
+  assert.deepEqual(calls, [nasaBennuSpectrometers.captionsUrl, nasaBennuSpectrometers.captionsSrtUrl]);
+  assert.deepEqual(cues.map(cue => [cue.startMs,cue.endMs,cue.text]), [[7680,11060,"The instrument measures light."]]);
 });
 
 test("publisher loader rejects invalid or oversized captions in both formats", async () => {

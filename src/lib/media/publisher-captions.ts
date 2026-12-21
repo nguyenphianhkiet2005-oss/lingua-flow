@@ -27,7 +27,9 @@ export async function loadPublisherCaptions(lesson: PublisherLesson, fetcher: Ca
       if (text.length > maximumCaptionBytes) continue;
       const start = text.replace(/^\uFEFF/, "").trimStart();
       if (format === "vtt" && !/^WEBVTT(?:\s|$)/.test(start)) continue;
-      if (format === "srt" && !/^(?:\d+\s*\r?\n)?\d{2}:\d{2}:\d{2}[,.]\d{3}\s*-->/.test(start)) continue;
+      // Some official NASA SRT files use a one-digit hour and a decimal dot.
+      // Require a genuine timing line; the subtitle parser already understands both.
+      if (format === "srt" && !/^(?:\d+[ \t]*\r?\n)?\d{1,2}:\d{2}:\d{2}[,.]\d{3}[ \t]*-->[ \t]*\d{1,2}:\d{2}:\d{2}[,.]\d{3}(?:[ \t]*\r?\n|$)/.test(start)) continue;
       const { cues } = parseSubtitleText(start, format);
       if (cues.length) return cues;
     } catch {
