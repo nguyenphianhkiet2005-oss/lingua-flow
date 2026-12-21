@@ -1,0 +1,33 @@
+name: Verify technical relation translations
+on:
+  push:
+    branches: [work/technical-relation-translation]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: node --experimental-strip-types scripts/benchmark-technical-relations.mjs
+      - run: npm test
+      - run: npm run lint
+      - run: npx next typegen && npx tsc --noEmit --incremental false
+      - run: git diff --check 7b9229e5f4a42665724e7dd03dda163e6cb6d4ec HEAD
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false playwright@1.55.0
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get install -y espeak
+      - run: |
+          npm start > /tmp/linguaflow.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:3000/learn >/dev/null && break; sleep 2; done
+          node tests/browser-technical-relations.mjs
+          node tests/browser-model-fact-audit.mjs
+          node tests/browser-structured-translation.mjs
