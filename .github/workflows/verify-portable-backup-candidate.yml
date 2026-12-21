@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -23,9 +23,11 @@ jobs:
       - run: npm run build
       - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.55.0
       - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get update && sudo apt-get install -y espeak
       - name: Chromium regression
         run: |
           npm run start > /tmp/linguaflow.log 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://localhost:3000 >/dev/null && break; sleep 2; done
           node tests/browser-lesson-backup.mjs
           node tests/browser-pasted-transcript.mjs
+          node tests/browser-new-clip-backup.mjs
