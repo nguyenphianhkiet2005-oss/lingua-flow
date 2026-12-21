@@ -7,7 +7,7 @@ import AppShell from "./AppShell";
 import CatMascot from "./CatMascot";
 import { initialSettings, languages, STORAGE_KEYS } from "../lib/demoData";
 import usePersistentState from "../lib/usePersistentState";
-import { parseYouTubePlaylistUrl, parseYouTubeUrl, validateLocalVideoFile } from "../../lib/media/source";
+import { parseYouTubePlaylistUrl, parseYouTubeVideoPlaylistUrl, parseYouTubeUrl, validateLocalVideoFile } from "../../lib/media/source";
 import { PLAYLIST_SESSION_KEY, readPlaylistSession, selectPlaylistEntry, type PlaylistSession } from "../../lib/media/playlist-session";
 import YouTubePlaylistPicker from "./YouTubePlaylistPicker";
 import TranscriptPasteForm from "./TranscriptPasteForm";
@@ -90,6 +90,7 @@ export default function LearningLibrary() {
   const playlistEntry = playlistSession?.entries.find(entry => entry.index === playlistSession.selectedIndex);
   const [pasteSelection, setPasteSelection] = useState<{ videoId: string; playlist?: PlaylistSession }>();
   const directVideo = parseYouTubeUrl(youtubeUrl);
+  const accompanyingPlaylist = parseYouTubeVideoPlaylistUrl(youtubeUrl);
   const [captionChoice, setCaptionChoice] = useState<CaptionChoice>();
   const captionChoiceRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -419,6 +420,11 @@ export default function LearningLibrary() {
             <div className="learn-import-icon"><Play size={20} /></div><div><span className="page-eyebrow">YOUTUBE</span><h2>Dán link video hoặc playlist để học</h2><p>LinguaFlow tìm phụ đề có sẵn rồi mở bài học.</p></div>
             <label className="learn-url-field"><Search size={16} /><input value={youtubeUrl} onChange={(event) => { setCaptionChoice(undefined); setYoutubeUrl(event.target.value); setPlaylistId(null); setFailedVideoId(null); setFailedPlaylist(undefined); setPasteSelection(undefined); setAudioSelection(undefined); setOfferLocalVideo(false); setError(""); }} disabled={preparingLesson || readingSubtitles} placeholder="https://www.youtube.com/watch?v=..." aria-label="YouTube video URL" /></label>
             <button className="primary-button" type="submit" disabled={preparingLesson || readingSubtitles}><Play size={15} /> {preparingLesson ? "Đang chuẩn bị bài…" : "Bắt đầu học"}</button>
+            {accompanyingPlaylist && !playlistId && <button className="secondary-button" type="button" disabled={preparingLesson || readingSubtitles} onClick={() => {
+              setCaptionChoice(undefined); setFailedVideoId(null); setFailedPlaylist(undefined); setPasteSelection(undefined);
+              setAudioSelection(undefined); setOfferLocalVideo(false); setError(""); setPlaylistId(accompanyingPlaylist);
+            }}>Xem danh sách phát kèm theo</button>}
+            {accompanyingPlaylist && playlistId === accompanyingPlaylist && <p role="status">Bấm Bắt đầu học để học riêng video trong link, ngay cả khi danh sách phát không tải được.</p>}
             {directVideo && !playlistId && <button className="secondary-button" type="button" disabled={preparingLesson || readingSubtitles} onClick={() => openPaste(directVideo.videoId)}>
               Dán bản chép lời thay vì tìm phụ đề
             </button>}
@@ -463,7 +469,7 @@ export default function LearningLibrary() {
             {readingSubtitles && <p role="status">Đang đọc phụ đề…</p>}
           </div>
         </section>
-        {playlistId && <YouTubePlaylistPicker key={playlistId} playlistId={playlistId} preparing={preparingLesson || readingSubtitles}
+        {playlistId && <YouTubePlaylistPicker key={playlistId} playlistId={playlistId} preferredVideoId={playlistId === accompanyingPlaylist ? directVideo?.videoId : undefined} preparing={preparingLesson || readingSubtitles}
           onSelectionChange={() => { setCaptionChoice(undefined); setFailedVideoId(null); setFailedPlaylist(undefined); setPasteSelection(undefined); setAudioSelection(undefined); setOfferLocalVideo(false); setError(""); }}
           onSelect={(videoId, session) => void prepareYouTubeLesson(`https://www.youtube.com/watch?v=${videoId}`, session)} onPaste={openPaste} onLocalAudio={openLocalAudio} />}
         {!playlistId && playlistSession && playlistEntry && (

@@ -142,6 +142,64 @@ try {
     await start.click();
     await page.waitForURL(lessonUrl);
     assert.deepEqual(requests,[[unavailable,'GET'],[nasa,'GET'],[unavailable,'GET']]);
+    // Shared watch URL: the primary action still opens the exact video.
+    const shared = 'https://www.youtube.com/watch?v='+nasa+'&list='+list+'&index=3';
+    await page.goto(base+'/learn');
+    await input.fill(shared);
+    await start.click();
+    await page.waitForURL(lessonUrl);
+    assert.deepEqual(requests,[[unavailable,'GET'],[nasa,'GET'],[unavailable,'GET']]);
+
+    // Explicit accompanying-list action prefers the pasted ID, not the player's position.
+    await page.goto(base+'/learn');
+    await input.fill(shared);
+    await page.getByRole('button',{name:'Xem danh sách phát kèm theo'}).click();
+    await page.waitForFunction(()=>window.playlistFixture.length===1);
+    await page.evaluate(()=>window.playlistFixture[0].ready());
+    await selection.waitFor();
+    assert.equal(await selection.inputValue(),'2');
+    await page.evaluate(()=>window.playlistFixture[0].change(0));
+    assert.equal(await selection.inputValue(),'2');
+    await selection.selectOption('0');
+    await page.evaluate(()=>window.playlistFixture[0].change(2));
+    assert.equal(await selection.inputValue(),'0');
+    // A player error while selecting a different entry must not block exact-link recovery.
+    await page.evaluate(()=>window.playlistFixture[0].fail());
+    await picker.getByText('Trình phát không kết nối được.',{exact:false}).waitFor();
+    await start.click();
+    await page.waitForURL(lessonUrl);
+    assert.deepEqual(requests,[[unavailable,'GET'],[nasa,'GET'],[unavailable,'GET']]);
+
+    // With neither saved lesson nor playlist metadata, the same error must still lead
+    // to a live caption request for the pasted ID, never the player's alternative ID.
+    await page.goto(base+'/learn');
+    const second = 'eigL8om7ulM';
+    await page.route('**/api/video-lesson?*', async route => {
+      const id = new URL(route.request().url()).searchParams.get('id');
+      if (id === second && route.request().method() === 'GET') return route.continue();
+      return route.fallback();
+    });
+    await input.fill('https://youtu.be/'+second+'?list='+list);
+    await page.getByRole('button',{name:'Xem danh sách phát kèm theo'}).click();
+    await page.waitForFunction(()=>window.playlistFixture.length===1);
+    await page.evaluate(()=>window.playlistFixture[0].ready());
+    await picker.getByText('Không thấy video trong link ở danh sách đã đọc.',{exact:false}).waitFor();
+    await page.evaluate(()=>window.playlistFixture[0].fail());
+    const liveSecond = page.waitForResponse(r=>new URL(r.url()).pathname==='/api/video-lesson'&&new URL(r.url()).searchParams.get('id')===second);
+    await start.click();
+    const secondResponse = await liveSecond;
+    assert.equal(secondResponse.status(),200);
+    const secondCues = (await secondResponse.json()).cues;
+    assert(secondCues.length>0);
+    await page.waitForURL('**/learn/lesson-*');
+    await page.locator('button.transcript-item').first().waitFor();
+    assert.equal(await page.locator('button.transcript-item').count(),secondCues.length);
+    assert.match(await page.locator('iframe[title="Imported YouTube video"]').getAttribute('src'),new RegExp('/embed/'+second));
+    await page.reload();
+    await page.locator('button.transcript-item').first().waitFor();
+    assert.equal(await page.locator('button.transcript-item').count(),secondCues.length);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 2));
+    console.log('Shared playlist fixture: exact ID preference, manual override, missing ID and failed player; live NASA fallback '+second+' ('+secondCues.length+' cues), reload at '+width+'px.');
     console.log('Playlist fixture: error, retry, stale callback, keyboard selection, exact fallback and real NASA captions ('+cues.length+' cues), saved reopen at '+width+'px '+colorScheme+'.');
     await page.close();
   }

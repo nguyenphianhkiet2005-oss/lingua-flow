@@ -14,8 +14,9 @@ type PlaylistState = {
   manual: boolean;
 };
 
-export default function YouTubePlaylistPicker({ playlistId, preparing, onSelect, onPaste, onLocalAudio, onSelectionChange }: {
+export default function YouTubePlaylistPicker({ playlistId, preferredVideoId, preparing, onSelect, onPaste, onLocalAudio, onSelectionChange }: {
   playlistId: string;
+  preferredVideoId?: string;
   preparing: boolean;
   onSelect: (videoId: string, session: PlaylistSession) => void;
   onPaste: (videoId: string, session: PlaylistSession) => void;
@@ -56,7 +57,7 @@ export default function YouTubePlaylistPicker({ playlistId, preparing, onSelect,
     const sync = ({ target }: { target: YouTubePlayer }) => {
       if (closed || failed) return;
       try {
-        const { entries, selectedIndex, total } = readYouTubePlaylistSelection(target.getPlaylist(), target.getPlaylistIndex());
+        const { entries, selectedIndex, total } = readYouTubePlaylistSelection(target.getPlaylist(), target.getPlaylistIndex(), preferredVideoId);
         if (!entries.length) return;
         window.clearTimeout(timeout);
         setState((previous) => {
@@ -79,7 +80,7 @@ export default function YouTubePlaylistPicker({ playlistId, preparing, onSelect,
       player?.destroy();
       frame.remove();
     };
-  }, [playlistId, attempt]);
+  }, [playlistId, preferredVideoId, attempt]);
 
   return (
     <section className="content-card youtube-playlist-picker" aria-label="Chọn video từ YouTube">
@@ -92,6 +93,9 @@ export default function YouTubePlaylistPicker({ playlistId, preparing, onSelect,
           <p role="status">{selected ? "Trình phát không kết nối được. Bạn vẫn có thể tạo bài từ danh sách video đã đọc." : "Chưa đọc được danh sách phát. Bạn có thể thử lại hoặc mở YouTube, sao chép link một video rồi dán vào ô trên."}</p>
           <button className="secondary-button" type="button" disabled={preparing} onClick={() => { onSelectionChange(); setAttempt((value) => value + 1); }}>Thử tải lại danh sách</button>
         </>
+      )}
+      {current && selected && preferredVideoId && !current.entries.some(entry => entry.id === preferredVideoId) && (
+        <p role="status">Không thấy video trong link ở danh sách đã đọc. Bạn có thể chọn video khác bên dưới hoặc bấm Bắt đầu học để học đúng video trong link.</p>
       )}
       {current && selected && (
         <>

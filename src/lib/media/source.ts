@@ -24,12 +24,24 @@ export function parseYouTubePlaylistUrl(value: string): string | null {
   }
 }
 
+// A shared video link can also identify a playlist. Keep ordinary video import
+// independent from the player: callers opt into the accompanying list.
+export function parseYouTubeVideoPlaylistUrl(value: string): string | null {
+  if (!parseYouTubeUrl(value)) return null;
+  const list = new URL(value.trim()).searchParams.get("list") ?? "";
+  return /^[A-Za-z0-9_-]{2,80}$/.test(list) ? list : null;
+}
+
 export type YouTubePlaylistEntry = { id: string; index: number };
 
-export function readYouTubePlaylistSelection(ids: unknown, position: number): { entries: YouTubePlaylistEntry[]; selectedIndex: number | null; total: number } {
+export function readYouTubePlaylistSelection(ids: unknown, position: number, preferredVideoId?: string): { entries: YouTubePlaylistEntry[]; selectedIndex: number | null; total: number } {
   if (!Array.isArray(ids)) return { entries: [], selectedIndex: null, total: 0 };
   const entries = ids.flatMap((id, index) => typeof id === "string" && /^[a-zA-Z0-9_-]{11}$/.test(id) ? [{ id, index }] : []);
-  const selectedIndex = entries.find((entry) => entry.index === position)?.index ?? entries[0]?.index ?? null;
+  const current = entries.find((entry) => entry.index === position);
+  const preferred = preferredVideoId
+    ? (current?.id === preferredVideoId ? current : entries.find(entry => entry.id === preferredVideoId))
+    : undefined;
+  const selectedIndex = preferred?.index ?? current?.index ?? entries[0]?.index ?? null;
   return { entries, selectedIndex, total: ids.length };
 }
 

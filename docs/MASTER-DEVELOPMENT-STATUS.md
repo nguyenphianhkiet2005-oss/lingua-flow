@@ -1,9 +1,15 @@
 # Master Development Status
 
-**Updated:** 2026-12-21 (Held-out browser translation and clock recovery)
+**Updated:** 2026-12-21 (Shared video/playlist link recovery)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
 
+
+## Shared video/playlist link and exact-video recovery (2026-12-21)
+
+- A shared watch or short URL with `list` now offers an explicit accompanying playlist action while keeping “Bắt đầu học” as one-click direct import. Selecting the playlist initially prefers the exact pasted video ID, not the player's default position; later player callbacks cannot replace the learner's manual selection. If the player fails or does not include the pasted ID, the learner can still open the exact video directly, without falsely attaching it to an unread playlist. Pure playlist URLs and cached exact-pair reopening are retained.
+- Candidate `36af80929fb2c32df41f56173173708676dc7ffa`, [CI 50915376953](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50915376953): **138/138 Node**, lint, Next typegen/typecheck, build, diff check, three Chromium scripts passed. On 390px dark and 1280px light with reduced motion, playlist events were **fixtures** (deliberately mixed list IDs); checked preference, manual override, error/retry, missing ID, keyboard selection, fallback, persisted lesson and cache. Direct recovery fetched **live** NASA publisher captions for `eigL8om7ulM` (41 timed cues) and verified exact video ID, transcript and reload on both layouts. Regressions: NASA publisher captions 82/41/42 cues, cached reopens, and explicit source-language mismatch confirmation. No arbitrary provider request, model change, new service or cost.
+- No new claim of live YouTube playback, actual playlist membership for the fixture, transcription of arbitrary YouTube audio, or improved translation quality. Official NASA pages for the other two catalog videos explicitly credit third-party music, so this change does not add direct media playback sources. Next: continue link-first with legally sourced captions/audio and / or independently verified translation; retain manual fallback and rights boundaries.
 
 ## Held-out browser model evidence and clock recovery (2026-12-21)
 
