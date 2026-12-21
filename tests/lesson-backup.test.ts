@@ -34,3 +34,11 @@ test("restore preserves current lesson and skips repeated IDs", () => {
   const other = {...sample,lesson:{...sample.lesson,id:"lesson-2"}};
   assert.deepEqual(planTranscriptRestore([sample.lesson],[sample,other]),{added:[other],skipped:["lesson-1"]});
 });
+
+test("version-one exports accept optional transcripts and old exports remain valid", async () => {
+  const { parseDataImport } = await import("../src/app/lib/dataTransfer.ts");
+  const old = {app:"linguaflow",version:1,data:{vocabulary:[],history:[],settings:{}}};
+  assert.equal(parseDataImport(old).data.portableLessons,undefined);
+  assert.deepEqual(parseDataImport({...old,data:{...old.data,portableLessons:[sample]}}).data.portableLessons,[sample]);
+  assert.throws(()=>parseDataImport({...old,data:{...old.data,portableLessons:[{...sample,cues:[]}]}}),/transcript backup/);
+});
