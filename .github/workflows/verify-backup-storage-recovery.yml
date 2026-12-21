@@ -1,0 +1,32 @@
+name: Verify backup storage recovery
+on:
+  push:
+    branches: [work/backup-storage-recovery]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run lint
+      - run: npx next typegen && npx tsc --noEmit --incremental false
+      - run: git diff --check c08d051ad003ade53dfeaa9e5aa9fe20faa52023 HEAD
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false playwright@1.55.0
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get install -y espeak
+      - run: |
+          npm start > /tmp/linguaflow.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:3000/learn >/dev/null && break; sleep 2; done
+          node tests/browser-lesson-backup.mjs
+          node tests/browser-new-clip-backup.mjs
+          node tests/browser-saved-translation.mjs

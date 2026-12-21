@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import AppShell from "../components/AppShell";
 import { Bell, Check, Moon, Sun } from "lucide-react";
 import { initialDailyGoal, initialHistory, initialSavedSentences, initialSettings, initialVocabulary, languages, STORAGE_KEYS, type LinguaSettings, type PracticeResult, type ReviewEvent, type DailyGoalSettings } from "../lib/demoData";
-import usePersistentState from "../lib/usePersistentState";
+import usePersistentState, { replaceImportedState } from "../lib/usePersistentState";
 import { createDataExport, parseDataImport } from "../lib/dataTransfer";
 import { collectPortableLessons, restorePortableLessons } from "../lib/lessonBackupStorage";
 import { LANGUAGE_PACKS, readLanguagePackState, type InstalledLanguagePack } from "@/lib/ai/language-packs";
@@ -20,12 +20,12 @@ const sections = [
 
 export default function SettingsPage() {
   const [settings, setSettings] = usePersistentState(STORAGE_KEYS.settings, initialSettings);
-  const [vocabulary, setVocabulary] = usePersistentState(STORAGE_KEYS.vocabulary, initialVocabulary);
-  const [history, setHistory] = usePersistentState(STORAGE_KEYS.history, initialHistory);
-  const [reviewEvents, setReviewEvents] = usePersistentState<ReviewEvent[]>(STORAGE_KEYS.reviewEvents, []);
-  const [savedSentences, setSavedSentences] = usePersistentState(STORAGE_KEYS.savedSentences, initialSavedSentences);
-  const [practiceResults, setPracticeResults] = usePersistentState<PracticeResult[]>(STORAGE_KEYS.practiceResults, []);
-  const [dailyGoal, setDailyGoal] = usePersistentState<DailyGoalSettings>(STORAGE_KEYS.dailyGoal, initialDailyGoal);
+  const [vocabulary] = usePersistentState(STORAGE_KEYS.vocabulary, initialVocabulary);
+  const [history] = usePersistentState(STORAGE_KEYS.history, initialHistory);
+  const [reviewEvents] = usePersistentState<ReviewEvent[]>(STORAGE_KEYS.reviewEvents, []);
+  const [savedSentences] = usePersistentState(STORAGE_KEYS.savedSentences, initialSavedSentences);
+  const [practiceResults] = usePersistentState<PracticeResult[]>(STORAGE_KEYS.practiceResults, []);
+  const [dailyGoal] = usePersistentState<DailyGoalSettings>(STORAGE_KEYS.dailyGoal, initialDailyGoal);
   const [saved, setSaved] = useState(false);
   const [formError, setFormError] = useState("");
   const [dataMessage, setDataMessage] = useState("");
@@ -101,19 +101,21 @@ export default function SettingsPage() {
       const result = payload.data.portableLessons
         ? await restorePortableLessons(payload.data.portableLessons)
         : undefined;
-      setVocabulary(payload.data.vocabulary);
-      setHistory(payload.data.history);
-      setReviewEvents(payload.data.reviewEvents);
-      setSavedSentences(payload.data.savedSentences);
-      setPracticeResults(payload.data.practiceResults);
-      setSettings(payload.data.settings);
-      setDailyGoal(payload.data.dailyGoal);
+      await replaceImportedState([
+        [STORAGE_KEYS.savedSentences, payload.data.savedSentences],
+        [STORAGE_KEYS.vocabulary, payload.data.vocabulary],
+        [STORAGE_KEYS.history, payload.data.history],
+        [STORAGE_KEYS.reviewEvents, payload.data.reviewEvents],
+        [STORAGE_KEYS.practiceResults, payload.data.practiceResults],
+        [STORAGE_KEYS.settings, payload.data.settings],
+        [STORAGE_KEYS.dailyGoal, payload.data.dailyGoal],
+      ]);
       setDataMessage(result
         ? `Import complete. ${result.restored} lesson transcript(s) restored; ${result.skipped} existing lesson(s) or stored runtime(s) skipped. Media files are not included.`
         : "Import complete. This older export has no lesson transcripts; existing lessons were kept.");
     } catch (error) {
       setDataError(true);
-      setDataMessage((error instanceof Error ? error.message : "Unable to import this file.") + " If storage failed during restore, some new transcripts may already have been saved; existing lessons are not overwritten.");
+      setDataMessage((error instanceof Error ? error.message : "Unable to import this file.") + " Import not complete. Some new transcripts may already be stored. Retry the same backup; existing lessons and media are not overwritten.");
     } finally {
       setDataBusy(false);
     }

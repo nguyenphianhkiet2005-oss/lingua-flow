@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
 import {
   getStoreRecord,
+  openLinguaFlowDatabase,
   putStoreRecord,
   readStoreRecords,
   writeStoreRecords,
@@ -64,6 +65,80 @@ async function mirrorNotebook<T>(key: string, value: T, snapshot: string): Promi
     window.localStorage.getItem(key) === snapshot &&
     window.localStorage.getItem(pendingKey(key)) === "1") {
     window.localStorage.removeItem(pendingKey(key));
+  }
+}
+
+
+/** Explicit backup replacement: unlike ordinary optimistic edits, importing
+ * must wait for both localStorage and the IndexedDB mirror. The mirror writes
+ * and migration markers share one transaction; a failed request rolls them all
+ * back. If localStorage fails or the mirror aborts, restore only snapshots
+ * written by this attempt (never touch lesson/media stores). */
+export async function replaceImportedState(entries: ReadonlyArray<readonly [string, unknown]>): Promise<void> {
+  const storage = window.localStorage;
+  const planned = entries.map(([key, value]) => ({ key, value, snapshot: JSON.stringify(value) }));
+  const stores = [...new Set(planned.map(({ key }) => persistenceBindings[key]).filter(Boolean))];
+  const written: { key: string; before: string | null; after: string }[] = [];
+  const db = await openLinguaFlowDatabase();
+  const write = (key: string, after: string) => {
+    const before = storage.getItem(key);
+    storage.setItem(key, after);
+    written.push({ key, before, after });
+  };
+  let committed = false;
+  try {
+    for (const { key, snapshot } of planned) {
+      if (recoverableKeys.has(key)) write(pendingKey(key), "1");
+      write(key, snapshot);
+    }
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction([...stores, "migration_journal"], "readwrite");
+      let synchronousError: unknown;
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(synchronousError ?? tx.error ?? new Error("Unable to save the learning-data mirror."));
+      try {
+        const journal = tx.objectStore("migration_journal");
+        for (const { key, value } of planned) {
+          const name = persistenceBindings[key];
+          if (!name) continue;
+          const store = tx.objectStore(name);
+          if (Array.isArray(value)) {
+            store.clear();
+            value.map(storageRecord).forEach(record => store.put(record));
+          } else {
+            store.put({ ...storageRecord(value, 0), id: "current" });
+          }
+          journal.put({ id: "local-state:" + key, fromVersion: 0, toVersion: 1, status: "complete", updatedAt: new Date().toISOString() });
+        }
+      } catch (error) {
+        synchronousError = error;
+        tx.abort();
+      }
+    });
+    committed = true;
+    // A leftover pending marker is harmless; hydration can retry the same
+    // durable snapshot. Do not roll back after the transaction has committed.
+    for (const { key, snapshot } of planned) {
+      if (recoverableKeys.has(key) && storage.getItem(key) === snapshot) {
+        try { storage.removeItem(pendingKey(key)); } catch { /* retry on hydration */ }
+      }
+    }
+  } catch (error) {
+    if (committed) throw new Error("Learning data was saved but its recovery status could not be checked.");
+    let restored = true;
+    for (const { key, before, after } of written.reverse()) {
+      try {
+        if (storage.getItem(key) !== after) { restored = false; continue; }
+        if (before === null) storage.removeItem(key);
+        else storage.setItem(key, before);
+      } catch { restored = false; }
+    }
+    throw new Error(restored
+      ? "Learning data was not imported. Previous learning data was kept; retry this backup."
+      : "Learning data import was interrupted and rollback could not be confirmed. Keep the backup and retry after checking local data.", { cause: error });
+  } finally {
+    db.close();
+    window.dispatchEvent(new Event(STORAGE_EVENT));
   }
 }
 
