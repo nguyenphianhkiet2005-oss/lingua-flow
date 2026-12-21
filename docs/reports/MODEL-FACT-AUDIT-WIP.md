@@ -1,0 +1,3 @@
+# Translation fact audit — candidate (2026-12-21)
+
+Base 73bf17511faaa2bbefaf7f4778b1df09073019e6. New holdout samples (two old regressions plus 11 new cases) cover plain integer quantities, decimal milligrams, explicit negation, technical terms, 24-hour and p.m. times. Existing OptimaMT and M2M100 q8 CPU outputs and guards compared, no new model or paid API. References fixed before execution. CI pending. Next: inspect FACT_AUDIT raw output, classify semantic correctness separately from guard acceptance and original-only, improve only a demonstrated general failure, add negative/positive regressions and actual Chromium learner flow. Do not merge research-only branch as a product completion or repeat backup work.
