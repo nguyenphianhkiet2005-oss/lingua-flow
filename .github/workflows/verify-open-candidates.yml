@@ -28,3 +28,4 @@ jobs:
           export LINGUAFLOW_TEST_URL=http://127.0.0.1:3000
           node tests/browser-technical-relations.mjs
           node tests/browser-model-fact-audit.mjs
+          node tests/browser-contextual-model-recovery.mjs

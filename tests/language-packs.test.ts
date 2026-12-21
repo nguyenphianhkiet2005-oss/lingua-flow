@@ -187,3 +187,33 @@ test("flags dropped technical actions and terms from observed model drafts, not 
  assert.equal(modelSemanticWarning("The switch controls the lamp.","Công tắc điều khiển đèn."),undefined);
  assert.equal(modelSemanticWarning("The router sometimes forwards packets.","Router đôi khi chuyển tiếp gói tin."),undefined);
 });
+
+test("protects technical noun and action omissions observed in the Dec 21 CPU audit", async () => {
+ const { modelSemanticWarning } = await import("../src/lib/ai/local-translation.ts");
+ const records = [
+ ["The backup failed because the disk was full.", "Lỗi chạy lại vì đĩa đã đầy.", "Việc sao lưu thất bại vì đĩa đã đầy.", "data backup"],
+ ["The technician did not replace the fuse.", "Các đã không thay thế các cầu nối.", "Kỹ thuật viên đã không thay cầu chì.", "electrical fuse"],
+ ["The certificate expires before the maintenance window begins.", "Chứng nhận trước khi cửa sổ bảo trì bắt đầu.", "Chứng chỉ hết hạn trước khi bắt đầu khoảng thời gian bảo trì.", "certificate expiry"],
+ ["The encrypted file cannot be opened without the private key.", "Không thể mở tập tin nếu không có chìa khóa riêng tư.", "Tệp mã hóa không thể mở mà không có khóa riêng.", "encrypt"],
+ ["Copy the encrypted messages to the archive.", "Sao chép các tin nhắn vào kho lưu trữ.", "Sao chép các tin nhắn đã mã hoá vào kho lưu trữ.", "encrypt"],
+ ["Replace the blown fuse before restarting.", "Thay bộ nối bị hỏng trước khi khởi động lại.", "Thay cầu chì bị đứt trước khi khởi động lại.", "electrical fuse"],
+ ];
+ for (const [source,raw,reference,term] of records) {
+   assert.match(modelSemanticWarning(source,raw)??"", new RegExp(term));
+   assert.equal(modelSemanticWarning(source,reference),undefined,source);
+   assert.throws(()=>checkAlternateTranslation(source,raw));
+ }
+ assert.equal(modelSemanticWarning("The backup singer was late.", "Ca sĩ hát bè đến muộn."),undefined);
+ assert.equal(modelSemanticWarning("Fuse the pieces together.", "Ghép các mảnh lại với nhau."),undefined);
+});
+
+test("checks explicit voltage values and the rejected alternative, not merely the unit", () => {
+ const source = "The battery supplies 12 volts, not 24 volts.";
+ assert.equal(preservesSubtitleFacts(source,"Pin cung cấp 12 volt, không phải 24 volt."),true);
+ assert.equal(preservesSubtitleFacts(source,"Pin cung cấp 12 V."),false);
+ assert.equal(preservesSubtitleFacts(source,"Pin cung cấp 24 vôn, không phải 12 vôn."),false);
+ assert.equal(preservesSubtitleFacts(source,"Pin cung cấp 12 V hoặc 24 V."),false);
+ assert.equal(preservesSubtitleFacts("The charger provides 19 volts.","Bộ sạc cung cấp 19 V."),true);
+ assert.equal(preservesSubtitleFacts("The charger provides 19 volts.","Bộ sạc cung cấp 91 V."),false);
+ assert.equal(preservesSubtitleFacts("Chapter 12 is on the exam.","Chương 12 có trong bài thi."),true);
+});

@@ -134,25 +134,25 @@ function preservesPercentages(source: string, translation: string): boolean {
 
 // Compare explicit amounts, unit identity and a rejected alternative.  Do not
 // infer missing units or convert measurements: a model answer is only a draft.
-function preservesCurrentAndMilligrams(source: string, translation: string): boolean {
+function preservesElectricalAndMilligramUnits(source: string, translation: string): boolean {
   const values = (text: string, pattern: RegExp, rejection: RegExp) =>
     [...text.matchAll(pattern)].map((match) => {
       const [, value, unit] = match;
       return {
         amount: Number(value.replace(/^(?:−|minus\s+|âm\s+)/iu, "-").replace(",", ".")),
-        unit: /^(?:mg|mili|milli)/i.test(unit) ? "mg" : "A",
+        unit: /^(?:mg|mili|milli)/i.test(unit) ? "mg" : /^(?:v|volt|vôn)$/iu.test(unit.replace(/s$/i, "")) ? "V" : "A",
         rejected: rejection.test(text.slice(0, match.index)),
       };
     });
-  const expected = values(source, /(?<![\p{L}\p{N}_.,])((?:[-−]|[Mm]inus\s+)?\d+(?:\.\d+)?)\s*([Aa]mperes?|[Aa]mps?|A|[Mm]illigrams?|[Mm][Gg])(?![\p{L}\p{N}_])/gu, /[,;—]\s*not\s+$/i);
+  const expected = values(source, /(?<![\p{L}\p{N}_.,])((?:[-−]|[Mm]inus\s+)?\d+(?:\.\d+)?)\s*([Aa]mperes?|[Aa]mps?|A|[Mm]illigrams?|[Mm][Gg]|[Vv]olts?|V)(?![\p{L}\p{N}_])/gu, /[,;—]\s*not\s+$/i);
   if (!expected.length) return true;
-  const actual = values(translation.normalize("NFC"), /(?<![\p{L}\p{N}_.,])((?:[-−]|[Ââ]m\s+)?\d+(?:[.,]\d+)?)\s*([Aa]mp(?:e|er|ere)?s?|A|[Mm]ili(?:gam|gram)s?|[Mm]illigrams?|[Mm][Gg])(?![\p{L}\p{N}_])/gu, /(?:^|[^\p{L}])(?:không\s+phải(?:\s+là)?|chứ\s+không|thay\s+vì)\s+$/iu);
+  const actual = values(translation.normalize("NFC"), /(?<![\p{L}\p{N}_.,])((?:[-−]|[Ââ]m\s+)?\d+(?:[.,]\d+)?)\s*([Aa]mp(?:e|er|ere)?s?|A|[Mm]ili(?:gam|gram)s?|[Mm]illigrams?|[Mm][Gg]|[Vv]olts?|[Vv]ôn|V)(?![\p{L}\p{N}_])/gu, /(?:^|[^\p{L}])(?:không\s+phải(?:\s+là)?|chứ\s+không|thay\s+vì)\s+$/iu);
   return expected.length === actual.length && expected.every(({ amount, unit, rejected }, index) =>
     amount === actual[index].amount && unit === actual[index].unit && (!rejected || actual[index].rejected));
 }
 
 export function preservesSubtitleFacts(source: string, translation: string): boolean {
-  return preservesClockTimes(source, translation) && preservesDecimals(source, translation) && preservesDecimalContrast(source, translation) && preservesDecimalMassUnits(source, translation) && preservesDegreeUnits(source, translation) && preservesPercentages(source, translation) && preservesCurrentAndMilligrams(source, translation);
+  return preservesClockTimes(source, translation) && preservesDecimals(source, translation) && preservesDecimalContrast(source, translation) && preservesDecimalMassUnits(source, translation) && preservesDegreeUnits(source, translation) && preservesPercentages(source, translation) && preservesElectricalAndMilligramUnits(source, translation);
 }
 
 // A deliberately limited omission detector for observed English→Vietnamese errors.
@@ -167,7 +167,10 @@ const semanticChecks: readonly { source: RegExp; target: RegExp; term: string; m
   { source: /\bcircuit breakers?\b/i, target: /cầu\s+dao|(?:áp|ap)tomat|aptomat|(?:bộ|thiết bị|máy)\s+(?:ngắt|cắt)\s+mạch|circuit breaker/iu, term: "circuit breaker", meaning: "cầu dao, bộ ngắt mạch" },
   { source: /\briver banks?\b/i, target: /(?:bờ|ven|mép|bãi)\s+(?:con\s+)?sông|river bank/iu, term: "river bank", meaning: "bờ sông" },
   { source: /\boptical instruments?\b/i, target: /quang\s+(?:học|cụ)|dụng cụ quang|optical instrument/iu, term: "optical instrument", meaning: "dụng cụ quang học" },
-  { source: /\b(?:file|files|data|message|messages)\b.*\b(?:encrypted|encryption|encrypt)\b/i, target: /m[ãa]\s*(?:hóa|hoá)|mật\s*mã|encrypt/iu, term: "encrypt", meaning: "mã hóa" },
+  { source: /\b(?:files?|data|messages?)\b[^.!?]*\b(?:encrypted|encryption|encrypt)\b|\b(?:encrypted|encryption|encrypt)\b[^.!?]*\b(?:files?|data|messages?)\b/i, target: /m[ãa]\s*(?:hóa|hoá)|mật\s*mã|encrypt/iu, term: "encrypt", meaning: "mã hóa" },
+  { source: /\b(?:replace|replaces|replaced|replacing|blown|electrical)\b[^.!?]*\b(?:the\s+)?fuses?\b|\bfuses?\b[^.!?]*\b(?:blown|replaced|rating|rated)\b/i, target: /cầu\s+chì|(?:^|[^\p{L}])fuses?(?!\p{L})/iu, term: "electrical fuse", meaning: "cầu chì" },
+  { source: /\bbackup\b[^.!?]*\b(?:disk|storage|files?)\b/i, target: /sao\s+lưu|(?:^|[^\p{L}])backup(?!\p{L})/iu, term: "data backup", meaning: "sao lưu dữ liệu" },
+  { source: /\bcertificates?\b[^.!?]*\bexpires?\b/i, target: /hết\s+hạn|hết\s+hiệu\s+lực|không\s+còn\s+hiệu\s+lực|expire/iu, term: "certificate expiry", meaning: "chứng chỉ hết hạn" },
   { source: /\bbatter(?:y|ies)\b.*\bmercury\b/i, target: /thủy\s*ngân|thuỷ\s*ngân|(?:^|[^\p{L}])Hg(?!\p{L})|mercury/iu, term: "mercury", meaning: "thủy ngân (Hg)" },
   { source: /\d(?:\s*)(?:kilopascals?|kPa)\b/i, target: /(?:^|[^\p{L}])(?:kPa|kilopascals?|kilôpascal|kilopascal)(?!\p{L})/iu, term: "kilopascal", meaning: "kilopascal (kPa), đơn vị áp suất" },
   { source: /\d(?:\s*)(?:volts?|V)\b/i, target: /(?:^|[^\p{L}])(?:volts?|vôn|V)(?!\p{L})/iu, term: "volt", meaning: "vôn (V), đơn vị điện áp" },
@@ -304,7 +307,7 @@ async function runTranslation(input: {
   if (!preservesDecimalMassUnits(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi đơn vị khối lượng. Hãy xem câu gốc phía trên.");
   if (!preservesDegreeUnits(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi số đo theo độ. Hãy xem câu gốc phía trên.");
   if (!preservesPercentages(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi tỷ lệ phần trăm. Hãy xem câu gốc phía trên.");
-  if (!preservesCurrentAndMilligrams(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi số đo dòng điện hoặc miligam. Hãy xem câu gốc phía trên.");
+  if (!preservesElectricalAndMilligramUnits(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi số đo dòng điện, miligam hoặc volt. Hãy xem câu gốc phía trên.");
   const semanticWarning = modelSemanticWarning(input.sentence, translation);
   if (semanticWarning) throw new TranslationFactMismatch(semanticWarning);
   memoryTranslationCache.set(id, translation);
