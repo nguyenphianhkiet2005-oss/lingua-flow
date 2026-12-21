@@ -1,7 +1,14 @@
 # Master Development Status
 
-**Updated:** 2026-12-21 (Caption language choice)
+**Updated:** 2026-12-21 (Contextual translation candidate evidence)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+
+## Contextual translation candidate evidence and recovery (2026-12-21)
+
+- [Open translation candidate report](./reports/OPEN-TRANSLATION-CANDIDATES.md): actual q8 CPU results for OptimaMT, M2M100, EnViT5 and VinAI ONNX conversion on 8 regression + 14 new authored EN–VI cases, before/after. EnViT5 promising (14/22 strict incl. 4 rule answers vs 6/22 primary and 10/22 M2M100 in this narrow audit), VinAI conversion repeated words; no new model enabled. No source-only cue counted as correct.
+- Guard encryption adjective order, data backup, electrical fuse, certificate expiry and exact explicit voltage/rejection; measured four previously wrong primary answers now blocked, not claimed translated. New real local eSpeak audio + authored subtitle mobile Chromium lesson: primary 0/2, existing opt-in M2M100 accepted/saved 2/2, selected cue, bounded playback and reload pass. No YouTube/ASR claim.
+- Candidate `b74ed84a323fc9f77992fb17d5924c4911e944f3`, [CI 50892521636](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50892521636): 133 Node, lint, typecheck, build, diff check, three Chromium flows pass. Next evaluate EnViT5 browser resource/held-out accuracy and upstream license before product runtime; no paid services.
 
 ## Xác nhận đúng ngôn ngữ phụ đề từ link (2026-12-21)
 
