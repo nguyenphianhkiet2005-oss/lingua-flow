@@ -1,7 +1,12 @@
 # Master Development Status
 
-**Updated:** 2026-12-21 (Local-model technical fact audit)
+**Updated:** 2026-12-21 (Interrupted backup import recovery)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
+
+## Khôi phục import gián đoạn (2026-12-21)
+
+- Runtime phụ đề do import tạo có dấu metadata hợp lệ chính xác. Khi lỗi ghi danh sách bài sau khi lưu cue, chỉ khôi phục đúng runtime cùng metadata/cue không đổi của lần import đó; không xóa/ghi đè bài, runtime hoặc media có sẵn. Backup v1 cũ vẫn dùng được. Import thay dữ liệu học sau xác nhận và chờ localStorage + một giao dịch mirror IndexedDB (cả migration markers). Lỗi ghi/giao dịch được bắt thì hoàn tác snapshot local do lượt nhập viết; không báo hoàn tất khi lỗi và cảnh báo nếu không thể xác minh hoàn tác. Bài mới đã lưu có thể còn sau lỗi ở giai đoạn dữ liệu học, retry bỏ qua bài đã có. Không cam kết nguyên tử xuyên hai kho lưu trữ khi tắt trình duyệt, nhiều tab chỉnh đồng thời hoặc hết dung lượng không thể hoàn tác.
+- [CI 50858106486](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50858106486) đạt **128/128 Node**, lint, typegen/typecheck, diff, build, 3 Chromium scripts. Fixture riêng cho mỗi lần lỗi ghi `linguaflow:lessons` sau IndexedDB cue, `linguaflow:saved-sentences`, mirror giao dịch `saved_sentences.put` (abort cả clear); cả 3 báo chưa hoàn tất, giữ câu có sẵn ở 2 kho, reload/thử lại/reload mở đúng một bài và câu đã nhập, Blob và cue runtime có sẵn/orphan giữ nguyên. Kiểm tra hủy/trùng/file lỗi/v1 cũ và mobile dark/desktop light reduced motion. Hồi quy WAV tự tạo + SRT với hai câu cấu trúc trước khớp, phát đoạn thực, reload/khôi phục thiếu media; hồi quy model thật/lưu/sửa/ôn tập đạt. Không phải kiểm thử quota thật, YouTube live hay ASR mới. [Bằng chứng](reports/BACKUP-STORAGE-RECOVERY.md). Hai ca checkpoint đã qua; quay lại luồng học và lỗi ngữ nghĩa ngoài quy tắc, chưa hoàn thành đặc tả.
 
 ## Đối chiếu mô hình Anh–Việt ngoài quy tắc (2026-12-21)
 

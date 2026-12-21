@@ -2,6 +2,11 @@
 
 Updated: 2026-12-21
 
+## Interrupted backup import recovery (2026-12-21)
+
+- Portable transcript runtime marks exact validated metadata from its own import. If lesson-index write fails after cues commit, retry can attach only the identical untouched imported runtime; no overwriting/deleting existing lessons, media or other orphan runtimes. Learning-data replacement now awaits both local snapshot and one mirror transaction with migration markers; caught failure restores snapshots written by this attempt, incomplete/uncertain status explicit. Successful replacement still requires confirmation; partial new transcript can remain and is skipped on retry. Old v1 supported. No ACID claim across storage/browser crash/tabs or unrecoverable storage errors.
+- [CI 50858106486](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50858106486): 128/128 Node, lint, typegen/typecheck, diff, build and 3 Chromium scripts. Three separate injected write failures in `browser-lesson-backup.mjs`: lessons after cue commit, saved-sentences local snapshot, and actual mirror transaction put after clear. All alert incomplete, preserve existing answers in both stores, then reload/retry/reload exactly one imported lesson with saved answer and unchanged existing/orphan media; no external requests in fixture. Cancellation/duplicates/invalid/old file, 390px dark and 1280px light reduced-motion pass. Original WAV exact previous two cue outputs and bounded actual playback/reload, transcript-only restore, actual model saved-answer/notebook/review regression pass. [Detailed evidence](docs/reports/BACKUP-STORAGE-RECOVERY.md). No live YouTube/ASR new testing. Return to contextual translation and main learning flow next.
+
 ## Local-model technical fact audit and learner recovery (2026-12-21)
 
 - [Actual CPU model comparison](docs/reports/MODEL-FACT-AUDIT.md): 11 new non-rule holdouts + 2 regression, existing OptimaMT and M2M100 q8. Primary preserves meaning on 2 new examples, 5 previously wrong now blocked, 4 still wrong; exact regression remains. Alternate private key exact, motor unit retained but awkward and milligram subject still wrong. General targeted safeguards for explicit current/milligram amount and contrast, time of day, private key and circuit breaker; no exact-sentence patch or engine replacement. Original-only is not translation success.
