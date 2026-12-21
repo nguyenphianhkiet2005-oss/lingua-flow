@@ -51,6 +51,22 @@ try {
   assert(played < cues[2].endMs/1000 + 3);
   await video.evaluate(v=>v.pause());
   assert.equal(await page.locator('button.transcript-item').count(), cues.length);
+  if(id !== 'vUQAc0RYjzc') {
+    // Live publisher caption cue, not a fixture or an inferred timing.
+    const cue = cues[2];
+    assert(cue.endMs-cue.startMs>=500 && cue.endMs-cue.startMs<=30000);
+    await page.getByRole('button',{name:'Luyện nghe',exact:true}).click();
+    const panel = page.getByRole('region',{name:'Luyện nghe chép chính tả'});
+    await panel.getByRole('button',{name:'Phát đoạn nghe',exact:true}).click();
+    await panel.getByText('Trình phát đã đi hết đoạn.',{exact:false}).waitFor({timeout:40000});
+    const replay = await video.evaluate(v=>({time:v.currentTime,paused:v.paused}));
+    assert(replay.paused && replay.time>=cue.endMs/1000-.1 && replay.time<=cue.endMs/1000+.8, JSON.stringify(replay));
+    await panel.getByRole('textbox',{name:'Nhập lời thoại bạn nghe được'}).fill(cue.text);
+    await panel.getByRole('button',{name:'Kiểm tra chính tả'}).click();
+    await panel.getByText('Khớp lời thoại!',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Học câu',exact:true}).click();
+    console.log('LIVE_BOUNDED_REPLAY '+JSON.stringify({id,startMs:cue.startMs,endMs:cue.endMs,replay}));
+  }
   assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 2));
   await page.getByRole('button',{name:'Quay lại YouTube',exact:true}).click();
   await page.locator('iframe[title="Imported YouTube video"]').waitFor();

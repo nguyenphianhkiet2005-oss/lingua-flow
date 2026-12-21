@@ -15,20 +15,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Inspect two official caption formats
-        run: |
-          node --input-type=module <<'NODE'
-          for (const name of ['amy_first_sight-en_US','amy_two_spectrometers-en_US']) for (const ext of ['vtt','srt']) {
-            const url='https://assets.science.nasa.gov/content/dam/science/cds/svs/a010000/a013200/a013207/'+name+'.'+ext;
-            try {
-              const r=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(12000)});
-              const t=await r.text();
-              console.log('PUBLISHER_PROBE',name,ext,r.status,r.headers.get('location'),r.headers.get('content-type'),t.length,JSON.stringify(t.slice(0,180)));
-            } catch(e){console.log('PUBLISHER_PROBE',name,ext,e.message);}
-          }
-          NODE
       - run: npm ci
       - run: npm test
+      - name: Verify live SRT fallback with simulated VTT failure
+        run: |
+          node --experimental-strip-types --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {loadPublisherCaptions} from './src/lib/media/publisher-captions.ts';
+          import {nasaBennuSpectrometers as lesson} from './src/lib/media/publisher-lessons.ts';
+          const vtt=await loadPublisherCaptions(lesson);
+          const calls=[];
+          const srt=await loadPublisherCaptions(lesson, async (url,options)=>{
+            calls.push(url);
+            return url === lesson.captionsUrl ? new Response('',{status:503}) : fetch(url,options);
+          });
+          assert.deepEqual(calls,[lesson.captionsUrl,lesson.captionsSrtUrl]);
+          assert.deepEqual(srt.map(c=>[c.startMs,c.endMs,c.normalizedText]),vtt.map(c=>[c.startMs,c.endMs,c.normalizedText]));
+          console.log('LIVE_SRT_FALLBACK',srt.length,'matching timing/text cues; VTT unavailability simulated, SRT real');
+          NODE
       - run: npm run lint
       - run: npx next typegen && npx tsc --noEmit --incremental false && git diff --check HEAD^ HEAD
       - run: npm run build

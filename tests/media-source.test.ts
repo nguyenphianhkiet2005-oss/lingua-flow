@@ -163,6 +163,18 @@ test("publisher loader tries official SRT when VTT is missing, invalid or unavai
   }
 });
 
+test("official SRT fallback accepts one-digit hours and decimal dots without accepting HTML", async () => {
+  const calls: string[] = [];
+  const cues = await loadPublisherCaptions(nasaBennuSpectrometers, async url => {
+    calls.push(url);
+    return url.endsWith(".vtt")
+      ? new Response("", {status: 503})
+      : new Response("1\n0:00:07.680 --> 0:00:11.060\nThe instrument measures light.\n");
+  });
+  assert.deepEqual(calls, [nasaBennuSpectrometers.captionsUrl, nasaBennuSpectrometers.captionsSrtUrl]);
+  assert.deepEqual(cues.map(cue => [cue.startMs,cue.endMs,cue.text]), [[7680,11060,"The instrument measures light."]]);
+});
+
 test("publisher loader rejects invalid or oversized captions in both formats", async () => {
   await assert.rejects(() => loadPublisherCaptions(nasaMoonLesson, async () => new Response("<html>unavailable</html>")), /unavailable/);
   await assert.rejects(() => loadPublisherCaptions(nasaMoonLesson, async () => new Response("a".repeat(250001))), /unavailable/);
