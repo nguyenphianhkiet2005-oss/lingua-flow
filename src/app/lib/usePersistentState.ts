@@ -12,7 +12,7 @@ import {
 } from "@/lib/storage/indexedDb";
 
 const STORAGE_EVENT = "linguaflow:storage";
-const recoverableKeys = new Set(["linguaflow:saved-sentences", "linguaflow:vocabulary", "linguaflow:practice-results"]);
+const recoverableKeys = new Set(["linguaflow:settings", "linguaflow:saved-sentences", "linguaflow:vocabulary", "linguaflow:practice-results"]);
 const pendingKey = (key: string) => key + ":pending";
 
 const persistenceBindings: Record<string, ObjectStoreName> = {
@@ -172,9 +172,11 @@ export default function usePersistentState<T>(
     let cancelled = false;
     void (async () => {
       try {
+        const initialSnapshot = window.localStorage.getItem(key);
         const marker = await getStoreRecord("migration_journal", "local-state:" + key);
         const records = await readStoreRecords<StorageRecord>(storeName);
-        if (cancelled) return;
+        // An edit made while the asynchronous mirror read was pending wins.
+        if (cancelled || window.localStorage.getItem(key) !== initialSnapshot) return;
         // If a save was interrupted, never replace the latest local edit with an older mirror.
         if (recoverableKeys.has(key)) {
           const pending = window.localStorage.getItem(pendingKey(key));

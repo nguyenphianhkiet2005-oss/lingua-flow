@@ -30,6 +30,8 @@ try {
       await page.goto(base + '/learn');
       await page.getByLabel('Ngôn ngữ học',{exact:true}).selectOption(language);
       await page.getByLabel('Ngôn ngữ giải thích').selectOption('Vietnamese');
+      await page.waitForFunction(expected => document.querySelector('#library-language')?.value===expected, language);
+      console.log('Requested pair',language,'Vietnamese');
     };
     const submit = async video => {
       await page.getByRole('textbox',{name:'YouTube video URL'}).fill('https://youtu.be/'+video);
