@@ -33,7 +33,12 @@ for(const part of speech){const start=time;time+=Math.round(part.length/44.1);bo
 const stamp=ms=>"00:00:"+String(Math.floor(ms/1000)).padStart(2,"0")+","+String(ms%1000).padStart(3,"0");
 const srt=Buffer.from(lines.map((line,i)=>(i+1)+"\n"+stamp(bounds[i][0])+" --> "+stamp(bounds[i][1])+"\n"+line).join("\n\n"));
 async function noOverflow(page,label) {
-  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2 && (visualViewport?.scale!==1 || innerWidth<=visualViewport.width+2)),label+" overflow");
+  const geometry=await page.evaluate(()=>{
+  const width=document.documentElement.clientWidth, visual=visualViewport?.width??innerWidth;
+  const offenders=[...document.querySelectorAll("main *")].map(el=>({el,rect:el.getBoundingClientRect()})).filter(({rect})=>rect.width>0&&(rect.right>visual+2||rect.left< -2)).sort((a,b)=>b.rect.right-a.rect.right).slice(0,15).map(({el,rect})=>({tag:el.tagName,cls:typeof el.className==="string"?el.className:"",text:el.textContent?.trim().slice(0,65),right:rect.right,width:rect.width}));
+  return {width,visual,inner:innerWidth,scroll:document.documentElement.scrollWidth,scale:visualViewport?.scale,offenders};
+ });
+ assert(geometry.scroll<=geometry.width+2&&(geometry.scale!==1||geometry.inner<=geometry.visual+2),label+" overflow "+JSON.stringify(geometry));
 }
 async function navCheck(page,mobile) {
   await noOverflow(page,"library");

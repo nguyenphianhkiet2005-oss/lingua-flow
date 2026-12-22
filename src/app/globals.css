@@ -2482,3 +2482,18 @@ html, body { background: var(--lf-bg); color: var(--lf-text); }
   .settings-menu button { min-height: 44px; height: auto; white-space: normal; }
   .settings-section .theme-options { flex-wrap: wrap; }
 }
+
+/* Backup picker and preference controls must fit the actual phone viewport.
+   Native file inputs have intrinsic width; do not let their flex row widen the page. */
+@media (max-width: 560px), (max-width: 950px) and (max-height: 500px) {
+  .settings-section .page-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+  .settings-section .page-actions > label { display: grid; gap: 6px; min-width: 0; width: 100%; }
+  .settings-section .page-actions > label input[type="file"] { min-width: 0; width: 100%; max-width: 100%; }
+  .settings-section .page-actions > button { justify-self: start; min-height: 44px; white-space: normal; }
+  .settings-section .settings-choice-row { flex-wrap: wrap; justify-content: flex-start; gap: 8px 12px; padding-block: 10px; }
+  .settings-section .settings-choice-row > div { min-width: 0; max-width: 100%; }
+  .settings-section .settings-choice-row > div:first-child { flex: 1 1 100%; }
+  .settings-section .theme-switch { flex-wrap: wrap; }
+  .settings-section .theme-switch button { min-height: 44px; }
+  .settings-section .profile-edit > :last-child { min-width: 0; overflow-wrap: anywhere; }
+}
