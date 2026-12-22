@@ -5,7 +5,7 @@ import { parseSubtitleFileName, parseSubtitleText, serializeSubtitleCues, type S
 import { parseYouTubeUrl, type LocalVideoSource, type YouTubeSource, validateLocalVideoFile } from "@/lib/media/source";
 import type { SavedSentence } from "../lib/demoData";
 import { captionWork, joinedCaptionAnswers, joinedCaptionGroups, joinedCaptionWork, savedCaptionTranslations, structuredCaptionTranslations, type JoinedCaptionGroup, type JoinedModelAnswer } from "@/lib/media/caption-study";
-import { registerLessonRuntime } from "../lib/lessons";
+import { persistLessonRuntime, registerLessonRuntime } from "../lib/lessons";
 import { getLanguagePack, readLanguagePackState } from "@/lib/ai/language-packs";
 import { modelSemanticWarning, preservesSubtitleFacts, translateLocalSentence, TranslationFactMismatch } from "@/lib/ai/local-translation";
 import { decodeAudioBlob, transcribeLocalAudio } from "@/lib/ai/local-transcription";
@@ -65,6 +65,8 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
   }, [cues, onTranscriptChange]);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [error, setError] = useState("");
+  const [subtitleSaving, setSubtitleSaving] = useState(false);
+  const [subtitleSaved, setSubtitleSaved] = useState(false);
   const [videoStatus, setVideoStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -329,8 +331,15 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       setError("Choose an SRT or VTT subtitle file.");
       return;
     }
+    setSubtitleSaving(true);
+    setSubtitleSaved(false);
+    try {
     const result = parseSubtitleText(await file.text(), format);
     if (!result.cues.length) { setError("Tệp không có đoạn phụ đề hợp lệ; giữ nguyên bài hiện tại."); return; }
+    if (lessonId) {
+      await persistLessonRuntime(lessonId, { localVideo: localVideo ?? undefined, cues: result.cues });
+      setSubtitleSaved(true);
+    }
     setBatchRequested(false);
     setAutoTranslate(false);
     setTranslatedCues({});
@@ -342,7 +351,9 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
     setCues(result.cues);
     setWarnings(result.warnings);
     setActiveCue(result.cues.length ? 0 : null);
-    if (lessonId) registerLessonRuntime(lessonId, { localVideo: localVideo ?? undefined, cues: result.cues });
+    } catch {
+      setError("Không lưu được phụ đề trên thiết bị. Bài hiện tại được giữ nguyên; hãy thử nhập lại.");
+    } finally { setSubtitleSaving(false); }
   }
 
   const pack = getLanguagePack("en-vi-optima-mt");
@@ -650,14 +661,14 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       <summary>Tùy chọn video và phụ đề</summary>
       <div className="form-grid">
         {!localPlaybackOnly && <label>{realLesson ? "Replace video" : "Local video"}
-          <input type="file" accept="video/*,audio/*,.mp4,.webm,.ogg,.mov,.m4v,.mp3,.wav,.m4a,.aac" disabled={transcriptionBusy || hasDraft} onChange={(event) => {
+          <input type="file" accept="video/*,audio/*,.mp4,.webm,.ogg,.mov,.m4v,.mp3,.wav,.m4a,.aac" disabled={transcriptionBusy || hasDraft || subtitleSaving} onChange={(event) => {
             const file = event.target.files?.[0];
             if (file) loadVideo(file);
             event.currentTarget.value = "";
           }} />
         </label>}
         <label>{realLesson ? "Import subtitles" : "Subtitles"}
-          <input type="file" accept=".srt,.vtt,text/vtt,application/x-subrip" disabled={transcriptionBusy || hasDraft} onChange={(event) => {
+          <input type="file" accept=".srt,.vtt,text/vtt,application/x-subrip" disabled={transcriptionBusy || hasDraft || subtitleSaving} onChange={(event) => {
             const file = event.target.files?.[0];
             if (file) void loadSubtitles(file);
             event.currentTarget.value = "";
@@ -666,12 +677,12 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       </div>
       {localVideo && <div className="media-subtitle-actions">
         {sourceLanguage === "English" && <label>Mô hình nhận dạng
-          <select value={preferEnglishSpeech ? "english" : "multilingual"} disabled={transcriptionBusy || hasDraft} onChange={event => setPreferEnglishSpeech(event.target.value === "english")}>
+          <select value={preferEnglishSpeech ? "english" : "multilingual"} disabled={transcriptionBusy || hasDraft || subtitleSaving} onChange={event => setPreferEnglishSpeech(event.target.value === "english")}>
             <option value="english">Whisper tiếng Anh (thử nghiệm)</option>
             <option value="multilingual">Whisper đa ngôn ngữ</option>
           </select>
         </label>}
-        <button type="button" className="secondary-button" onClick={() => void generateSubtitles()} disabled={transcriptionBusy || hasDraft}>Tạo phụ đề bằng AI</button>
+        <button type="button" className="secondary-button" onClick={() => void generateSubtitles()} disabled={transcriptionBusy || hasDraft || subtitleSaving}>Tạo phụ đề bằng AI</button>
         {transcriptionState === "decoding" && <span role="status">Đang đọc âm thanh…</span>}
         {transcriptionState === "downloading" && <span role="status">Đang tải mô hình · {transcriptionProgress}%</span>}
         {transcriptionState === "transcribing" && <span role="status">AI đang nhận dạng lời thoại…</span>}
@@ -682,9 +693,9 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       </div>}
       {!realLesson && <form className="form-grid" onSubmit={(event) => { event.preventDefault(); loadYouTube(); }}>
         <label>YouTube URL
-          <input value={youtubeInput} disabled={transcriptionBusy || hasDraft} onChange={(event) => setYoutubeInput(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." inputMode="url" />
+          <input value={youtubeInput} disabled={transcriptionBusy || hasDraft || subtitleSaving} onChange={(event) => setYoutubeInput(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." inputMode="url" />
         </label>
-        <button className="secondary-button" type="submit" disabled={transcriptionBusy || hasDraft}>Load supported embed</button>
+        <button className="secondary-button" type="submit" disabled={transcriptionBusy || hasDraft || subtitleSaving}>Load supported embed</button>
       </form>}
       </details>
       {error && <p className="form-message" role="alert">{error}</p>}
@@ -815,6 +826,8 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
       {youtube && extensionStatus !== "disconnected" && <p className="extension-caption-status" role="status">{extensionStatus === "captions" ? "Extension: visible captions connected" : extensionStatus === "connected" ? "Extension connected; waiting for a visible caption" : extensionStatus === "disabled" ? "Caption bridge disabled" : "No visible caption is currently rendered"}</p>}
       {realLesson && (localVideo || youtube) && !cues.length && <div className="learn-subtitle-empty"><strong>No subtitles available for this video.</strong><span>{localVideo ? "Chọn Tạo phụ đề bằng AI hoặc mở tệp SRT/VTT để bắt đầu." : "Mở tệp SRT hoặc VTT để bắt đầu học."}</span></div>}
       {youtube && !cues.length && !realLesson && <p className="settings-help">The embed may be unavailable for private, restricted, or non-embeddable videos. Subtitle data must be imported separately.</p>}
+      {subtitleSaving && <p role="status">Đang lưu phụ đề trên thiết bị…</p>}
+      {subtitleSaved && <p role="status">Đã lưu phụ đề trên thiết bị.</p>}
       {warnings.length > 0 && <ul className="form-message" role="status">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
       {translationError && <p className="form-message" role="alert">{translationError}</p>}
       {transcriptionError && <p className="form-message" role="alert">{transcriptionError}</p>}

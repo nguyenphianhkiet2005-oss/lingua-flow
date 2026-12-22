@@ -111,6 +111,7 @@ try {
   assert.equal(await media.evaluate(v=>v.playsInline),true);
   await page.waitForFunction(()=>document.querySelector("video")?.readyState>=1,null,{timeout:20000});
   await page.locator('input[type=file][accept=".srt,.vtt,text/vtt,application/x-subrip"]').first().setInputFiles({name:"mobile-study.srt",mimeType:"application/x-subrip",buffer:srt});
+  await page.getByText("Đã lưu phụ đề trên thiết bị.",{exact:true}).waitFor();
   const rows=page.locator("button.transcript-item");await rows.nth(1).getByText(refs[1],{exact:false}).waitFor();
   await rows.nth(1).click();
   await page.waitForFunction(start=>document.querySelector("video")?.currentTime>=start-.1,bounds[1][0]/1000);
@@ -118,7 +119,9 @@ try {
   const actual=await media.evaluate(v=>({time:v.currentTime,duration:v.duration}));assert(actual.time>=bounds[1][0]/1000-.1);
   const lessonUrl=page.url();
   await page.reload();
-  await rows.nth(1).getByText(refs[1],{exact:false}).waitFor();
+  try { await rows.nth(1).getByText(refs[1],{exact:false}).waitFor(); } catch(error) {
+    console.log("RELOAD_DIAGNOSTIC",await page.evaluate(async()=>{const id=location.pathname.split("/").pop(); const state=await new Promise(resolve=>{const req=indexedDB.open("linguaflow",2);req.onerror=()=>resolve({error:String(req.error)});req.onsuccess=()=>{const db=req.result;const get=db.transaction("media_assets").objectStore("media_assets").get("lesson-runtime:"+id);get.onsuccess=()=>{const v=get.result;resolve({cues:v?.cues?.length,blob:v?.blob?.size,fileName:v?.fileName});db.close()};get.onerror=()=>resolve({error:String(get.error)})}});return {state,text:document.body.innerText.slice(0,1600)}})); throw error;
+  }
   await media.waitFor();assert.equal(await media.evaluate(v=>v.playsInline),true);
   await noOverflow(page,"lesson");
   // Reopen via local library rather than re-importing.

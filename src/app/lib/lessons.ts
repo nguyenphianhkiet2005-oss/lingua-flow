@@ -63,7 +63,12 @@ export function writeLessons(lessons: LessonRecord[]): void {
 
 export function registerLessonRuntime(id: string, runtime: LessonRuntime): void {
   runtimeLessons.set(id, runtime);
-  void putStoreRecord("media_assets", {
+  void persistLessonRuntime(id, runtime, false).catch(() => undefined);
+}
+
+/** Wait for IndexedDB transaction completion when an import must survive reload. */
+export async function persistLessonRuntime(id: string, runtime: LessonRuntime, updateMemory = true): Promise<void> {
+  await putStoreRecord("media_assets", {
     id: `lesson-runtime:${id}`,
     lessonId: id,
     kind: "lesson-runtime",
@@ -73,7 +78,8 @@ export function registerLessonRuntime(id: string, runtime: LessonRuntime): void 
     translatedCues: runtime.translatedCues,
     joinedTranslations: runtime.joinedTranslations,
     updatedAt: new Date().toISOString(),
-  }).catch(() => undefined);
+  });
+  if (updateMemory) runtimeLessons.set(id, runtime);
 }
 
 export function getLessonRuntime(id: string): LessonRuntime | undefined {
