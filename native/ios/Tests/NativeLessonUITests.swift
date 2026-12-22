@@ -62,4 +62,46 @@ final class NativeLessonUITests: XCTestCase {
         add(landscape)
         print("NATIVE_TOUCH_FLOW saved cue survives relaunch, portrait and landscape buttons present")
     }
+
+    // This test exercises native link entry, a clear error, and durable empty
+    // lesson recovery. It deliberately does not claim live YouTube playback.
+    @MainActor
+    func testYouTubeLinkEntryAndReopenWithoutCaptions() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        let library = app.buttons["Thư viện"]
+        if library.waitForExistence(timeout: 5) { library.tap() }
+        let link = app.buttons["Học bằng link YouTube"]
+        XCTAssertTrue(link.waitForExistence(timeout: 10))
+        link.tap()
+        let input = app.textFields["youtube-link-input"]
+        XCTAssertTrue(input.waitForExistence(timeout: 10))
+        input.tap()
+        input.typeText("https://www.youtube.com/playlist?list=example")
+        app.buttons["youtube-open-link"].tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "chưa nhập cả playlist")).firstMatch.exists)
+        alert.buttons["OK"].tap()
+        // Official IFrame API documentation example; no captions fabricated.
+        input.tap()
+        let old = input.value as? String ?? ""
+        input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count))
+        input.typeText("https://youtu.be/M7lc1UVf-VE")
+        app.buttons["youtube-open-link"].tap()
+        let captionButton = app.buttons["youtube-add-english"]
+        XCTAssertTrue(captionButton.waitForExistence(timeout: 15))
+        app.terminate()
+        app.launch()
+        if library.waitForExistence(timeout: 5) { library.tap() }
+        XCTAssertTrue(link.waitForExistence(timeout: 10))
+        link.tap()
+        let saved = app.buttons["youtube-reopen-M7lc1UVf-VE"]
+        XCTAssertTrue(saved.waitForExistence(timeout: 10))
+        saved.tap()
+        XCTAssertTrue(captionButton.waitForExistence(timeout: 15))
+        print("NATIVE_YOUTUBE_LINK_FLOW playlist rejected; lesson reopened source-empty; live playback not asserted")
+    }
 }

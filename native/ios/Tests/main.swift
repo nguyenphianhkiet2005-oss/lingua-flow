@@ -60,3 +60,41 @@ try restoredShelf.open(ytID)
 precondition(restoredShelf.current == yt && restoredShelf.current?.active(at: yt.position) == en[0])
 precondition(restoredShelf.lessons.count == 2)
 print("YouTube link validation, paired caption attachment, independent storage and restore passed")
+
+// Source-first YouTube translation contract: fresh result, old response, manual
+// race and failed output cannot overwrite captions or current learner progress.
+var translationShelf = YouTubeShelf()
+try translationShelf.open(ytID)
+var sourceOnly = translationShelf.current!
+try sourceOnly.attach(en, vietnamese: false, duration: 30)
+sourceOnly.position = 3.2
+sourceOnly.saved = [en[1].id]
+translationShelf.lessons[ytID] = sourceOnly
+let responses = [(en[1].id, vi[1].text), (en[0].id, vi[0].text)]
+do {
+    try translationShelf.applyDeviceTranslation(videoID: ytID, source: en, responses: [(en[0].id, en[0].text), (en[1].id, vi[1].text)])
+    fatalError("Source echo stored as translation")
+} catch ImportError.incompleteTranslation {}
+precondition(translationShelf.current == sourceOnly)
+try translationShelf.open(separate.videoID)
+do {
+    try translationShelf.applyDeviceTranslation(videoID: ytID, source: en, responses: responses)
+    fatalError("Applied translation after changing lessons")
+} catch ImportError.staleTranslation {}
+try translationShelf.open(ytID)
+precondition(translationShelf.current == sourceOnly)
+var manualShelf = translationShelf
+var manualLesson = sourceOnly
+try manualLesson.attach(vi, vietnamese: true, duration: 30)
+manualShelf.lessons[ytID] = manualLesson
+do {
+    try manualShelf.applyDeviceTranslation(videoID: ytID, source: en, responses: responses)
+    fatalError("Overwrote manually attached translation")
+} catch ImportError.staleTranslation {}
+precondition(manualShelf.current == manualLesson)
+try translationShelf.applyDeviceTranslation(videoID: ytID, source: en, responses: responses)
+let translatedShelf = try JSONDecoder().decode(YouTubeShelf.self, from: JSONEncoder().encode(translationShelf))
+precondition(translatedShelf.current?.vietnamese == vi)
+precondition(translatedShelf.current?.translationSource == "apple-device")
+precondition(translatedShelf.current?.position == 3.2 && translatedShelf.current?.saved == [en[1].id])
+print("YouTube translation fixture contract: stale, source-echo and manual overwrite rejection; aligned translation and progress restore passed")

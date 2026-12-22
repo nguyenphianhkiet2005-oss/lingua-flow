@@ -56,7 +56,7 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
               let body = message.body as? [String: Any], let id = body["videoID"] as? String,
               id == loadedID, let event = body["event"] as? String else { return }
         switch event {
-        case "ready": ready = true
+        case "ready": ready = true; self.message = nil
         case "time":
             guard let time = body["time"] as? Double, let duration = body["duration"] as? Double,
                   let state = body["state"] as? Int, time.isFinite, duration.isFinite,
@@ -72,6 +72,7 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
             let code = body["code"] as? Int ?? -1
             self.message = "YouTube không phát được video (\(code)). Hãy thử mở trên YouTube hoặc chọn video khác."
         case "networkError": ready = false; self.message = "Không kết nối được với YouTube."
+        case "loadingTimeout": ready = false; self.message = "YouTube chưa phản hồi. Thử kiểm tra mạng hoặc đóng rồi mở lại video."
         case "autoplayBlocked": self.message = "Chạm nút phát trực tiếp trong player."
         default: break
         }
@@ -171,11 +172,14 @@ struct YouTubeStudyView: View {
                             if let privacy = URL(string: "https://policies.google.com/privacy") { Link("Chính sách quyền riêng tư của Google", destination: privacy) }
                             TextField("Dán liên kết video", text: $input).textFieldStyle(.roundedBorder)
                                 .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                                .accessibilityIdentifier("youtube-link-input")
                             Button("Mở video") { do { try open(YouTubeLink.videoID(input)) } catch { self.error = error.localizedDescription } }
-                                .buttonStyle(.borderedProminent).disabled(storageFailed)
+                                .buttonStyle(.borderedProminent).disabled(storageFailed).frame(minHeight: 44)
+                                .accessibilityIdentifier("youtube-open-link")
                             ForEach(shelf.lessons.keys.sorted(), id: \.self) { id in
                                 Button("Tiếp tục video " + id) { do { try open(id) } catch { self.error = error.localizedDescription } }
-                                    .disabled(storageFailed)
+                                    .disabled(storageFailed).frame(minHeight: 44)
+                                    .accessibilityIdentifier("youtube-reopen-" + id)
                             }
                         }.padding()
                     }
@@ -238,13 +242,13 @@ struct YouTubeStudyView: View {
         } catch { storageFailed = true; self.error = "Không đọc được thư viện YouTube. Không ghi đè dữ liệu cũ." }
     }
     func persist(_ next: YouTubeShelf) throws {
-        guard !storageFailed else { return }
+        guard !storageFailed else { throw YouTubeImportError.storageUnavailable }
         try FileManager.default.createDirectory(at: record.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONEncoder().encode(next).write(to: record, options: .atomic)
         shelf = next
     }
     func open(_ id: String) throws {
-        guard !storageFailed else { return }
+        guard !storageFailed else { throw YouTubeImportError.storageUnavailable }
         var next = shelf
         try next.open(id)
         try persist(next)
@@ -288,10 +292,27 @@ struct YouTubeStudyView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
-                    if lesson.english.isEmpty { Button("Thêm phụ đề Anh (SRT/VTT)") { player.pause(); target = false; picking = true } }
+                    if lesson.english.isEmpty {
+                        Button("Thêm phụ đề Anh (SRT/VTT)") { player.pause(); target = false; picking = true }
+                            .buttonStyle(.bordered).frame(minHeight: 44)
+                            .accessibilityIdentifier("youtube-add-english")
+                    }
                     else if lesson.vietnamese.isEmpty {
-                        Text("Chưa có bản dịch Việt.").font(.footnote)
+                        if #available(iOS 18.0, *) {
+                            DeviceTranslationPanel(source: lesson.english) { responses in
+                                guard activeID == lesson.videoID else { throw ImportError.staleTranslation }
+                                var next = shelf
+                                try next.applyDeviceTranslation(videoID: lesson.videoID, source: lesson.english, responses: responses)
+                                try persist(next)
+                            }.id(lesson.videoID)
+                        } else {
+                            Text("Chưa có bản dịch Việt.").font(.footnote)
+                        }
                         Button("Thêm phụ đề Việt cùng mốc") { player.pause(); target = true; picking = true }
+                            .buttonStyle(.bordered).frame(minHeight: 44)
+                    } else if lesson.translationSource == "apple-device" {
+                        Text("Dịch tự động trên thiết bị — hãy đối chiếu với câu gốc.")
+                            .font(.footnote).foregroundStyle(.secondary)
                     }
                     if !lesson.english.isEmpty {
                         if let duration = player.sample?.duration, lesson.english.contains(where: { $0.end > duration + 0.25 }) {

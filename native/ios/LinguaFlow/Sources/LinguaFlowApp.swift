@@ -362,7 +362,9 @@ struct StudyView: View {
                 LazyVStack(alignment: .leading, spacing: 8) {
                     if lesson.vietnamese.isEmpty {
                         if #available(iOS 18.0, *) {
-                            DeviceTranslationPanel(model: model, lesson: lesson).id(lesson.mediaName)
+                            DeviceTranslationPanel(source: lesson.english) { responses in
+                                try model.addDeviceTranslation(mediaName: lesson.mediaName, source: lesson.english, responses: responses)
+                            }.id(lesson.mediaName)
                         } else {
                             Text("Chưa có bản dịch. Dùng phụ đề Việt khi nhập bài; dịch tại chỗ cần iOS/iPadOS 18 trở lên.")
                                 .font(.footnote).foregroundStyle(.secondary)
@@ -398,8 +400,9 @@ struct StudyView: View {
 
 @available(iOS 18.0, *)
 struct DeviceTranslationPanel: View {
-    @ObservedObject var model: StudyModel
-    let lesson: Lesson
+    let source: [Cue]
+    let commit: ([(String, String)]) throws -> Void
+    @State private var requested = false
     @State private var configuration: TranslationSession.Configuration?
     @State private var busy = false
     @State private var status = "Chưa có bản dịch tiếng Việt."
@@ -412,27 +415,30 @@ struct DeviceTranslationPanel: View {
             Button("Dịch Anh → Việt trên thiết bị") {
                 busy = true
                 status = "Đang kiểm tra bộ dịch…"
-                Task {
-                    let availability = await LanguageAvailability().status(from: en, to: vi)
-                    guard model.lesson?.mediaName == lesson.mediaName else { busy = false; return }
-                    if availability == .unsupported {
-                        status = "Thiết bị chưa hỗ trợ dịch Anh–Việt. Bạn vẫn có thể học câu gốc hoặc nhập phụ đề song ngữ."
-                        busy = false
-                    } else {
-                        status = "Đang dịch… Có thể cần tải gói ngôn ngữ của hệ thống."
-                        configuration = .init(source: en, target: vi)
-                    }
-                }
+                requested = true
             }.buttonStyle(.bordered).disabled(busy).frame(minHeight: 44)
             if busy { ProgressView().accessibilityLabel("Đang chuẩn bị bản dịch") }
+        }
+        .task(id: requested) {
+            guard requested else { return }
+            let availability = await LanguageAvailability().status(from: en, to: vi)
+            guard !Task.isCancelled else { return }
+            if availability == .unsupported {
+                status = "Thiết bị chưa hỗ trợ dịch Anh–Việt. Bạn vẫn có thể học câu gốc hoặc nhập phụ đề song ngữ."
+                busy = false
+                requested = false
+            } else {
+                status = "Đang dịch… Có thể cần tải gói ngôn ngữ của hệ thống."
+                configuration = .init(source: en, target: vi)
+            }
         }
         .translationTask(configuration) { session in
             do {
                 var responses: [(String, String)] = []
                 // Limit request memory; no media or file content is sent to an app server.
-                for offset in stride(from: 0, to: lesson.english.count, by: 32) {
+                for offset in stride(from: 0, to: source.count, by: 32) {
                     try Task.checkCancellation()
-                    let cues = lesson.english[offset..<min(offset + 32, lesson.english.count)]
+                    let cues = source[offset..<min(offset + 32, source.count)]
                     let batch = cues.map { TranslationSession.Request(sourceText: $0.text, clientIdentifier: $0.id) }
                     let result = try await session.translations(from: batch)
                     for item in result {
@@ -441,12 +447,13 @@ struct DeviceTranslationPanel: View {
                     }
                 }
                 try Task.checkCancellation()
-                try model.addDeviceTranslation(mediaName: lesson.mediaName, source: lesson.english, responses: responses)
+                try commit(responses)
             } catch {
                 status = "Chưa dịch được. " + error.localizedDescription + " Có thể thử lại; câu gốc không bị mất."
             }
             busy = false
             configuration = nil
+            requested = false
         }
     }
 }

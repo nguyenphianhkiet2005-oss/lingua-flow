@@ -16,6 +16,7 @@ const expectedVideo = "__VIDEO_ID__";
 const origin = "__ORIGIN__";
 const resumeSeconds = __START__;
 let player, timer;
+const readyTimeout = setTimeout(() => send({event:"loadingTimeout"}), 15000);
 function send(payload) {
   window.webkit?.messageHandlers?.studyPlayer?.postMessage({...payload, videoID: expectedVideo});
 }
@@ -25,10 +26,11 @@ function onYouTubeIframeAPIReady() {
     playerVars: {playsinline: 1, controls: 1, autoplay: 0, origin, start: resumeSeconds},
     events: {
       onReady() {
+        clearTimeout(readyTimeout);
         send({event:"ready"});
         timer = setInterval(sample, 250);
       },
-      onError(e) { send({event:"error", code:e.data}); },
+      onError(e) { clearTimeout(readyTimeout); send({event:"error", code:e.data}); },
       onAutoplayBlocked() { send({event:"autoplayBlocked"}); }
     }
   });
@@ -57,8 +59,8 @@ function studyRate(rate) {
   if (videoID() === expectedVideo && player.getAvailablePlaybackRates()?.includes(rate))
     player.setPlaybackRate(rate);
 }
-window.addEventListener("pagehide", () => {clearInterval(timer); studyPause();});
+window.addEventListener("pagehide", () => {clearTimeout(readyTimeout); clearInterval(timer); studyPause();});
 </script>
-<script src="https://www.youtube.com/iframe_api" onerror="send({event:'networkError'})"></script>
+<script src="https://www.youtube.com/iframe_api" onerror="clearTimeout(readyTimeout); send({event:'networkError'})"></script>
 </body>
 </html>

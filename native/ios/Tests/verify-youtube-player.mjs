@@ -21,10 +21,13 @@ const player = {
   getAvailablePlaybackRates: () => [1, 1.25],
   setPlaybackRate: (...args) => calls.push(["rate", ...args]),
 };
-let timer;
+let timer, timeout;
+let timeoutCleared = false;
 const window = {webkit:{messageHandlers:{studyPlayer:{postMessage: x => events.push({...x})}}}, addEventListener(){}};
-const context = vm.createContext({window, URL, YT:{Player: function(_, args){config = args; return player;}}, setInterval: callback => {timer=callback;return 1;}, clearInterval(){}});
+const context = vm.createContext({window, URL, YT:{Player: function(_, args){config = args; return player;}}, setInterval: callback => {timer=callback;return 1;}, clearInterval(){}, setTimeout: callback => {timeout=callback; return 2;}, clearTimeout: id => {assert.equal(id,2); timeoutCleared=true;}});
 vm.runInContext(script, context);
+timeout();
+assert.equal(events.at(-1).event, "loadingTimeout");
 context.onYouTubeIframeAPIReady();
 assert.equal(config.playerVars.autoplay, 0);
 assert.equal(config.playerVars.controls, 1);
@@ -32,6 +35,8 @@ assert.equal(config.playerVars.playsinline, 1);
 assert.equal(config.playerVars.origin, "https://org.linguaflow.candidate");
 assert.equal(config.playerVars.start, 9);
 config.events.onReady();
+assert.equal(timeoutCleared,true);
+assert.equal(events.at(-1).event,"ready");
 timer();
 assert.deepEqual(events.at(-1), {event:"time",time:10.25,duration:60,state:1,videoID:"M7lc1UVf-VE"});
 context.studySeek(12);

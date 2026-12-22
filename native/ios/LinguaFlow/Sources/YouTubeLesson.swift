@@ -1,7 +1,7 @@
 import Foundation
 
 enum YouTubeImportError: LocalizedError {
-    case invalidLink, playlistOnly, captionsAlreadyExist, noEnglish, invalidDuration
+    case invalidLink, playlistOnly, captionsAlreadyExist, noEnglish, invalidDuration, storageUnavailable
     var errorDescription: String? {
         switch self {
         case .invalidLink: return "Hãy dán liên kết HTTPS của một video YouTube hợp lệ."
@@ -9,6 +9,7 @@ enum YouTubeImportError: LocalizedError {
         case .captionsAlreadyExist: return "Bài này đã có phụ đề. Không ghi đè phụ đề hoặc câu đã lưu."
         case .noEnglish: return "Hãy thêm phụ đề Anh trước."
         case .invalidDuration: return "Mốc phụ đề vượt thời lượng video. Hãy kiểm tra đúng phiên bản video."
+        case .storageUnavailable: return "Không lưu được thư viện YouTube. Dữ liệu cũ vẫn được giữ."
         }
     }
 }
@@ -45,6 +46,8 @@ struct YouTubeLesson: Codable, Equatable {
     let videoID: String
     var english: [Cue] = []
     var vietnamese: [Cue] = []
+    // Optional for existing source-only and imported-caption shelves.
+    var translationSource: String? = nil
     var position: Double = 0
     var saved: Set<String> = []
     var watchURL: URL? { URL(string: "https://www.youtube.com/watch?v=" + videoID) }
@@ -59,6 +62,7 @@ struct YouTubeLesson: Codable, Equatable {
             guard vietnamese.isEmpty else { throw YouTubeImportError.captionsAlreadyExist }
             guard CaptionParser.aligned(english, cues) else { throw ImportError.misaligned }
             vietnamese = cues
+            translationSource = nil
         } else {
             guard english.isEmpty else { throw YouTubeImportError.captionsAlreadyExist }
             english = cues
@@ -76,6 +80,15 @@ struct YouTubeShelf: Codable {
         guard YouTubeLink.validID(id) else { throw YouTubeImportError.invalidLink }
         if lessons[id] == nil { lessons[id] = YouTubeLesson(videoID: id) }
         currentID = id
+    }
+    // Apply against the latest shelf, never against a snapshot taken before translation.
+    // This preserves recently saved cues/position and rejects stale or manual-caption races.
+    mutating func applyDeviceTranslation(videoID: String, source: [Cue], responses: [(String, String)]) throws {
+        guard currentID == videoID, var next = lessons[videoID],
+              next.english == source, next.vietnamese.isEmpty else { throw ImportError.staleTranslation }
+        next.vietnamese = try TranslationResult.alignedCues(source: source, responses: responses)
+        next.translationSource = "apple-device"
+        lessons[videoID] = next
     }
     var current: YouTubeLesson? { currentID.flatMap { lessons[$0] } }
 }
