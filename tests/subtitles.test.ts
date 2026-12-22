@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildCompleteSentenceContext, parseSubtitleFileName, parseSubtitleText, serializeSubtitleCues } from "../src/lib/media/subtitles.ts";
+import { buildCompleteSentenceContext, buildStudySentenceContext, parseSubtitleFileName, parseSubtitleText, serializeSubtitleCues } from "../src/lib/media/subtitles.ts";
 import { validateLanguageRoles } from "../src/lib/domain/validation.ts";
 import { parseNativeTranscript } from "../src/lib/media/native-transcript.ts";
 import { buildLessonOverview, pickOverviewCues } from "../src/lib/media/lesson-overview.ts";
@@ -140,4 +140,48 @@ test("does not combine distant, overlapping, uncertain, or multi-speaker fragmen
     assert.equal(buildCompleteSentenceContext(cues,cues[0].id),undefined,a+" / "+b);
     assert.equal(buildCompleteSentenceContext(cues,cues[1].id),undefined);
   }
+});
+
+test("extracts mixed-edge study sentence only, never modifies timing or joins partial words to timed rows",()=>{
+ const {cues}=parseNativeTranscript({content:[
+  {text:"The lab is ready. The microscope",offset:0,duration:2000},
+  {text:"does not measure wavelengths",offset:2000,duration:2000},
+  {text:"below 0.8 micrometers. The test begins.",offset:4000,duration:2000},
+ ]});
+ const original=JSON.stringify(cues);
+ assert.equal(buildCompleteSentenceContext(cues,cues[1].id),undefined);
+ assert.deepEqual(buildStudySentenceContext(cues,cues[1].id),{text:"The microscope does not measure wavelengths below 0.8 micrometers.",cueCount:3,cueIds:cues.map(c=>c.id),studyOnly:true});
+ assert.equal(buildStudySentenceContext(cues,cues[0].id),undefined);
+ assert.equal(buildStudySentenceContext(cues,cues[2].id),undefined);
+ assert.equal(JSON.stringify(cues),original);
+});
+test("mixed study context abstains at gaps, uncertain speakers, estimated timing, abbreviation, and incomplete sentences",()=>{
+ const fixture=(head:string,tail:string,gap=0)=>parseNativeTranscript({content:[
+  {text:head,offset:0,duration:2000},
+  {text:"uses a lens",offset:2000+gap,duration:2000},
+  {text:tail,offset:4000+gap,duration:2000},
+ ]}).cues;
+ for(const [head,tail,gap] of [
+  ["The lab is ready. The camera","to capture light.",1501],
+  ["The lab is ready. The camera","to capture light.",-10],
+  ["The lab is ready. The camera","- to capture light.",0],
+  ["Dr. Smith","to capture light.",0],
+  ["The lab is ready. The camera","to capture light",0],
+ ] as const){
+   const cues=fixture(head,tail,gap);
+   assert.equal(buildStudySentenceContext(cues,cues[1].id),undefined,head+" / "+tail);
+ }
+ const cues=fixture("The lab is ready. The camera","to capture light.");
+ cues[1].origin="pasted-start";
+ assert.equal(buildStudySentenceContext(cues,cues[1].id),undefined);
+});
+test("keeps clock notation and contrasts inside a mixed sentence; leaves normal whole cue groups unchanged",()=>{
+ const {cues}=parseNativeTranscript({content:[
+  {text:"The schedule changed. The pump starts",offset:0,duration:2000},
+  {text:"at 7:15 p.m., not 7:50 p.m.,",offset:2000,duration:2000},
+  {text:"during testing. The tank is empty.",offset:4000,duration:2000},
+ ]});
+ assert.equal(buildStudySentenceContext(cues,cues[1].id)?.text,"The pump starts at 7:15 p.m., not 7:50 p.m., during testing.");
+ const simple=parseNativeTranscript({content:[{text:"The pump",offset:0,duration:2000},{text:"starts now.",offset:2000,duration:2000}]}).cues;
+ assert.deepEqual(buildStudySentenceContext(simple,simple[1].id),buildCompleteSentenceContext(simple,simple[1].id));
 });

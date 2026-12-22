@@ -1,0 +1,2 @@
+# Mixed study sentence — WIP
+Branch work/mixed-sentence-study from e4e2f92db2a2c749060606882ae8390bfe18c955. Prior Vercel both success. New bounded, study-only mixed-edge context; old timed grouping untouched. Actual live NASA cue 3 (previous source-only), compare full sentence using primary and optional M2M100, manual reference save, replay, reload and edge cue isolation. CPU benchmark compares four new cases and two regression cases plus publisher sentence. Do not count blocked or incomplete cases as correct. Await all CI checks before merging.

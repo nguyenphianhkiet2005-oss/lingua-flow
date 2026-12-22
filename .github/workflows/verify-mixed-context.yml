@@ -1,0 +1,41 @@
+name: Verify mixed sentence study context
+on:
+  push:
+    branches: [work/mixed-sentence-study]
+permissions:
+  contents: read
+concurrency:
+  group: mixed-sentence-study
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test && npm run lint && npx next typegen && npx tsc --noEmit --incremental false && git diff --check HEAD^ HEAD
+      - run: npm run build
+      - run: sudo apt-get update && sudo apt-get install -y espeak && npm install --no-save --package-lock=false playwright@1.55.0 && npx playwright install --with-deps chromium
+      - run: |
+          npm run start -- --hostname 127.0.0.1 > /tmp/linguaflow.log 2>&1 &
+          for i in {1..40}; do curl -fsS http://127.0.0.1:3000/learn >/dev/null && break; sleep 2; done
+          export LINGUAFLOW_TEST_URL=http://127.0.0.1:3000
+          node tests/browser-mixed-context.mjs
+          node tests/browser-joined-captions.mjs
+          node tests/browser-optical-translation-recovery.mjs
+  models:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: node scripts/benchmark-mixed-context.mjs

@@ -17,7 +17,7 @@ import type { ClipAvailability, ClipPlayback } from "@/lib/media/listening-pract
 import { PLAYLIST_SESSION_KEY, adjacentPlaylistEntry, matchesPlaylistLesson, readPlaylistSession, selectPlaylistEntry } from "@/lib/media/playlist-session";
 import { parseYouTubeUrl } from "@/lib/media/source";
 import { getLessonRuntime, hydrateLessonRuntime, readLessons, type LessonRecord } from "./lib/lessons";
-import { adjacentSubtitleContext, buildCompleteSentenceContext, type SubtitleCue } from "@/lib/media/subtitles";
+import { adjacentSubtitleContext, buildStudySentenceContext, type SubtitleCue } from "@/lib/media/subtitles";
 import "./lesson-workspace.css";
 
 type DemoCue = { time: string; start: number; end: number; text: string; translation: string };
@@ -79,7 +79,7 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
   const realCue = selectedCue ?? lessonRuntime?.cues?.[0] ?? null;
   const demoIndex = Math.max(0, demoCues.findIndex((cue) => progress >= cue.start && progress < cue.end));
   const selectedSentence = isDemoLesson ? demoCues[demoIndex].text : (realCue?.text ?? "");
-  const sentenceContext = !isDemoLesson && realCue && videoCues && sourceLanguage === "English" && targetLanguage === "Vietnamese" ? buildCompleteSentenceContext(videoCues, realCue.id) : undefined;
+  const sentenceContext = !isDemoLesson && realCue && videoCues && sourceLanguage === "English" && targetLanguage === "Vietnamese" ? buildStudySentenceContext(videoCues, realCue.id) : undefined;
   const selectedTranslation = isDemoLesson && sourceLanguage === "English" && targetLanguage === "Vietnamese" ? demoCues[demoIndex].translation : "";
   const nearbyTranscript = !isDemoLesson && realCue && videoCues ? adjacentSubtitleContext(videoCues,realCue.id) : [];
   const savedSentence = savedSentences.find((item) => matchingSavedSentence(item, { lessonId, sourceText: selectedSentence, language: sourceLanguage, targetLanguage, sourceCueId: realCue?.id }));

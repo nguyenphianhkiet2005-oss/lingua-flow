@@ -36,7 +36,7 @@ const actionLabels: Record<AiTutorAction, string> = {
 
 type AiTutorPanelProps = {
   sentence: string;
-  sentenceContext?: { text: string; cueCount: number };
+  sentenceContext?: { text: string; cueCount: number; studyOnly?: true };
   sentenceId?: string;
   lessonId?: string;
   surroundingTranscript?: string[];
@@ -308,6 +308,7 @@ export default function AiTutorPanel({ sentence, sentenceContext, sentenceId, le
       {sentenceContext && (
         <section className="tutor-result-card" aria-label="Ngữ cảnh câu đầy đủ">
           <strong>Câu ghép từ {sentenceContext.cueCount} đoạn phụ đề</strong>
+          {sentenceContext.studyOnly && <p className="settings-help">Câu đầy đủ chỉ dùng để học và ôn tập; chứa một phần của đoạn liền kề, không thay thế phụ đề theo mốc thời gian.</p>}
           <p lang="en">{sentenceContext.text}</p>
           {completeSuggestion && <button type="button" className="secondary-button" disabled={loading || alternateLoading} onClick={() => {
             setEditContext(true);
