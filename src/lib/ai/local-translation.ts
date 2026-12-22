@@ -260,8 +260,11 @@ export function modelSemanticWarning(source: string, translation: string): strin
   const repeated = longestRepeatedPhrase(translation);
   const phraseRepeated = longestRepeatedPhrase(translation, 2);
   const sourceRepeated = longestRepeatedPhrase(source);
-  if ((repeated >= 4 && repeated > sourceRepeated) ||
-      (phraseRepeated >= 3 && phraseRepeated > sourceRepeated)) {
+  // A translated repeated phrase can collapse to repeated single words.
+  // Be conservative when the speaker intentionally repeats a phrase.
+  const sourceAllowance = sourceRepeated >= 3 ? sourceRepeated * 2 : sourceRepeated;
+  if ((repeated >= 4 && repeated > sourceAllowance) ||
+      (phraseRepeated >= 3 && phraseRepeated > sourceAllowance)) {
     return "Bản dịch tự động lặp từ hoặc cụm từ bất thường. Hãy xem câu gốc, đối chiếu hoặc tự chỉnh trong Học câu.";
   }
   const missing = semanticChecks.find(check => check.source.test(source) && !check.target.test(translation.normalize("NFC")));
