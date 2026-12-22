@@ -369,6 +369,7 @@ async function runTranslation(input: {
   if (!preservesDegreeUnits(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi số đo theo độ. Hãy xem câu gốc phía trên.");
   if (!preservesPercentages(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi tỷ lệ phần trăm. Hãy xem câu gốc phía trên.");
   if (!preservesElectricalAndMilligramUnits(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động làm thay đổi số đo dòng điện, miligam hoặc volt. Hãy xem câu gốc phía trên.");
+  if (!preservesMicrometerUnits(input.sentence, translation)) throw new TranslationFactMismatch("Bản dịch tự động không giữ đúng dữ kiện số đo micromet (µm). Hãy xem câu gốc phía trên.");
   const semanticWarning = modelSemanticWarning(input.sentence, translation);
   if (semanticWarning) throw new TranslationFactMismatch(semanticWarning);
   memoryTranslationCache.set(id, translation);

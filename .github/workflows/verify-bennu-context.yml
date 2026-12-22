@@ -2,6 +2,9 @@ name: Verify Bennu context audit
 on:
   push:
     branches: [work/bennu-context-audit]
+concurrency:
+  group: bennu-context-audit
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
