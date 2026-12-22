@@ -104,4 +104,42 @@ final class NativeLessonUITests: XCTestCase {
         XCTAssertTrue(captionButton.waitForExistence(timeout: 15))
         print("NATIVE_YOUTUBE_LINK_FLOW playlist rejected; lesson reopened source-empty; live playback not asserted")
     }
+
+    @MainActor
+    func testTranslationCorrectionAndReviewAfterRelaunch() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        let detail = app.buttons["detail-cue-1"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 15))
+        if !detail.isHittable { app.swipeUp() }
+        detail.tap()
+        let editor = app.buttons["cue-translation-edit"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        if !editor.isHittable { app.swipeUp() }
+        editor.tap()
+        let field = app.descendants(matching: .any)["cue-translation-input"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(" (2 m)")
+        let save = app.buttons["cue-translation-save"]
+        if !save.isHittable { app.swipeUp() }
+        XCTAssertTrue(save.isHittable)
+        save.tap()
+        let translation = app.staticTexts["detail-translation"]
+        XCTAssertTrue(translation.waitForExistence(timeout: 5))
+        XCTAssertTrue(translation.label.contains("2 m"))
+        let saveCue = app.buttons["detail-save"]
+        if !saveCue.isHittable { app.swipeUp() }
+        if saveCue.label == "Lưu câu" { saveCue.tap() }
+        app.terminate()
+        app.launch()
+        let review = app.buttons["open-review"]
+        XCTAssertTrue(review.waitForExistence(timeout: 15))
+        review.tap()
+        let revised = app.staticTexts["review-translation-1"]
+        XCTAssertTrue(revised.waitForExistence(timeout: 5))
+        XCTAssertTrue(revised.label.contains("2 m"))
+    }
 }

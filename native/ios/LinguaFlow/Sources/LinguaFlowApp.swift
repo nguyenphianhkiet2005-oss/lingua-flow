@@ -142,6 +142,12 @@ final class StudyModel: ObservableObject {
         try commitTranslation(current)
     }
 
+    func editTranslation(mediaName: String, cue: Cue, expected: String?, text: String) throws {
+        guard var current = lesson, current.mediaName == mediaName else { throw ImportError.staleTranslation }
+        try current.editTranslation(cue: cue, expected: expected, text: text)
+        try commitTranslation(current)
+    }
+
     private func commitTranslation(_ current: Lesson) throws {
         try JSONEncoder().encode(current).write(to: archive(current), options: .atomic)
         lesson = current
@@ -279,12 +285,15 @@ struct StudyView: View {
                 ScrollView {
                   VStack(alignment: .leading, spacing: 16) {
                     Text(cue.text).font(.title2.bold()).accessibilityIdentifier("detail-source")
-                    if let translation = model.lesson?.vietnamese.first(where: { $0.id == cue.id }) {
-                        Text(translation.text).font(.title3).accessibilityIdentifier("detail-translation")
+                    if let lesson = model.lesson {
+                        if let translation = lesson.translationText(for: cue) {
+                            Text(translation).font(.title3).accessibilityIdentifier("detail-translation")
+                        }
+                        Text(lesson.translationLabel(for: cue)).font(.caption).foregroundStyle(.secondary)
+                        CueTranslationEditor(current: lesson.translationText(for: cue)) { expected, text in
+                            try model.editTranslation(mediaName: lesson.mediaName, cue: cue, expected: expected, text: text)
+                        }.id(lesson.mediaName + ":" + cue.id)
                     }
-                    Text(model.lesson?.vietnamese.isEmpty == true ? "Chưa có bản dịch tiếng Việt" :
-                         model.lesson?.translationSource == "apple-device" ? "Bản dịch tự động trên thiết bị — có thể sai nghĩa" :
-                         "Phụ đề do người học cung cấp").font(.caption).foregroundStyle(.secondary)
                     Button(model.lesson?.saved.contains(cue.id) == true ? "Bỏ lưu câu" : "Lưu câu") { model.save(cue) }
                         .accessibilityIdentifier("detail-save").frame(minHeight: 44)
                     Button("Lặp câu") { model.seek(cue, repeatCue: true); selected = nil }
@@ -300,7 +309,9 @@ struct StudyView: View {
                             ForEach(lesson.english.filter { lesson.saved.contains($0.id) }) { cue in
                                 VStack(alignment: .leading) {
                                     Text(cue.text).font(.headline).accessibilityIdentifier("review-source-\(cue.id)")
-                                    Text(lesson.vietnamese.first(where: { $0.id == cue.id })?.text ?? "")
+                                    Text(lesson.translationText(for: cue) ?? "Chưa có bản dịch tiếng Việt")
+                                        .accessibilityIdentifier("review-translation-\(cue.id)")
+                                    Text(lesson.translationLabel(for: cue)).font(.caption).foregroundStyle(.secondary)
                                     Button("Nghe lại") { review = false; model.seek(cue, repeatCue: true) }
                                 }
                             }
@@ -342,7 +353,7 @@ struct StudyView: View {
                 .accessibilityLabel("Video học")
             if let cue = lesson.english.first(where: { $0.id == model.active }) {
                 Text(cue.text).font(.headline).accessibilityIdentifier("active-caption")
-                Text(lesson.vietnamese.first(where: { $0.id == cue.id })?.text ?? "").foregroundStyle(.secondary)
+                Text(lesson.translationText(for: cue) ?? "").foregroundStyle(.secondary)
             } else { Text("Chạm một câu để nghe").foregroundStyle(.secondary) }
             HStack {
                 Button { if model.player.rate == 0 { model.player.rate = model.rate } else { model.pauseAndPersist() } } label: { Image(systemName: "playpause.fill").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("Phát hoặc tạm dừng").disabled(model.seeking)
@@ -384,7 +395,7 @@ struct StudyView: View {
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(String(format: "%d:%02d", Int(cue.start)/60, Int(cue.start)%60)).font(.caption)
                                     Text(cue.text).font(.body.bold())
-                                    Text(lesson.vietnamese.first(where: { $0.id == cue.id })?.text ?? "").font(.body)
+                                    Text(lesson.translationText(for: cue) ?? "").font(.body)
                                 }.frame(maxWidth: .infinity, alignment: .leading)
                             }.buttonStyle(.plain).accessibilityIdentifier("seek-cue-\(cue.id)")
                             Button { selected = cue } label: { Image(systemName: "text.bubble").frame(width: 44, height: 44) }
@@ -485,6 +496,46 @@ struct AppInformationView: View {
             .navigationTitle("Quyền riêng tư")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Đóng") { dismiss() } } }
+        }
+    }
+}
+
+struct CueTranslationEditor: View {
+    let current: String?
+    let commit: (String?, String) throws -> Void
+    @State private var editing = false
+    @State private var original: String?
+    @State private var draft = ""
+    @State private var error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if editing {
+                TextField("Bản dịch tiếng Việt của bạn", text: $draft, axis: .vertical)
+                    .lineLimit(2...5).textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("cue-translation-input")
+                if let error { Text(error).font(.footnote).foregroundStyle(.red) }
+                HStack {
+                    Button("Lưu bản dịch") {
+                        do {
+                            try commit(original, draft)
+                            editing = false
+                            error = nil
+                        } catch { self.error = error.localizedDescription }
+                    }.buttonStyle(.borderedProminent).frame(minHeight: 44)
+                        .accessibilityIdentifier("cue-translation-save")
+                    Button("Hủy") { editing = false; error = nil }
+                        .buttonStyle(.bordered).frame(minHeight: 44)
+                }
+            } else {
+                Button(current == nil ? "Thêm nghĩa tiếng Việt" : "Chỉnh nghĩa tiếng Việt") {
+                    original = current
+                    draft = current ?? ""
+                    editing = true
+                    error = nil
+                }.buttonStyle(.bordered).frame(minHeight: 44)
+                    .accessibilityIdentifier("cue-translation-edit")
+            }
         }
     }
 }

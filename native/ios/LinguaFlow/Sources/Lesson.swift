@@ -61,13 +61,14 @@ enum CaptionParser {
     }
 }
 
-struct Lesson: Codable {
+struct Lesson: Codable, EditableTranslations {
     let mediaName: String
     let title: String
     let english: [Cue]
     var vietnamese: [Cue]
     // Optional for compatibility with previously saved native lessons.
     var translationSource: String? = nil
+    var translationEdits: [String: String]? = nil
     var position: Double = 0
     var saved: Set<String> = []
 }
@@ -88,5 +89,35 @@ enum TranslationResult {
             }
             return Cue(id: cue.id, start: cue.start, end: cue.end, text: text)
         }
+    }
+}
+
+// User corrections are independent of the imported/model caption track, so an
+// English-only lesson can gain individual translations without fabricating a
+// complete Vietnamese track. Later paired import/model results cannot erase edits.
+protocol EditableTranslations {
+    var english: [Cue] { get }
+    var vietnamese: [Cue] { get }
+    var translationSource: String? { get }
+    var translationEdits: [String: String]? { get set }
+}
+extension EditableTranslations {
+    func translationText(for cue: Cue) -> String? {
+        translationEdits?[cue.id] ?? vietnamese.first(where: { $0.id == cue.id })?.text
+    }
+    func translationLabel(for cue: Cue) -> String {
+        if translationEdits?[cue.id] != nil { return "Bản dịch do bạn chỉnh — chưa xác minh" }
+        if translationText(for: cue) == nil { return "Chưa có bản dịch tiếng Việt" }
+        return translationSource == "apple-device" ? "Bản dịch tự động — có thể sai nghĩa" : "Phụ đề do người học cung cấp"
+    }
+    mutating func editTranslation(cue: Cue, expected: String?, text: String) throws {
+        guard english.contains(cue), translationText(for: cue) == expected else { throw ImportError.staleTranslation }
+        let cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty, cleaned.count <= 4000,
+              cleaned.compare(cue.text.trimmingCharacters(in: .whitespacesAndNewlines), options: [.caseInsensitive]) != .orderedSame
+        else { throw ImportError.incompleteTranslation }
+        var edits = translationEdits ?? [:]
+        edits[cue.id] = cleaned
+        translationEdits = edits
     }
 }

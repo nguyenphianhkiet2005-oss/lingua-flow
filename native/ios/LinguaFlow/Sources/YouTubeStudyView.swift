@@ -275,7 +275,7 @@ struct YouTubeStudyView: View {
             } else if !player.ready { ProgressView("Đang mở YouTube…") }
             if let value = player.sample, let cue = lesson.active(at: value.time) {
                 Text(cue.text).font(.headline)
-                if let vi = lesson.vietnamese.first(where: { $0.id == cue.id }) { Text(vi.text) }
+                if let vi = lesson.translationText(for: cue) { Text(vi) }
             }
             HStack {
                 Menu("Tốc độ") {
@@ -331,10 +331,17 @@ struct YouTubeStudyView: View {
                                 VStack(alignment: .leading) {
                                     Text(String(format: "%d:%02d", Int(cue.start)/60, Int(cue.start)%60)).font(.caption)
                                     Text(cue.text).font(.body.bold())
-                                    if let vi = lesson.vietnamese.first(where: { $0.id == cue.id }) { Text(vi.text) }
+                                    if let vi = lesson.translationText(for: cue) { Text(vi) }
                                 }.frame(maxWidth: .infinity, alignment: .leading)
                             }.buttonStyle(.plain)
                             if selection?.id == cue.id {
+                                Text(lesson.translationLabel(for: cue)).font(.caption).foregroundStyle(.secondary)
+                                CueTranslationEditor(current: lesson.translationText(for: cue)) { expected, text in
+                                    guard activeID == lesson.videoID else { throw ImportError.staleTranslation }
+                                    var next = shelf
+                                    try next.editTranslation(videoID: lesson.videoID, cue: cue, expected: expected, text: text)
+                                    try persist(next)
+                                }.id(lesson.videoID + ":" + cue.id)
                                 HStack {
                                     Button(lesson.saved.contains(cue.id) ? "Bỏ lưu" : "Lưu câu") {
                                         var next = lesson

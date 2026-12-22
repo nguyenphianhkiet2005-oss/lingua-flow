@@ -90,10 +90,20 @@ final class NativeLessonTests: XCTestCase {
         XCTAssertTrue(model.lesson?.vietnamese.isEmpty == true)
         XCTAssertEqual(model.lesson?.saved, Set([en[1].id]))
         // Fixture ONLY: authored translations used to test response ordering and persistence.
+        // A source-only learner can supply one meaning; later paired results must
+        // not overwrite it or alter the other cue and progress.
+        let correction = "Cáp này dài chính xác 2 mét."
+        try model.editTranslation(mediaName: name, cue: en[1], expected: nil, text: correction)
+        XCTAssertEqual(model.lesson?.translationText(for: en[1]), correction)
+        XCTAssertNil(model.lesson?.translationText(for: en[0]))
+        XCTAssertThrowsError(try model.editTranslation(mediaName: name, cue: en[1], expected: nil, text: "Stale edit"))
         try model.addDeviceTranslation(mediaName: name, source: en, responses: [(en[1].id, vi[1].text), (en[0].id, vi[0].text)])
         let reopened = StudyModel(root: root)
         XCTAssertEqual(reopened.lesson?.vietnamese, vi)
         XCTAssertEqual(reopened.lesson?.translationSource, "apple-device")
+        XCTAssertEqual(reopened.lesson?.translationText(for: en[1]), correction)
+        XCTAssertEqual(reopened.lesson?.translationText(for: en[0]), vi[0].text)
+        XCTAssertTrue(reopened.lesson?.translationLabel(for: en[1]).contains("do bạn chỉnh") == true)
         XCTAssertEqual(reopened.lesson?.saved, Set([en[1].id]))
         XCTAssertEqual(reopened.lesson?.mediaName, name)
         XCTAssertEqual(reopened.library.count, 1)

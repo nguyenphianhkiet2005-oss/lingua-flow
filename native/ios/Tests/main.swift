@@ -98,3 +98,34 @@ precondition(translatedShelf.current?.vietnamese == vi)
 precondition(translatedShelf.current?.translationSource == "apple-device")
 precondition(translatedShelf.current?.position == 3.2 && translatedShelf.current?.saved == [en[1].id])
 print("YouTube translation fixture contract: stale, source-echo and manual overwrite rejection; aligned translation and progress restore passed")
+
+// Partial learner correction, late generated track and stale edits.
+// Existing Codable records still decode without the optional edits field.
+var editedLocal = Lesson(mediaName: "manual", title: "Source only", english: en, vietnamese: [])
+try editedLocal.editTranslation(cue: en[0], expected: nil, text: "  Đừng khởi động lại bộ định tuyến.  ")
+precondition(editedLocal.translationText(for: en[0]) == vi[0].text)
+precondition(editedLocal.translationText(for: en[1]) == nil && editedLocal.vietnamese.isEmpty)
+do {
+    try editedLocal.editTranslation(cue: en[0], expected: nil, text: "Stale edit")
+    fatalError("Overwrote newer edit")
+} catch ImportError.staleTranslation {}
+do {
+    try editedLocal.editTranslation(cue: en[1], expected: nil, text: en[1].text)
+    fatalError("Stored source echo")
+} catch ImportError.incompleteTranslation {}
+editedLocal.vietnamese = vi
+editedLocal.translationSource = "apple-device"
+precondition(editedLocal.translationLabel(for: en[0]).contains("do bạn chỉnh"))
+precondition(editedLocal.translationLabel(for: en[1]).contains("tự động"))
+let editedLocalReload = try JSONDecoder().decode(Lesson.self, from: JSONEncoder().encode(editedLocal))
+precondition(editedLocalReload.translationEdits == editedLocal.translationEdits)
+var editShelf = YouTubeShelf()
+try editShelf.open(ytID)
+editShelf.lessons[ytID] = sourceOnly
+try editShelf.editTranslation(videoID: ytID, cue: en[1], expected: nil, text: "Chờ đến sáu giờ mười lăm sáng.")
+try editShelf.applyDeviceTranslation(videoID: ytID, source: en, responses: responses)
+let editReload = try JSONDecoder().decode(YouTubeShelf.self, from: JSONEncoder().encode(editShelf))
+precondition(editReload.current?.translationText(for: en[1]) == "Chờ đến sáu giờ mười lăm sáng.")
+precondition(editReload.current?.translationText(for: en[0]) == vi[0].text)
+precondition(editReload.current?.position == sourceOnly.position && editReload.current?.saved == sourceOnly.saved)
+print("Manual per-cue translation: partial, stale, echo, late full track, persistence passed")
