@@ -235,10 +235,10 @@ const semanticChecks: readonly { source: RegExp; target: RegExp; term: string; m
 // Model decoding sometimes falls into a repeated-token loop. Compare the
 // strongest adjacent repeated phrase to the source before abstaining: an
 // intentional source repetition must not be mistaken for a decoding failure.
-function longestRepeatedPhrase(text: string): number {
+function longestRepeatedPhrase(text: string, minSize = 1): number {
   const tokens = text.normalize("NFC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
   let longest = 1;
-  for (let size = 1; size <= 3; size++) {
+  for (let size = minSize; size <= 3; size++) {
     for (let start = 0; start + 2 * size <= tokens.length; start++) {
       let count = 1;
       while (start + (count + 1) * size <= tokens.length &&
@@ -258,7 +258,10 @@ export function modelSemanticWarning(source: string, translation: string): strin
     return "Nhãn viết hoa đứng riêng chưa đủ ngữ cảnh để dịch. Hãy giữ câu gốc hoặc tự bổ sung nghĩa trong Học câu.";
   }
   const repeated = longestRepeatedPhrase(translation);
-  if (repeated >= 4 && repeated > longestRepeatedPhrase(source)) {
+  const phraseRepeated = longestRepeatedPhrase(translation, 2);
+  const sourceRepeated = longestRepeatedPhrase(source);
+  if ((repeated >= 4 && repeated > sourceRepeated) ||
+      (phraseRepeated >= 3 && phraseRepeated > sourceRepeated)) {
     return "Bản dịch tự động lặp từ hoặc cụm từ bất thường. Hãy xem câu gốc, đối chiếu hoặc tự chỉnh trong Học câu.";
   }
   const missing = semanticChecks.find(check => check.source.test(source) && !check.target.test(translation.normalize("NFC")));

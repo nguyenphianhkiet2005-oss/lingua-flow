@@ -19,6 +19,7 @@ test("detects repeated decoding loops, not ordinary emphasis or source repetitio
     ["hold heat and then later release them and this tells us a lot about the","Giữ và sau đó sau đó sau đó sau đó giải phóng chúng"],
     ["surface structure as well as the composition. So combined these two","Vì vậy, vì vậy, vì vậy, các hợp lý cộng cộng cộng cộng cộng cộng"],
     ["The lamp is ready.","Đèn đã sáng, đã sáng, đã sáng, đã sáng."],
+    ["surface structure as well as the composition. So combined these two","Vì vậy, vì vậy, vì vậy, các hợp hợp lý hai"],
     ["The system works.","Hệ thống chạy tốt, chạy tốt, chạy tốt, chạy tốt."]
   ]) {
     assert.match(modelSemanticWarning(source,target) ?? "", /lặp từ/);
@@ -26,6 +27,7 @@ test("detects repeated decoding loops, not ordinary emphasis or source repetitio
   }
   assert.equal(modelSemanticWarning("Wait, wait, wait, wait!","Chờ, chờ, chờ, chờ!"),undefined);
   assert.equal(modelSemanticWarning("Very very cold.","Rất rất lạnh."),undefined);
+  assert.equal(modelSemanticWarning("Go away, go away, go away!","Đi đi, đi đi, đi đi!"),undefined);
   assert.equal(modelSemanticWarning("The device is ready.","Thiết bị đã sẵn sàng."),undefined);
 });
 
