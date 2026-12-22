@@ -11,7 +11,23 @@ concurrency:
   group: ios-native-lesson-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  portable-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Portable Swift and embedded-player contracts
+        run: |
+          swiftc --version
+          swiftc -swift-version 5 native/ios/LinguaFlow/Sources/Lesson.swift native/ios/LinguaFlow/Sources/YouTubeLesson.swift native/ios/Tests/main.swift -o /tmp/linguaflow-contracts
+          /tmp/linguaflow-contracts
+          node native/ios/Tests/verify-youtube-player.mjs
+          python3 native/ios/Tests/verify-release-resources.py
+          git diff --check HEAD^ HEAD
   unsigned-simulator:
+    needs: portable-contracts
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -40,8 +56,9 @@ jobs:
         run: |
           xcodebuild -version
           xcodebuild -showsdks
-          swiftc native/ios/LinguaFlow/Sources/Lesson.swift native/ios/Tests/main.swift -o /tmp/linguaflow-native-tests
+          swiftc native/ios/LinguaFlow/Sources/Lesson.swift native/ios/LinguaFlow/Sources/YouTubeLesson.swift native/ios/Tests/main.swift -o /tmp/linguaflow-native-tests
           /tmp/linguaflow-native-tests
+          node native/ios/Tests/verify-youtube-player.mjs
           python3 native/ios/Tests/verify-release-resources.py
           git diff --check HEAD^ HEAD
       - name: Generate original speech and timed caption fixture

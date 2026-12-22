@@ -22,3 +22,41 @@ pending.translationSource = nil
 let roundtrip = try JSONDecoder().decode(Lesson.self, from: JSONEncoder().encode(pending))
 precondition(roundtrip.vietnamese.isEmpty && roundtrip.translationSource == nil)
 print("Translation alignment, incomplete and source echo rejection, legacy optional metadata passed")
+
+let ytID = "M7lc1UVf-VE"
+for url in [
+    "https://www.youtube.com/watch?v=\(ytID)&list=PLexample",
+    "https://youtu.be/\(ytID)?si=example",
+    "https://m.youtube.com/shorts/\(ytID)"
+] {
+    let parsed = try YouTubeLink.videoID(url)
+    precondition(parsed == ytID)
+}
+for bad in ["http://youtu.be/\(ytID)", "https://youtu.be.evil.test/\(ytID)",
+            "https://user@youtu.be/\(ytID)", "https://youtu.be:8443/\(ytID)",
+            "https://www.youtube.com/watch?v=\(ytID)&v=aaaaaaaaaaa", "https://youtu.be/short"] {
+    do { _ = try YouTubeLink.videoID(bad); fatalError("Accepted unsafe link: \(bad)") }
+    catch YouTubeImportError.invalidLink {}
+}
+do { _ = try YouTubeLink.videoID("https://www.youtube.com/playlist?list=PLexample"); fatalError("Playlist was treated as one video") }
+catch YouTubeImportError.playlistOnly {}
+var shelf = YouTubeShelf()
+try shelf.open(ytID)
+var yt = shelf.current!
+try yt.attach(en, vietnamese: false, duration: 30)
+try yt.attach(vi, vietnamese: true, duration: 30)
+yt.saved.insert(en[0].id)
+yt.position = en[0].start + 0.2
+shelf.lessons[ytID] = yt
+do { try yt.attach(en, vietnamese: false, duration: 30); fatalError("Overwrote source captions") }
+catch YouTubeImportError.captionsAlreadyExist {}
+var separate = YouTubeLesson(videoID: "aaaaaaaaaaa")
+do { try separate.attach(en, vietnamese: false, duration: 0.1); fatalError("Accepted out-of-range captions") }
+catch YouTubeImportError.invalidDuration {}
+try shelf.open(separate.videoID)
+let encodedShelf = try JSONEncoder().encode(shelf)
+var restoredShelf = try JSONDecoder().decode(YouTubeShelf.self, from: encodedShelf)
+try restoredShelf.open(ytID)
+precondition(restoredShelf.current == yt && restoredShelf.current?.active(at: yt.position) == en[0])
+precondition(restoredShelf.lessons.count == 2)
+print("YouTube link validation, paired caption attachment, independent storage and restore passed")

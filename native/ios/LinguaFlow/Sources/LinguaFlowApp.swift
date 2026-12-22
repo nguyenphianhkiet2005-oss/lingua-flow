@@ -207,6 +207,7 @@ struct StudyView: View {
     @State private var selected: Cue?
     @State private var review = false
     @State private var showInformation = false
+    @State private var showYouTube = false
     var body: some View {
         NavigationStack {
             GeometryReader { geometry in
@@ -219,7 +220,8 @@ struct StudyView: View {
                 } else {
                     ScrollView { VStack(alignment: .leading, spacing: 20) {
                         Text("Học bằng video của bạn").font(.largeTitle.bold())
-                        Text("Chọn video hoặc audio bạn có quyền sử dụng và phụ đề tiếng Anh. Thêm phụ đề Việt cùng mốc nếu có; trên thiết bị hỗ trợ, bạn có thể thử dịch tại chỗ. Tệp được lưu trên thiết bị. Chưa hỗ trợ YouTube trong bản native này.")
+                        Text("Chọn video hoặc audio bạn có quyền sử dụng và phụ đề tiếng Anh. Thêm phụ đề Việt cùng mốc nếu có; trên thiết bị hỗ trợ, bạn có thể thử dịch tại chỗ. Tệp được lưu trên thiết bị.")
+                        Button("Học bằng link YouTube") { model.pauseAndPersist(); showYouTube = true }.buttonStyle(.borderedProminent)
                         importControls
                     }.padding() }
                 }
@@ -239,6 +241,7 @@ struct StudyView: View {
                         Menu("Thư viện") {
                             ForEach(model.library, id: \.mediaName) { item in Button(item.title) { model.switchLesson(item) } }
                             Divider()
+                            Button("Học bằng link YouTube") { model.pauseAndPersist(); showYouTube = true }
                             importControls
                         }
                     }
@@ -268,6 +271,7 @@ struct StudyView: View {
                     }
                 } catch { model.error = error.localizedDescription }
             }
+            .fullScreenCover(isPresented: $showYouTube) { YouTubeStudyView() }
             .sheet(isPresented: $showInformation) {
                 AppInformationView()
             }
@@ -456,7 +460,7 @@ struct AppInformationView: View {
             List {
                 Section("Dữ liệu bài học") {
                     Text("Bạn chọn video, audio và phụ đề từ Tệp. LinguaFlow lưu bản sao và tiến độ trong vùng dữ liệu của ứng dụng trên thiết bị. Không cần tài khoản.")
-                    Text("Bản này không có máy chủ LinguaFlow nhận nội dung bài học, quảng cáo hoặc theo dõi. Tệp do nhà cung cấp Tệp và bản sao lưu hệ thống quản lý vẫn tuân theo cài đặt và chính sách của nhà cung cấp.")
+                    Text("LinguaFlow không có máy chủ nhận nội dung bài học và không cài SDK quảng cáo hoặc phân tích riêng. Khi mở video YouTube, player chính thức kết nối với Google, có thể hiển thị quảng cáo và xử lý dữ liệu theo chính sách của Google. Tệp và bản sao lưu hệ thống tuân theo chính sách nhà cung cấp.")
                 }
                 Section("Dịch trên thiết bị") {
                     Text("Nếu bạn chủ động yêu cầu dịch và hệ thống hỗ trợ cặp ngôn ngữ, iOS có thể yêu cầu tải gói ngôn ngữ. Kết quả dịch tự động có thể sai và cần đối chiếu với câu gốc.")

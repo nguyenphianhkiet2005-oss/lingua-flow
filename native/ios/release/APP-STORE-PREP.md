@@ -7,7 +7,7 @@ Candidate only. Not an App Store Connect record, signed archive, or promise of a
 - Name: LinguaFlow (availability not checked/registered).
 - Subtitle (Vietnamese): Học qua phụ đề
 - Description draft: Học tiếng Anh từ video hoặc audio bạn được phép sử dụng. Nhập phụ đề theo mốc thời gian, chạm vào câu để đọc nghĩa nếu có phụ đề Việt, nghe lại đoạn, điều chỉnh tốc độ và ôn những câu đã lưu. Dữ liệu bài học được lưu trên thiết bị, không cần đăng ký.
-- Do not advertise arbitrary YouTube/Netflix processing, AI accuracy, full vocabulary/grammar, Android or any unverified device feature. Add verified features only after evidence.
+- Optional official YouTube embedded-player candidate is not verified on a simulator yet; do not include it in the listing until tested and its privacy/rights reviewed. Do not advertise arbitrary YouTube/Netflix processing, AI accuracy, full vocabulary/grammar, Android or any unverified device feature. Add verified features only after evidence.
 - Original AppIcon asset: 1024×1024 RGB, derived from the repository's original subtitle mark. No third-party branding.
 - Screenshots: capture from the actual final app on iPhone and iPad using approved content; no mockups or fixture-only screenshots presented as a production capability.
 - Support: project issue tracker exists; owner confirmation/contact required. Final privacy policy URL needs public accessible owner-reviewed document. [Privacy statement candidate](PRIVACY.md) is not final.
