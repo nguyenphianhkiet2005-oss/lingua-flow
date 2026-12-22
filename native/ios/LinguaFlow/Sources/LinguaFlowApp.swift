@@ -1,0 +1,267 @@
+import SwiftUI
+import AVKit
+import UniformTypeIdentifiers
+
+@main
+struct LinguaFlowApp: App {
+    var body: some Scene { WindowGroup { StudyView() } }
+}
+
+@MainActor
+final class StudyModel: ObservableObject {
+    @Published var lesson: Lesson?
+    @Published var library: [Lesson] = []
+    @Published var active: String?
+    @Published var error: String?
+    @Published var loop: Cue?
+    @Published var rate: Float = 1
+    let player = AVPlayer()
+    private var observer: Any?
+    private var lastSaved: Double = -1
+    private let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("LinguaFlow", isDirectory: true)
+    private var record: URL { root.appendingPathComponent("lesson.json") }
+    private func archive(_ lesson: Lesson) -> URL { root.appendingPathComponent(lesson.mediaName + ".json") }
+    private func refreshLibrary() {
+        let files = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+        library = files.filter { $0.pathExtension == "json" && $0 != record }.compactMap { try? JSONDecoder().decode(Lesson.self, from: Data(contentsOf: $0)) }.sorted { $0.title < $1.title }
+    }
+
+    init() {
+        do {
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            if FileManager.default.fileExists(atPath: record.path) {
+                let saved = try JSONDecoder().decode(Lesson.self, from: Data(contentsOf: record))
+                open(saved)
+            }
+            refreshLibrary()
+        } catch { self.error = error.localizedDescription }
+        observer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.2, preferredTimescale: 600), queue: .main) { [weak self] time in
+            Task { @MainActor in self?.tick(time.seconds) }
+        }
+    }
+
+    func persist() {
+        guard let lesson else { return }
+        do { let data = try JSONEncoder().encode(lesson); try data.write(to: archive(lesson), options: .atomic); try data.write(to: record, options: .atomic) }
+        catch { self.error = "Không lưu được bài: " + error.localizedDescription }
+    }
+
+    func switchLesson(_ value: Lesson) {
+        if value.mediaName == lesson?.mediaName { return }
+        persist()
+        open(value)
+        persist()
+        refreshLibrary()
+    }
+
+    func open(_ value: Lesson) {
+        lesson = value
+        loop = nil
+        active = nil
+        lastSaved = -1
+        player.replaceCurrentItem(with: AVPlayerItem(url: root.appendingPathComponent(value.mediaName)))
+        player.seek(to: CMTime(seconds: max(0, value.position), preferredTimescale: 600))
+    }
+
+    func importLesson(media: URL, title: String, english: [Cue], vietnamese: [Cue]) throws {
+        guard CaptionParser.aligned(english, vietnamese) else { throw ImportError.misaligned }
+        let accessing = media.startAccessingSecurityScopedResource()
+        defer { if accessing { media.stopAccessingSecurityScopedResource() } }
+        let name = UUID().uuidString + "." + media.pathExtension
+        let dest = root.appendingPathComponent(name)
+        try FileManager.default.copyItem(at: media, to: dest)
+        let result = Lesson(mediaName: name, title: title,
+                            english: english, vietnamese: vietnamese)
+        do { let data = try JSONEncoder().encode(result); try data.write(to: archive(result), options: .atomic); try data.write(to: record, options: .atomic) }
+        catch { try? FileManager.default.removeItem(at: archive(result)); try? FileManager.default.removeItem(at: dest); throw error }
+        open(result)
+        refreshLibrary()
+    }
+
+    func tick(_ position: Double) {
+        guard position.isFinite, var current = lesson else { return }
+        if let loop, position >= loop.end && player.rate != 0 {
+            player.seek(to: CMTime(seconds: loop.start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+            return
+        }
+        active = current.english.first(where: { $0.start <= position && position < $0.end })?.id
+        if abs(position - lastSaved) >= 1 {
+            current.position = position
+            lesson = current
+            lastSaved = position
+            persist()
+        }
+    }
+
+    func seek(_ cue: Cue, repeatCue: Bool = false) {
+        loop = repeatCue ? cue : nil
+        player.seek(to: CMTime(seconds: cue.start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        player.rate = rate
+    }
+
+    func save(_ cue: Cue) {
+        guard var current = lesson else { return }
+        if current.saved.contains(cue.id) { current.saved.remove(cue.id) } else { current.saved.insert(cue.id) }
+        lesson = current
+        persist()
+    }
+}
+
+struct StudyView: View {
+    @StateObject private var model = StudyModel()
+    @Environment(\.scenePhase) private var phase
+    @State private var picking = false
+    @State private var kind: Int = 0
+    @State private var media: URL?
+    @State private var mediaTitle = ""
+    @State private var english: [Cue] = []
+    @State private var vietnamese: [Cue] = []
+    @State private var selected: Cue?
+    @State private var review = false
+    var body: some View {
+        NavigationStack {
+            GeometryReader { geometry in
+                if let lesson = model.lesson {
+                    if geometry.size.width >= 700 {
+                        HStack(alignment: .top) { playerPanel(lesson).frame(width: geometry.size.width * 0.48); transcript(lesson) }
+                    } else {
+                        VStack(spacing: 8) { playerPanel(lesson); transcript(lesson) }
+                    }
+                } else {
+                    ScrollView { VStack(alignment: .leading, spacing: 20) {
+                        Text("Học bằng video của bạn").font(.largeTitle.bold())
+                        Text("Chọn video hoặc audio bạn có quyền sử dụng, rồi thêm phụ đề Anh và Việt cùng mốc thời gian. Tệp được lưu trên thiết bị; chưa có dịch tự động hay YouTube trong bản native này.")
+                        importControls
+                    }.padding() }
+                }
+            }
+            .padding(.horizontal, 12)
+            .navigationTitle("LinguaFlow")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if model.lesson != nil {
+                        Button("Ôn tập") { review = true }
+                        Menu("Thư viện") {
+                            ForEach(model.library, id: \.mediaName) { item in Button(item.title) { model.switchLesson(item) } }
+                            Divider()
+                            importControls
+                        }
+                    }
+                }
+            }
+            .fileImporter(isPresented: $picking, allowedContentTypes: kind == 0 ? [.movie, .audio] : [.item]) { result in
+                do {
+                    let url = try result.get()
+                    if kind == 0 {
+                        // Copy immediately while Files grants access; retain an app-owned temporary URL.
+                        let allowed = url.startAccessingSecurityScopedResource()
+                        defer { if allowed { url.stopAccessingSecurityScopedResource() } }
+                        let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "." + url.pathExtension)
+                        try FileManager.default.copyItem(at: url, to: temp)
+                        if let old = media { try? FileManager.default.removeItem(at: old) }
+                        media = temp
+                        mediaTitle = url.deletingPathExtension().lastPathComponent
+                    } else {
+                        let allowed = url.startAccessingSecurityScopedResource()
+                        defer { if allowed { url.stopAccessingSecurityScopedResource() } }
+                        let cues = try CaptionParser.parse(Data(contentsOf: url))
+                        if kind == 1 { english = cues } else { vietnamese = cues }
+                    }
+                } catch { model.error = error.localizedDescription }
+            }
+            .sheet(item: $selected) { cue in
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(cue.text).font(.title2.bold())
+                    if let translation = model.lesson?.vietnamese.first(where: { $0.id == cue.id }) {
+                        Text(translation.text).font(.title3)
+                    }
+                    Text("Phụ đề do người học cung cấp").font(.caption).foregroundStyle(.secondary)
+                    Button(model.lesson?.saved.contains(cue.id) == true ? "Bỏ lưu câu" : "Lưu câu") { model.save(cue) }
+                    Button("Lặp câu") { model.seek(cue, repeatCue: true); selected = nil }
+                    Button("Đóng") { selected = nil }
+                    Spacer()
+                }.padding().presentationDetents([.medium, .large])
+            }
+            .sheet(isPresented: $review) {
+                NavigationStack {
+                    List {
+                        if let lesson = model.lesson {
+                            ForEach(lesson.english.filter { lesson.saved.contains($0.id) }) { cue in
+                                VStack(alignment: .leading) {
+                                    Text(cue.text).font(.headline)
+                                    Text(lesson.vietnamese.first(where: { $0.id == cue.id })?.text ?? "")
+                                    Button("Nghe lại") { review = false; model.seek(cue, repeatCue: true) }
+                                }
+                            }
+                            if lesson.saved.isEmpty { Text("Chưa có câu đã lưu.") }
+                        }
+                    }.navigationTitle("Ôn câu đã lưu").toolbar { Button("Đóng") { review = false } }
+                }
+            }
+            .alert("LinguaFlow", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
+                Button("OK", role: .cancel) { model.error = nil }
+            } message: { Text(model.error ?? "") }
+            .onChange(of: phase) { _, value in if value != .active { model.persist() } }
+        }
+    }
+
+    var importControls: some View {
+        Group {
+            Button(media == nil ? "1. Chọn video / audio" : "✓ Video / audio") { kind = 0; picking = true }
+            Button(english.isEmpty ? "2. Chọn phụ đề tiếng Anh" : "✓ Phụ đề Anh") { kind = 1; picking = true }
+            Button(vietnamese.isEmpty ? "3. Chọn phụ đề tiếng Việt" : "✓ Phụ đề Việt") { kind = 2; picking = true }
+            Button("Mở bài học") {
+                guard let media else { return }
+                do { try model.importLesson(media: media, title: mediaTitle, english: english, vietnamese: vietnamese)
+                    try? FileManager.default.removeItem(at: media); self.media = nil; english = []; vietnamese = []
+                } catch { model.error = error.localizedDescription }
+            }.disabled(media == nil || english.isEmpty || vietnamese.isEmpty)
+        }
+        .buttonStyle(.borderedProminent)
+    }
+
+    func playerPanel(_ lesson: Lesson) -> some View {
+        VStack(spacing: 8) {
+            VideoPlayer(player: model.player).aspectRatio(16/9, contentMode: .fit)
+                .accessibilityLabel("Video học")
+            if let cue = lesson.english.first(where: { $0.id == model.active }) {
+                Text(cue.text).font(.headline)
+                Text(lesson.vietnamese.first(where: { $0.id == cue.id })?.text ?? "").foregroundStyle(.secondary)
+            } else { Text("Chạm một câu để nghe").foregroundStyle(.secondary) }
+            HStack {
+                Button { if model.player.rate == 0 { model.player.rate = model.rate } else { model.player.pause() } } label: { Image(systemName: "playpause.fill").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("Phát hoặc tạm dừng")
+                Menu("Tốc độ \(model.rate, specifier: "%.2g")×") {
+                    ForEach([Float(0.75), 1, 1.25, 1.5], id: \.self) { speed in
+                        Button("\(speed, specifier: "%.2g")×") { model.rate = speed; if model.player.rate != 0 { model.player.rate = speed } }
+                    }
+                }.frame(minHeight: 44)
+                if model.loop != nil { Button("Tắt lặp") { model.loop = nil }.frame(minHeight: 44) }
+            }.buttonStyle(.bordered)
+        }.padding(.vertical, 4)
+    }
+
+    func transcript(_ lesson: Lesson) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 8) {
+                    ForEach(lesson.english) { cue in
+                        HStack(alignment: .top) {
+                            Button { model.seek(cue) } label: {
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Text(String(format: "%d:%02d", Int(cue.start)/60, Int(cue.start)%60)).font(.caption)
+                                    Text(cue.text).font(.body.bold())
+                                    Text(lesson.vietnamese.first(where: { $0.id == cue.id })?.text ?? "").font(.body)
+                                }.frame(maxWidth: .infinity, alignment: .leading)
+                            }.buttonStyle(.plain)
+                            Button { selected = cue } label: { Image(systemName: "text.bubble").frame(width: 44, height: 44) }
+                                .accessibilityLabel("Xem nghĩa câu")
+                        }.padding(10).background(model.active == cue.id ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+                            .id(cue.id)
+                    }
+                }
+            }.onChange(of: model.active) { _, value in if let value { proxy.scrollTo(value, anchor: .center) } }
+        }
+    }
+}

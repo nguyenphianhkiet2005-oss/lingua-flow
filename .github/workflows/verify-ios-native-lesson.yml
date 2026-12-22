@@ -1,0 +1,46 @@
+name: Verify native iOS lesson candidate
+on:
+  push:
+    branches: [work/ios-native-lesson]
+    paths:
+      - 'native/ios/**'
+      - '.github/workflows/verify-ios-native-lesson.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ios-native-lesson-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  unsigned-simulator:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: SDK and pure Swift contract tests
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+          swiftc native/ios/LinguaFlow/Sources/Lesson.swift native/ios/Tests/main.swift -o /tmp/linguaflow-native-tests
+          /tmp/linguaflow-native-tests
+          git diff --check HEAD^ HEAD
+      - name: Unsigned universal simulator app
+        run: |
+          xcodebuild -project native/ios/LinguaFlow.xcodeproj -scheme LinguaFlow -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/linguaflow-ios CODE_SIGNING_ALLOWED=NO build
+          test -d /tmp/linguaflow-ios/Build/Products/Debug-iphonesimulator/LinguaFlow.app
+      - name: Launch on available iPhone and iPad simulators
+        run: |
+          xcrun simctl list devices available -j > /tmp/lf-devices.json
+          python3 - <<'PY'
+          import json, subprocess
+          devices = json.load(open('/tmp/lf-devices.json'))['devices']
+          app = '/tmp/linguaflow-ios/Build/Products/Debug-iphonesimulator/LinguaFlow.app'
+          for family in ('iPhone','iPad'):
+              device = next(d for runtime, items in reversed(list(devices.items())) if 'iOS' in runtime for d in items if d['name'].startswith(family) and d.get('isAvailable'))
+              udid = device['udid']
+              print('SIMULATOR SMOKE',device['name'],udid,flush=True)
+              subprocess.run(['xcrun','simctl','boot',udid],check=True)
+              subprocess.run(['xcrun','simctl','bootstatus',udid,'-b'],check=True)
+              subprocess.run(['xcrun','simctl','install',udid,app],check=True)
+              subprocess.run(['xcrun','simctl','launch',udid,'org.linguaflow.candidate'],check=True)
+              subprocess.run(['xcrun','simctl','shutdown',udid],check=True)
+          PY
