@@ -2,7 +2,20 @@
 
 **Status:** Authoritative product direction
 **Scope:** Open-source, free, local-first Dual Mastery platform
-**Updated:** 2026-12-10
+**Updated:** 2026-12-22
+
+## 0. Founder direction — mobile-first (2026-12-22)
+
+This direction supersedes the ordering of the earlier desktop/Academy phases; keep those features and their data compatible. LinguaFlow is an original touch-first video-learning app on iPhone, Android and iPad, not a replica of another product's interface. No browser-extension requirement, third-party app overlays or DRM circumvention.
+
+**MVP acceptance (not yet complete):**
+- Paste or receive a video link; use legitimate publisher captions or learner-provided timed captions/audio with permission. Clear errors for sources not supported. Arbitrary YouTube link processing is not yet verified; no Netflix promise.
+- Inline video, synchronized English–Vietnamese captions, follow-scrolling transcript, seek/repeat/speed, touch word/sentence lookup sheet with meaning/grammar/examples, save and review, reload same lesson and durable progress. Distinguish source-only and wrong translation from success.
+- Portrait phones: usable video/captions and thumb-reachable controls; iPad portrait/landscape adaptive player/transcript relationship; safe areas, readable type, keyboard and accessibility, loading/error/empty and reduced-motion, preserve desktop.
+- Installable Next.js PWA starting at learning library, real manifest/icons, standalone/navigation checks and conservative service worker (no private/API/media caching); no assumption that iOS PWA and Safari share storage. Test Chromium and WebKit with device viewports, explicitly label emulator vs hardware. PWA is not a native store app.
+- Native iOS/iPadOS is now the primary release track; evaluate shared code, Capacitor or suitable alternative in light of Next server endpoints, local media/IDB, model memory and player restrictions. Build Android and iOS/iPadOS when environment allows, legal share intent/Share Sheet where possible; no store publishing/signup/signing fees without approval.
+
+**Latest Founder release target (Eastern, 2026-12-22):** first official production iPhone/iPad release on Apple App Store, not beta or PWA. Aim to submit a verified production binary by Dec 29 (Apple approval/public listing timing cannot be guaranteed). Dec 22–24: native architecture/build scaffold, iOS toolchain or eligible free CI, mobile layout/playback. Dec 25–27: full legitimate-source learning flow and persistence with real device or simulator evidence. Dec 28–29: production release checks, original app icon and actual screenshots, accurate listing/review instructions, privacy/support/age-rating/content-rights declarations and signing prerequisites. Build Android subsequently or when feasible. PWA remains a testing path, not completion. Do not purchase membership, sign legal agreements, publish, or disclose credentials without owner approval. Native release must provide meaningful learning functionality beyond a simple website wrapper. No arbitrary YouTube/Netflix support claims, no unauthorized extraction. As of Dec 22, verify Apple submission SDK requirements: Xcode 26 or later with iOS/iPadOS 26 SDK (https://developer.apple.com/support/upcoming-requirements/). If not met, continue work, report actual blocker and revised evidence-based target; only stop when the public listing and mobile acceptance are verified.
 
 ## 1. Product direction
 

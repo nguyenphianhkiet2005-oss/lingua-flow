@@ -15,11 +15,14 @@ final class StudyModel: ObservableObject {
     @Published var error: String?
     @Published var loop: Cue?
     @Published var rate: Float = 1
+    @Published private(set) var seeking = false
+    @Published private(set) var importing = false
     let player = AVPlayer()
     private var observer: Any?
     private var lastSaved: Double = -1
-    private let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("LinguaFlow", isDirectory: true)
+    private let root: URL
+    private var seekGeneration = 0
+    private var playAfterSeek = false
     private var record: URL { root.appendingPathComponent("lesson.json") }
     private func archive(_ lesson: Lesson) -> URL { root.appendingPathComponent(lesson.mediaName + ".json") }
     private func refreshLibrary() {
@@ -27,12 +30,15 @@ final class StudyModel: ObservableObject {
         library = files.filter { $0.pathExtension == "json" && $0 != record }.compactMap { try? JSONDecoder().decode(Lesson.self, from: Data(contentsOf: $0)) }.sorted { $0.title < $1.title }
     }
 
-    init() {
+    init(root: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("LinguaFlow", isDirectory: true)) {
+        self.root = root
         do {
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
             if FileManager.default.fileExists(atPath: record.path) {
                 let saved = try JSONDecoder().decode(Lesson.self, from: Data(contentsOf: record))
-                open(saved)
+                let latest = (try? JSONDecoder().decode(Lesson.self, from: Data(contentsOf: archive(saved)))) ?? saved
+                open(latest)
             }
             refreshLibrary()
         } catch { self.error = error.localizedDescription }
@@ -41,33 +47,70 @@ final class StudyModel: ObservableObject {
         }
     }
 
-    func persist() {
-        guard let lesson else { return }
-        do { let data = try JSONEncoder().encode(lesson); try data.write(to: archive(lesson), options: .atomic); try data.write(to: record, options: .atomic) }
-        catch { self.error = "Không lưu được bài: " + error.localizedDescription }
+    deinit {
+        if let observer { player.removeTimeObserver(observer) }
+    }
+
+    @discardableResult
+    func persist() -> Bool {
+        guard let lesson else { return true }
+        do {
+            let data = try JSONEncoder().encode(lesson)
+            try data.write(to: archive(lesson), options: .atomic)
+            try data.write(to: record, options: .atomic)
+            if let index = library.firstIndex(where: { $0.mediaName == lesson.mediaName }) {
+                library[index] = lesson
+            }
+            return true
+        } catch {
+            self.error = "Không lưu được bài: " + error.localizedDescription
+            return false
+        }
+    }
+
+    func pauseAndPersist() {
+        playAfterSeek = false
+        player.pause()
+        if !seeking, var current = lesson, player.currentTime().seconds.isFinite {
+            current.position = max(0, player.currentTime().seconds)
+            lesson = current
+        }
+        persist()
     }
 
     func switchLesson(_ value: Lesson) {
         if value.mediaName == lesson?.mediaName { return }
-        persist()
-        open(value)
+        pauseAndPersist()
+        guard error == nil else { return }
+        let latest = (try? JSONDecoder().decode(Lesson.self, from: Data(contentsOf: archive(value)))) ?? value
+        open(latest)
         persist()
         refreshLibrary()
     }
 
     func open(_ value: Lesson) {
+        player.pause()
         lesson = value
         loop = nil
         active = nil
         lastSaved = -1
         player.replaceCurrentItem(with: AVPlayerItem(url: root.appendingPathComponent(value.mediaName)))
-        player.seek(to: CMTime(seconds: max(0, value.position), preferredTimescale: 600))
+        jump(to: max(0, value.position), autoplay: false)
     }
 
-    func importLesson(media: URL, title: String, english: [Cue], vietnamese: [Cue]) throws {
+    func importLesson(media: URL, title: String, english: [Cue], vietnamese: [Cue]) async throws {
+        guard !importing else { return }
+        importing = true
+        defer { importing = false }
         guard CaptionParser.aligned(english, vietnamese) else { throw ImportError.misaligned }
         let accessing = media.startAccessingSecurityScopedResource()
         defer { if accessing { media.stopAccessingSecurityScopedResource() } }
+        let asset = AVURLAsset(url: media)
+        guard (try? await asset.load(.isPlayable)) == true,
+              let duration = try? await asset.load(.duration),
+              duration.seconds.isFinite, duration.seconds > 0 else { throw ImportError.invalidMedia }
+        guard english.allSatisfy({ $0.end <= duration.seconds + 0.25 }),
+              vietnamese.allSatisfy({ $0.end <= duration.seconds + 0.25 }) else { throw ImportError.captionBeyondMedia }
         let name = UUID().uuidString + "." + media.pathExtension
         let dest = root.appendingPathComponent(name)
         try FileManager.default.copyItem(at: media, to: dest)
@@ -80,9 +123,9 @@ final class StudyModel: ObservableObject {
     }
 
     func tick(_ position: Double) {
-        guard position.isFinite, var current = lesson else { return }
+        guard !seeking, position.isFinite, var current = lesson else { return }
         if let loop, position >= loop.end && player.rate != 0 {
-            player.seek(to: CMTime(seconds: loop.start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+            jump(to: loop.start, autoplay: true)
             return
         }
         active = current.english.first(where: { $0.start <= position && position < $0.end })?.id
@@ -96,15 +139,32 @@ final class StudyModel: ObservableObject {
 
     func seek(_ cue: Cue, repeatCue: Bool = false) {
         loop = repeatCue ? cue : nil
-        player.seek(to: CMTime(seconds: cue.start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
-        player.rate = rate
+        jump(to: cue.start, autoplay: true)
+    }
+
+    private func jump(to seconds: Double, autoplay: Bool) {
+        seekGeneration += 1
+        let generation = seekGeneration
+        seeking = true
+        playAfterSeek = autoplay
+        player.pause()
+        player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
+            Task { @MainActor in
+                guard let self, self.seekGeneration == generation else { return }
+                self.seeking = false
+                guard finished else { return }
+                self.tick(self.player.currentTime().seconds)
+                if self.playAfterSeek { self.player.rate = self.rate }
+            }
+        }
     }
 
     func save(_ cue: Cue) {
         guard var current = lesson else { return }
         if current.saved.contains(cue.id) { current.saved.remove(cue.id) } else { current.saved.insert(cue.id) }
+        let previous = lesson
         lesson = current
-        persist()
+        if !persist() { lesson = previous }
     }
 }
 
@@ -203,7 +263,7 @@ struct StudyView: View {
             .alert("LinguaFlow", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
                 Button("OK", role: .cancel) { model.error = nil }
             } message: { Text(model.error ?? "") }
-            .onChange(of: phase) { _, value in if value != .active { model.persist() } }
+            .onChange(of: phase) { _, value in if value != .active { model.pauseAndPersist() } }
         }
     }
 
@@ -214,12 +274,17 @@ struct StudyView: View {
             Button(vietnamese.isEmpty ? "3. Chọn phụ đề tiếng Việt" : "✓ Phụ đề Việt") { kind = 2; picking = true }
             Button("Mở bài học") {
                 guard let media else { return }
-                do { try model.importLesson(media: media, title: mediaTitle, english: english, vietnamese: vietnamese)
-                    try? FileManager.default.removeItem(at: media); self.media = nil; english = []; vietnamese = []
-                } catch { model.error = error.localizedDescription }
-            }.disabled(media == nil || english.isEmpty || vietnamese.isEmpty)
+                Task {
+                    do {
+                        try await model.importLesson(media: media, title: mediaTitle, english: english, vietnamese: vietnamese)
+                        try? FileManager.default.removeItem(at: media); self.media = nil; english = []; vietnamese = []
+                    } catch { model.error = error.localizedDescription }
+                }
+            }.disabled(media == nil || english.isEmpty || vietnamese.isEmpty || model.importing)
+            if model.importing { ProgressView("Đang kiểm tra tệp…") }
         }
         .buttonStyle(.borderedProminent)
+        .disabled(model.importing)
     }
 
     func playerPanel(_ lesson: Lesson) -> some View {
@@ -231,7 +296,7 @@ struct StudyView: View {
                 Text(lesson.vietnamese.first(where: { $0.id == cue.id })?.text ?? "").foregroundStyle(.secondary)
             } else { Text("Chạm một câu để nghe").foregroundStyle(.secondary) }
             HStack {
-                Button { if model.player.rate == 0 { model.player.rate = model.rate } else { model.player.pause() } } label: { Image(systemName: "playpause.fill").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("Phát hoặc tạm dừng")
+                Button { if model.player.rate == 0 { model.player.rate = model.rate } else { model.pauseAndPersist() } } label: { Image(systemName: "playpause.fill").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("Phát hoặc tạm dừng").disabled(model.seeking)
                 Menu("Tốc độ \(model.rate, specifier: "%.2g")×") {
                     ForEach([Float(0.75), 1, 1.25, 1.5], id: \.self) { speed in
                         Button("\(speed, specifier: "%.2g")×") { model.rate = speed; if model.player.rate != 0 { model.player.rate = speed } }

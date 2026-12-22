@@ -13,11 +13,29 @@ concurrency:
 jobs:
   unsigned-simulator:
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
+      - name: Select submission-compatible Xcode
+        run: |
+          python3 - <<'PYCODE'
+          import glob, re, subprocess
+          candidates = []
+          for app in glob.glob('/Applications/Xcode*.app'):
+              path = app + '/Contents/Developer'
+              result = subprocess.run([path+'/usr/bin/xcodebuild','-version'],env={**__import__('os').environ,'DEVELOPER_DIR':path},capture_output=True,text=True)
+              match = re.search(r'Xcode (\d+(?:\.\d+)*)',result.stdout)
+              if result.returncode == 0 and match and int(match.group(1).split('.')[0]) >= 26:
+                  candidates.append((tuple(map(int,match.group(1).split('.'))),path))
+          if not candidates: raise SystemExit('No installed Xcode >=26; do not claim submission-ready SDK.')
+          version, selected = max(candidates)
+          print('SELECTED_XCODE', version, selected)
+          subprocess.run(['sudo','xcode-select','-s',selected],check=True)
+          PYCODE
+          xcodebuild -version
+          xcodebuild -showsdks
       - name: SDK and pure Swift contract tests
         run: |
           xcodebuild -version
@@ -25,11 +43,13 @@ jobs:
           swiftc native/ios/LinguaFlow/Sources/Lesson.swift native/ios/Tests/main.swift -o /tmp/linguaflow-native-tests
           /tmp/linguaflow-native-tests
           git diff --check HEAD^ HEAD
+      - name: Generate original speech and timed caption fixture
+        run: python3 native/ios/Tests/generate-fixture.py
       - name: Unsigned universal simulator app
         run: |
           xcodebuild -project native/ios/LinguaFlow.xcodeproj -scheme LinguaFlow -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/linguaflow-ios CODE_SIGNING_ALLOWED=NO build
           test -d /tmp/linguaflow-ios/Build/Products/Debug-iphonesimulator/LinguaFlow.app
-      - name: Launch on available iPhone and iPad simulators
+      - name: Real AVPlayer learning flow on iPhone and iPad simulators
         run: |
           xcrun simctl list devices available -j > /tmp/lf-devices.json
           python3 - <<'PY'
@@ -44,5 +64,7 @@ jobs:
               subprocess.run(['xcrun','simctl','bootstatus',udid,'-b'],check=True)
               subprocess.run(['xcrun','simctl','install',udid,app],check=True)
               subprocess.run(['xcrun','simctl','launch',udid,'org.linguaflow.candidate'],check=True)
+              subprocess.run(['xcrun','simctl','terminate',udid,'org.linguaflow.candidate'],check=True)
+              subprocess.run(['xcodebuild','-project','native/ios/LinguaFlow.xcodeproj','-scheme','LinguaFlow','-configuration','Debug','-destination','platform=iOS Simulator,id='+udid,'-derivedDataPath','/tmp/linguaflow-ios','-parallel-testing-enabled','NO','CODE_SIGNING_ALLOWED=NO','test'],check=True)
               subprocess.run(['xcrun','simctl','shutdown',udid],check=True)
           PY

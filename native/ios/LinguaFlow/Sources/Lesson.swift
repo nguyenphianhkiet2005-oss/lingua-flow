@@ -8,12 +8,14 @@ struct Cue: Codable, Identifiable, Equatable {
 }
 
 enum ImportError: LocalizedError {
-    case invalidCaption, misaligned, oversized
+    case invalidCaption, misaligned, oversized, invalidMedia, captionBeyondMedia
     var errorDescription: String? {
         switch self {
         case .invalidCaption: return "Không đọc được phụ đề SRT/VTT có mốc thời gian."
         case .misaligned: return "Hai tệp phụ đề phải có cùng số câu và mốc thời gian (chênh tối đa 0,25 giây)."
         case .oversized: return "Tệp phụ đề quá lớn."
+        case .invalidMedia: return "Không thể phát tệp video/audio này trên thiết bị."
+        case .captionBeyondMedia: return "Mốc phụ đề vượt quá thời lượng video/audio."
         }
     }
 }
@@ -51,7 +53,7 @@ enum CaptionParser {
     }
 
     static func aligned(_ english: [Cue], _ vietnamese: [Cue]) -> Bool {
-        english.count == vietnamese.count && zip(english, vietnamese).allSatisfy {
+        !english.isEmpty && english.count == vietnamese.count && zip(english, vietnamese).allSatisfy {
             abs($0.0.start - $0.1.start) <= 0.25 && abs($0.0.end - $0.1.end) <= 0.25
         }
     }

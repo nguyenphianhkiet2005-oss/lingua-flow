@@ -4,11 +4,15 @@ Updated: 2026-12-21
 
 
 
+## Native iPhone/iPad build and real media regression (2026-12-22; candidate branch only)
+
+- CI 50991336462 completed green: unsigned simulator app build and actual `simctl launch` on iPhone 17 Pro and iPad Pro 13-inch (M5). These were smoke launches, not interactive tests. New candidate uses Xcode >=26 as required for submission (Apple: https://developer.apple.com/support/upcoming-requirements/), authentic original synthesised speech fixture with authored bilingual SRT (not ASR or model output), hosted XCTest with AVPlayer for import, actual time/rate/seek, repeat, save/reopen, misalignment and bad media rejection, separate records. Native model now validates playable media/duration, guards asynchronous seek and avoids persisting old position during restore; pause flushes position. Tests pending on both simulators; no physical device or store build.
+
 ## Native iPhone/iPad first slice (2026-12-22; candidate branch only)
 
-- `work/ios-native-lesson` candidate `c667a970243a81c535549bc736ba92b93f43f571`, [CI 50991336462](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50991336462): Swift parser/alignment and JSON round-trip compiled and passed; Xcode 16.4 / iOS simulator SDK 18.5 built unsigned universal iOS simulator target successfully. iPhone/iPad smoke launch is still running at checkpoint. No physical device, interactive import/playback UI test, production archive or store approval yet.
+- `work/ios-native-lesson` candidate `c667a970243a81c535549bc736ba92b93f43f571`, [CI 50991336462](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50991336462): Swift parser/alignment and JSON round-trip compiled and passed; Xcode 16.4 / iOS simulator SDK 18.5 built unsigned universal iOS simulator target successfully. iPhone 17 Pro and iPad Pro 13-inch (M5) smoke launch passed. No physical device, interactive import/playback UI test, production archive or store approval yet.
 - SwiftUI + AVKit own native layout and local media with paired learner-supplied SRT/VTT, separate library records and saved sentences. No automatic translation or arbitrary links yet. [Native scope](native/ios/README.md). Follow candidate branch first; next exercise actual authored audio/video import, playback/reload and save/review on simulator; add authorized publisher/translation and native UI tests. Production target submission Dec 29 conditional, no purchase/signing or account changes.
-- Separate `work/mobile-pwa-launch` candidate `f30a8dba77f79d6c1698265d8400fd4813dddfa3`: 5 Chromium viewport and live NASA regression passed previous run; WebKit caption persistence remains blocking, new bounded retry/diagnostic CI 50991535216 pending. Neither candidate merged or deployed. Current main b6a2778 has both Vercel checks successful.
+- Separate `work/mobile-pwa-launch` candidate `f30a8dba77f79d6c1698265d8400fd4813dddfa3`: 5 Chromium viewport and live NASA regression passed previous run; WebKit caption persistence remains blocking, bounded retry CI 50991535216 failed WebKit caption storage again (Chromium five contexts pass); diagnostic locator also matched several main elements. Neither candidate merged or deployed. Current main b6a2778 has both Vercel checks successful.
 
 ## Reviewed publisher article links (2026-12-21)
 
