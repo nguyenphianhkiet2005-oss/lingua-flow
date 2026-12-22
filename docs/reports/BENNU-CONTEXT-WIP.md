@@ -1,0 +1,2 @@
+# Bennu contextual translation audit — in progress
+Base 19ea19ff1ce29c8bdc3bd86c3f62c6289d597b63. Branch work/bennu-context-audit. Run the browser with real NASA captions and media and local EN–VI inference, audit raw/displayed/source-only output independently; CPU benchmark includes three regression and five fresh authored references. No accuracy claim before reviewing output. Next: resolve first observed user-facing blocker without changing original cue timings or hardcoding sample text; rerun live and regressions. Prior Vercel main checks success. No new paid service.

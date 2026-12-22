@@ -1,0 +1,35 @@
+name: Verify Bennu context audit
+on:
+  push:
+    branches: [work/bennu-context-audit]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test && npm run lint && npx next typegen && npx tsc --noEmit --incremental false
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false playwright@1.55.0 && npx playwright install --with-deps chromium
+      - run: |
+          npm run start -- --hostname 127.0.0.1 > /tmp/linguaflow.log 2>&1 &
+          for i in {1..40}; do curl -fsS http://127.0.0.1:3000/learn >/dev/null && break; sleep 2; done
+          export LINGUAFLOW_TEST_URL=http://127.0.0.1:3000
+          node tests/browser-bennu-context-audit.mjs
+          node tests/browser-joined-captions.mjs
+  models:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: node scripts/benchmark-bennu-holdout.mjs
