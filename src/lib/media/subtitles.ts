@@ -151,3 +151,68 @@ export function adjacentSubtitleContext(cues: readonly SubtitleCue[], cueId: str
     after && after.origin !== "pasted-start" && after.startMs-cue.endMs>=0 && after.startMs-cue.endMs<=1500 ? after : undefined,
   ].flatMap(item=>item && item.text.length<=240 && item.text.trim() ? [item.text.trim()] : []);
 }
+
+
+export type StudySentenceContext = { text: string; cueCount: number; cueIds: string[]; studyOnly?: true };
+
+// Mixed sentence boundaries are common in real captions. Never add these
+// partial-edge spans to joinedCaptionGroups: their time alignment is unknown.
+// Offer context only when one complete sentence contains the *entire*
+// selected cue, and at least one other cue is partially included.
+export function buildStudySentenceContext(cues: readonly SubtitleCue[], selectedId: string): StudySentenceContext | undefined {
+  const whole = buildCompleteSentenceContext(cues, selectedId);
+  if (whole) return whole;
+  const selected = cues.findIndex(cue => cue.id === selectedId);
+  if (selected < 0 || typeof Intl.Segmenter !== "function") return;
+  const normalize = (cue: SubtitleCue) => cue.text.replace(/\s+/g, " ").trim();
+  const safeCue = (cue: SubtitleCue) => cue.origin !== "pasted-start" &&
+    !!normalize(cue) && !/[[\]<>]|^(?:[-–—]|>>)|\.{2,}|…/u.test(normalize(cue)) && !/\n\s*(?:[-–—]|>>)/u.test(cue.text);
+  // A period after a short title, initial, or dotted abbreviation is not
+  // reliable sentence-boundary evidence (e.g. Dr., U.S., p.m.).
+  const definiteEnd = (text: string) => /[.!?]["'”’)]?$/u.test(text) &&
+    !/(?:\b(?:mr|mrs|ms|dr|prof|sr|jr|st|vs|etc|fig|no|approx|inc|dept|rev|vol|ed)|\b[A-Za-z]|\b(?:[A-Za-z]\.)+[A-Za-z])\.$/iu.test(text.replace(/["'”’)]$/u, ""));
+  const matches = new Map<string, StudySentenceContext>();
+  for (let start = Math.max(0, selected - 2); start <= selected; start++) {
+    for (let end = selected; end < Math.min(cues.length, start + 3); end++) {
+      if (end === start || cues[end].endMs - cues[start].startMs > 18000) continue;
+      const span = cues.slice(start, end + 1);
+      if (!span.every((cue, i) => safeCue(cue) && (!i ||
+          (cue.startMs >= span[i - 1].endMs && cue.startMs - span[i - 1].endMs <= 1000)))) continue;
+      let text = "";
+      const positions = span.map(cue => {
+        if (text) text += " ";
+        const from = text.length;
+        text += normalize(cue);
+        return { id: cue.id, from, to: text.length };
+      });
+      const chosen = positions[selected - start];
+      const segments = [...new Intl.Segmenter("en", { granularity: "sentence" }).segment(text)];
+      for (let i = 0; i < segments.length; i++) {
+        const segment = segments[i], source = segment.segment.trim();
+        const from = segment.index + segment.segment.length - segment.segment.trimStart().length;
+        const to = from + source.length;
+        if (from > chosen.from || to < chosen.to || source.length > 240 ||
+            !/^[A-Z]/u.test(source) || !definiteEnd(source)) continue;
+        const touched = positions.filter(pos => pos.from < to && pos.to > from);
+        if (touched.length < 2) continue;
+        const partialStart = from > touched[0].from;
+        const partialEnd = to < touched.at(-1)!.to;
+        if (!partialStart && !partialEnd) continue;
+        // For each partial edge demand an explicit, unambiguous separator.
+        if (partialStart && (!i || !definiteEnd(segments[i - 1].segment.trim()))) continue;
+        if (partialEnd && (!segments[i + 1] || !/^[A-Z]/u.test(segments[i + 1].segment.trim()))) continue;
+        // Reject a leading capital from the first window when the preceding
+        // timed cue could be a continuation. Do not invent sentence starts.
+        if (!partialStart && touched[0].id === span[0].id && start > 0) {
+          const previous = cues[start - 1];
+          if (previous.origin !== "pasted-start" && cues[start].startMs - previous.endMs <= 1000 &&
+              !definiteEnd(normalize(previous))) continue;
+        }
+        const cueIds = touched.map(pos => pos.id);
+        matches.set(JSON.stringify([source, cueIds]), { text: source, cueCount: cueIds.length, cueIds, studyOnly: true });
+      }
+    }
+  }
+  // If the bounded windows disagree, the learner retains the original cue.
+  return matches.size === 1 ? matches.values().next().value : undefined;
+}

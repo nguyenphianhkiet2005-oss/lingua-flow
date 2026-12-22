@@ -4,6 +4,12 @@ Updated: 2026-12-21
 
 
 
+## Mixed-boundary complete-sentence study (2026-12-21)
+
+- [Actual audit and boundaries](docs/reports/MIXED-SENTENCE-STUDY.md): selected interior cue can access a complete sentence across mixed start/end caption boundaries; study-only, no false time alignment or overlay. Exact selected cue is saved, neighboring mixed cue remains separate. Conservative bounded segmentation and abstention, old whole-cue flow unchanged.
+- Candidate `25c61ead5ef026f8c10e7be26ec04b281fd3e28a`, [CI 50946381479](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50946381479): 145/145 Node, lint, typegen/typecheck, build, diff, four Chromium scripts, 28 actual CPU outputs with reference. Primary full context 2/7 strict and 5 source-only; M2M100 3/7 strict CPU, 1 blocked, 3 wrong/partial. New sensor fragment wrong, full CPU correct; browser alternate preserves measurement but English unit spelling remains. Real espeak WAV/SRT (not ASR) replay paused 7.564521s, save model answer, reload, edit Vietnamese reference and reload. Actual NASA publisher WebM/captions: primary still source-only, alternate inaccurate, manual reference save, selected cue ID, replay paused 15.522658s, reload and neighbor isolation. Mobile/desktop, dark/light, reduced motion, no outside POST. No general accuracy claim or new paid services.
+- Next: observed acronym-only corruption/repetition and context-aware technical term recovery, test new and regression examples; arbitrary link-first and automatic bilingual fluency remain incomplete. Prior main e4e2f92 both Vercel checks success. New deployment to check independently.
+
 ## Optical translation guard and actual Bennu context audit (2026-12-21)
 
 - [Evidence and remaining blocker](docs/reports/BENNU-CONTEXT-AUDIT.md): actual CPU baseline and after for 3 regression + 5 fresh sentences across two models. Prevent the 0.8 micrometers → meters scale error and missing spectrometer/wavelength/encrypted backup meanings. 3 previously wrong primary outputs now source-only, not counted as correct. No new model or invented correction.
