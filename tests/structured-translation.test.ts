@@ -134,3 +134,106 @@ test("composes technical relations across tense, negation, quantity and event wi
   assert.equal(translateStructuredSentence(source,"English","Vietnamese"),undefined,source);
  }
 });
+
+
+test("bounded technical compositions preserve modality, timing, dimensional comparisons and expiry relations", async () => {
+ const { sentenceRuleSuggestion } = await import("../src/lib/ai/sentence-translation-choice.ts");
+ const examples = [
+  [
+    "The alarm must not sound while the chamber is empty.",
+    "Còi báo động không được kêu khi buồng đang trống."
+  ],
+  [
+    "The technician arrived at 4:35 p.m., not 4:55 p.m.",
+    "Kỹ thuật viên đã đến lúc 16:35, không phải 16:55."
+  ],
+  [
+    "The filter traps particles larger than 1.4 micrometers.",
+    "Bộ lọc giữ lại các hạt lớn hơn 1,4 micromet."
+  ],
+  [
+    "The DNS resolver caches the response until the record expires.",
+    "Trình phân giải DNS lưu phản hồi vào bộ nhớ đệm cho đến khi bản ghi hết hạn."
+  ],
+  [
+    "The warning buzzer should not sound while the door is open.",
+    "Còi cảnh báo không nên kêu khi cửa đang mở."
+  ],
+  [
+    "The technician arrived at 12:08 a.m., not 12:48 p.m.",
+    "Kỹ thuật viên đã đến lúc 00:08, không phải 12:48."
+  ],
+  [
+    "The sensor does not detect particles smaller than 0.45 micrometers in the liquid.",
+    "Cảm biến không phát hiện các hạt nhỏ hơn 0,45 micromet trong chất lỏng."
+  ],
+  [
+    "The DNS resolver cached the answer until the entry expired.",
+    "Trình phân giải DNS đã lưu câu trả lời vào bộ nhớ đệm cho đến khi mục nhập hết hạn."
+  ],
+  [
+    "The filter must not trap particles smaller than 2.3 micrometers.",
+    "Bộ lọc không được giữ lại các hạt nhỏ hơn 2,3 micromet."
+  ],
+  [
+    "The alarm sounded when the door was open.",
+    "Còi báo động đã kêu khi cửa đang mở."
+  ],
+  [
+    "The DNS resolver does not cache the response until the record expires.",
+    "Trình phân giải DNS không lưu phản hồi vào bộ nhớ đệm cho đến khi bản ghi hết hạn."
+  ],
+  [
+    "The pump started at 7:22 a.m., not 7:22 p.m.",
+    "Máy bơm đã khởi động lúc 7:22 sáng, không phải 19:22."
+  ],
+  [
+    "The train leaves at 7:15, not 7:50.",
+    "Tàu khởi hành lúc 7:15, không phải 7:50."
+  ],
+  [
+    "The sample contains 2.75 grams of sand.",
+    "Mẫu chứa 2,75 gam cát."
+  ]
+];
+ for(const [source,reference] of examples) {
+  assert.equal(translateStructuredSentence(source,"English","Vietnamese")?.translation,reference,source);
+  assert(preservesSubtitleFacts(source,reference),source);
+  assert.deepEqual(sentenceRuleSuggestion(source,"English","Vietnamese"),{translation:reference,kind:"structured"},source);
+ }
+ // Different slot combinations not used in the audit.
+ for(const [source,reference] of [
+  ["The warning buzzer must sound before the pump is running.","Còi cảnh báo phải kêu trước khi máy bơm đang chạy."],
+  ["The sensor did not detect particles larger than 3.21 micrometres.","Cảm biến đã không phát hiện các hạt lớn hơn 3,21 micromet."],
+  ["The filter retains particles smaller than 9 µm.","Bộ lọc giữ lại các hạt nhỏ hơn 9 micromet."],
+  ["The DNS resolver should cache the record until the entry expires.","Trình phân giải DNS nên lưu bản ghi vào bộ nhớ đệm cho đến khi mục nhập hết hạn."],
+  ["The bus left at 12:01 p.m.","Xe buýt đã khởi hành lúc 12:01."],
+  ["The pump stops at 1:05 a.m.","Máy bơm dừng lúc 1:05 sáng."]
+ ]) {
+  assert.equal(translateStructuredSentence(source,"English","Vietnamese")?.translation, reference,source);
+  assert(preservesSubtitleFacts(source,reference),source);
+ }
+});
+
+test("new compositions abstain on ambiguity, unknown scopes, unsupported units and malformed clocks", () => {
+ for(const source of [
+  "The door must not open unless the sensor detects smoke.",
+  "The filter traps particles larger than 1.4 micrometers and releases them later.",
+  "The DNS resolver may cache the response for ten minutes.",
+  "The filter traps particles larger than 1.4 millimeters.",
+  "The filter might trap particles larger than 1.4 micrometers.",
+  "The filter traps particles at least 1.4 micrometers.",
+  "The sensor detects particles smaller than 0 micrometers.",
+  "The alarm must not sound while the chamber is not empty.",
+  "The alarm must not sound while the chamber is empty unless it is tested.",
+  "The DNS resolver caches the response until the record expires?",
+  "The DNS resolver caches the response before the record expires.",
+  "The technician arrived at 4:35 p.m., not 4:55.",
+  "The technician arrived at 14:35 p.m.",
+  "The technician arrived at 4:35 p.m., not 4:35 p.m.",
+  "The technician did not arrive at 4:35 p.m.",
+  "The technician arrived at 4:35 p.m. on Tuesday."
+ ]) assert.equal(translateStructuredSentence(source,"English","Vietnamese"),undefined,source);
+ assert.equal(translateStructuredSentence("The alarm must not sound while the chamber is empty.","English","French"),undefined);
+ assert.equal(translateStructuredSentence("The alarm must not sound while the chamber is empty.","French","Vietnamese"),undefined);
+});

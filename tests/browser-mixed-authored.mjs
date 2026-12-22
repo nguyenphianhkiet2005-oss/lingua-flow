@@ -57,6 +57,7 @@ try {
  const tutor=page.getByRole('region',{name:'Học từng câu'});
  const editor=page.getByRole('region',{name:'Lưu bản dịch để ôn tập'});
  await full.click();await page.waitForFunction(()=>!document.querySelector('.ai-tutor-loading')&&(document.querySelector('.tutor-translation')||document.querySelector('.ai-tutor-error')),null,{timeout:180000});
+ assert.equal(await tutor.locator('.tutor-translation').innerText(),reference);
  console.log('MIXED_AUTHORED_PRIMARY '+JSON.stringify({sentence,reference,output:await tutor.locator('.tutor-translation').allTextContents(),alerts:await tutor.getByRole('alert').allTextContents()}));
  await editor.getByRole('button',{name:'Thử bản dịch M2M100'}).click();
  const accept=editor.getByRole('button',{name:'Dùng bản dịch M2M100'});

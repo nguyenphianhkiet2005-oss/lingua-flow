@@ -1,3 +1,5 @@
+import { translateBoundedTechnicalSentence } from "./bounded-technical-sentence.ts";
+
 // Original, deliberately closed English → Vietnamese compositional grammar.
 // A match consumes the entire sentence and accepts only known subject/verb/object
 // combinations. Never paraphrase an unfamiliar modifier, question or fragment.
@@ -96,6 +98,8 @@ export function translateStructuredSentence(source: string, sourceLanguage: stri
       }
     }
   }
+  const composed = translateBoundedTechnicalSentence(text);
+  if (composed) return { translation: composed, pattern: "technical-action" };
   const relation = translateTechnicalRelation(text);
   if (relation) return relation;
   const time = text.match(schedulePattern);
