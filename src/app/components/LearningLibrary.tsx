@@ -42,6 +42,10 @@ const videoErrors: Record<string, string> = {
 const audioJobPrefix = "linguaflow:audio-job:";
 const audioJobChange = "linguaflow:audio-job-change";
 
+// A monotonic deadline belongs to the async preparation event, not to render.
+function audioPollDeadline() { return performance.now() + 180000; }
+function audioPollHasTime(deadline: number) { return performance.now() < deadline; }
+
 function readAudioJob(key: string) {
   try {
     return window.sessionStorage.getItem(key) ?? undefined;
@@ -244,9 +248,9 @@ export default function LearningLibrary() {
           result = audio;
         }
       }
-      const until = Date.now() + 180000;
+      const until = audioPollDeadline();
       if (response.status === 202) setPreparationMessage("AI đang nghe video để tạo phụ đề. Bài học sẽ tự mở khi sẵn sàng.");
-      while (response.status === 202 && result.job && Date.now() < until) {
+      while (response.status === 202 && result.job && audioPollHasTime(until)) {
         saveAudioJob(jobKey, result.job);
         await new Promise((resolve) => window.setTimeout(resolve, 3000));
         response = await checkAudioJob(result.job);
