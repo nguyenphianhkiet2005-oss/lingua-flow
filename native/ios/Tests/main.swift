@@ -1,0 +1,161 @@
+import Foundation
+let en = try CaptionParser.parse(Data("1\n00:00:00,000 --> 00:00:02,500\nDo not reboot the router.\n\n2\n00:00:03,000 --> 00:00:05,000\nWait until 6:15 a.m.".utf8))
+let vi = try CaptionParser.parse(Data("WEBVTT\n\n00:00.000 --> 00:02.500\nĐừng khởi động lại bộ định tuyến.\n\n00:03.000 --> 00:05.000\nHãy đợi đến 6 giờ 15 sáng.".utf8))
+precondition(en.count == 2 && en[1].start == 3 && en[0].end == 2.5)
+precondition(CaptionParser.aligned(en, vi))
+precondition(!CaptionParser.aligned(en, [vi[0]]))
+precondition(!CaptionParser.aligned(en, [vi[1], vi[0]]))
+do { _ = try CaptionParser.parse(Data("nonsense".utf8)); fatalError("Invalid captions accepted") } catch ImportError.invalidCaption {}
+let lesson = Lesson(mediaName:"test.wav",title:"Original test",english:en,vietnamese:vi,position:3,saved:["1"])
+let restored = try JSONDecoder().decode(Lesson.self, from: JSONEncoder().encode(lesson))
+precondition(restored.position == 3 && restored.saved == ["1"] && restored.vietnamese == vi)
+print("Native caption parser / paired alignment / JSON persistence passed")
+
+let translated = try TranslationResult.alignedCues(source: en, responses: [(en[1].id, vi[1].text), (en[0].id, vi[0].text)])
+precondition(translated == vi)
+for bad in [[(en[0].id, vi[0].text)], [(en[0].id, vi[0].text), (en[0].id, vi[1].text)], [(en[0].id, en[0].text), (en[1].id, vi[1].text)], [(en[0].id, " "), (en[1].id, vi[1].text)]] {
+    do { _ = try TranslationResult.alignedCues(source: en, responses: bad); fatalError("Invalid translation accepted") }
+    catch ImportError.incompleteTranslation {}
+}
+var pending = Lesson(mediaName: "test.wav", title: "English only", english: en, vietnamese: [])
+pending.translationSource = nil
+let roundtrip = try JSONDecoder().decode(Lesson.self, from: JSONEncoder().encode(pending))
+precondition(roundtrip.vietnamese.isEmpty && roundtrip.translationSource == nil)
+print("Translation alignment, incomplete and source echo rejection, legacy optional metadata passed")
+
+let ytID = "M7lc1UVf-VE"
+for url in [
+    "https://www.youtube.com/watch?v=\(ytID)&list=PLexample",
+    "https://youtu.be/\(ytID)?si=example",
+    "https://m.youtube.com/shorts/\(ytID)"
+] {
+    let parsed = try YouTubeLink.videoID(url)
+    precondition(parsed == ytID)
+}
+for bad in ["http://youtu.be/\(ytID)", "https://youtu.be.evil.test/\(ytID)",
+            "https://user@youtu.be/\(ytID)", "https://youtu.be:8443/\(ytID)",
+            "https://www.youtube.com/watch?v=\(ytID)&v=aaaaaaaaaaa", "https://youtu.be/short"] {
+    do { _ = try YouTubeLink.videoID(bad); fatalError("Accepted unsafe link: \(bad)") }
+    catch YouTubeImportError.invalidLink {}
+}
+do { _ = try YouTubeLink.videoID("https://www.youtube.com/playlist?list=PLexample"); fatalError("Playlist was treated as one video") }
+catch YouTubeImportError.playlistOnly {}
+var shelf = YouTubeShelf()
+try shelf.open(ytID)
+var yt = shelf.current!
+try yt.attach(en, vietnamese: false, duration: 30)
+try yt.attach(vi, vietnamese: true, duration: 30)
+yt.saved.insert(en[0].id)
+yt.position = en[0].start + 0.2
+shelf.lessons[ytID] = yt
+do { try yt.attach(en, vietnamese: false, duration: 30); fatalError("Overwrote source captions") }
+catch YouTubeImportError.captionsAlreadyExist {}
+var separate = YouTubeLesson(videoID: "aaaaaaaaaaa")
+do { try separate.attach(en, vietnamese: false, duration: 0.1); fatalError("Accepted out-of-range captions") }
+catch YouTubeImportError.invalidDuration {}
+try shelf.open(separate.videoID)
+let encodedShelf = try JSONEncoder().encode(shelf)
+var restoredShelf = try JSONDecoder().decode(YouTubeShelf.self, from: encodedShelf)
+try restoredShelf.open(ytID)
+precondition(restoredShelf.current == yt && restoredShelf.current?.active(at: yt.position) == en[0])
+precondition(restoredShelf.lessons.count == 2)
+print("YouTube link validation, paired caption attachment, independent storage and restore passed")
+
+// Source-first YouTube translation contract: fresh result, old response, manual
+// race and failed output cannot overwrite captions or current learner progress.
+var translationShelf = YouTubeShelf()
+try translationShelf.open(ytID)
+var sourceOnly = translationShelf.current!
+try sourceOnly.attach(en, vietnamese: false, duration: 30)
+sourceOnly.position = 3.2
+sourceOnly.saved = [en[1].id]
+translationShelf.lessons[ytID] = sourceOnly
+let responses = [(en[1].id, vi[1].text), (en[0].id, vi[0].text)]
+do {
+    try translationShelf.applyDeviceTranslation(videoID: ytID, source: en, responses: [(en[0].id, en[0].text), (en[1].id, vi[1].text)])
+    fatalError("Source echo stored as translation")
+} catch ImportError.incompleteTranslation {}
+precondition(translationShelf.current == sourceOnly)
+try translationShelf.open(separate.videoID)
+do {
+    try translationShelf.applyDeviceTranslation(videoID: ytID, source: en, responses: responses)
+    fatalError("Applied translation after changing lessons")
+} catch ImportError.staleTranslation {}
+try translationShelf.open(ytID)
+precondition(translationShelf.current == sourceOnly)
+var manualShelf = translationShelf
+var manualLesson = sourceOnly
+try manualLesson.attach(vi, vietnamese: true, duration: 30)
+manualShelf.lessons[ytID] = manualLesson
+do {
+    try manualShelf.applyDeviceTranslation(videoID: ytID, source: en, responses: responses)
+    fatalError("Overwrote manually attached translation")
+} catch ImportError.staleTranslation {}
+precondition(manualShelf.current == manualLesson)
+try translationShelf.applyDeviceTranslation(videoID: ytID, source: en, responses: responses)
+let translatedShelf = try JSONDecoder().decode(YouTubeShelf.self, from: JSONEncoder().encode(translationShelf))
+precondition(translatedShelf.current?.vietnamese == vi)
+precondition(translatedShelf.current?.translationSource == "apple-device")
+precondition(translatedShelf.current?.position == 3.2 && translatedShelf.current?.saved == [en[1].id])
+print("YouTube translation fixture contract: stale, source-echo and manual overwrite rejection; aligned translation and progress restore passed")
+
+// Partial learner correction, late generated track and stale edits.
+// Existing Codable records still decode without the optional edits field.
+var editedLocal = Lesson(mediaName: "manual", title: "Source only", english: en, vietnamese: [])
+try editedLocal.editTranslation(cue: en[0], expected: nil, text: "  Đừng khởi động lại bộ định tuyến.  ")
+precondition(editedLocal.translationText(for: en[0]) == vi[0].text)
+precondition(editedLocal.translationText(for: en[1]) == nil && editedLocal.vietnamese.isEmpty)
+do {
+    try editedLocal.editTranslation(cue: en[0], expected: nil, text: "Stale edit")
+    fatalError("Overwrote newer edit")
+} catch ImportError.staleTranslation {}
+do {
+    try editedLocal.editTranslation(cue: en[1], expected: nil, text: en[1].text)
+    fatalError("Stored source echo")
+} catch ImportError.incompleteTranslation {}
+editedLocal.vietnamese = vi
+editedLocal.translationSource = "apple-device"
+precondition(editedLocal.translationLabel(for: en[0]).contains("do bạn chỉnh"))
+precondition(editedLocal.translationLabel(for: en[1]).contains("tự động"))
+let editedLocalReload = try JSONDecoder().decode(Lesson.self, from: JSONEncoder().encode(editedLocal))
+precondition(editedLocalReload.translationEdits == editedLocal.translationEdits)
+var editShelf = YouTubeShelf()
+try editShelf.open(ytID)
+editShelf.lessons[ytID] = sourceOnly
+try editShelf.editTranslation(videoID: ytID, cue: en[1], expected: nil, text: "Chờ đến sáu giờ mười lăm sáng.")
+try editShelf.applyDeviceTranslation(videoID: ytID, source: en, responses: responses)
+let editReload = try JSONDecoder().decode(YouTubeShelf.self, from: JSONEncoder().encode(editShelf))
+precondition(editReload.current?.translationText(for: en[1]) == "Chờ đến sáu giờ mười lăm sáng.")
+precondition(editReload.current?.translationText(for: en[0]) == vi[0].text)
+precondition(editReload.current?.position == sourceOnly.position && editReload.current?.saved == sourceOnly.saved)
+print("Manual per-cue translation: partial, stale, echo, late full track, persistence passed")
+
+// Arbitrary authored captions, no dictionary or translations fabricated.
+precondition(WordTokens.terms(in: "Don't re-enter the sensor’s 7:05 reading; DON'T.") ==
+             ["don't", "re-enter", "the", "sensor's", "reading"])
+try editedLocal.setWordNote(cue: en[0], term: "router", expected: nil, meaning: "bộ định tuyến")
+let savedRouter = editedLocal.wordNote(cue: en[0], term: "router")
+precondition(savedRouter?.meaning == "bộ định tuyến")
+do {
+    try editedLocal.setWordNote(cue: en[0], term: "router", expected: nil, meaning: "stale")
+    fatalError("Overwrote a newer word note")
+} catch ImportError.staleTranslation {}
+do {
+    try editedLocal.setWordNote(cue: en[1], term: "router", expected: nil, meaning: "cross cue")
+    fatalError("Saved a term outside its caption")
+} catch ImportError.staleTranslation {}
+let wordsReload = try JSONDecoder().decode(Lesson.self, from: JSONEncoder().encode(editedLocal))
+precondition(wordsReload.wordNotes == editedLocal.wordNotes)
+try editedLocal.setWordNote(cue: en[0], term: "router", expected: savedRouter, meaning: nil)
+precondition(editedLocal.wordNotes?.isEmpty == true)
+try editShelf.setWordNote(videoID: ytID, cue: en[0], term: "router", expected: nil, meaning: "")
+let wordsShelfReload = try JSONDecoder().decode(YouTubeShelf.self, from: JSONEncoder().encode(editShelf))
+precondition(wordsShelfReload.current?.wordNotes?.first?.term == "router")
+precondition(wordsShelfReload.current?.wordNotes?.first?.meaning == "")
+precondition(wordsShelfReload.current?.translationText(for: en[1]) == editReload.current?.translationText(for: en[1]))
+try editShelf.open(separate.videoID)
+do {
+    try editShelf.setWordNote(videoID: ytID, cue: en[0], term: "router", expected: nil, meaning: "stale lesson")
+    fatalError("Saved a word to an inactive video")
+} catch ImportError.staleTranslation {}
+print("Contextual word notebook: tokenization, stale/cross-cue rejection, save/remove, legacy-compatible reload passed")

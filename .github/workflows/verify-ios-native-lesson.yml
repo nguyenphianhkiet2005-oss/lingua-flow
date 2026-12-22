@@ -1,0 +1,110 @@
+name: Verify native iOS lesson candidate
+on:
+  push:
+    branches: [work/ios-native-lesson]
+    paths:
+      - 'native/ios/**'
+      - '.github/workflows/verify-ios-native-lesson.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ios-native-lesson-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  portable-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Portable Swift and embedded-player contracts
+        run: |
+          swiftc --version
+          swiftc -swift-version 5 native/ios/LinguaFlow/Sources/Lesson.swift native/ios/LinguaFlow/Sources/YouTubeLesson.swift native/ios/Tests/main.swift -o /tmp/linguaflow-contracts
+          /tmp/linguaflow-contracts
+          node native/ios/Tests/verify-youtube-player.mjs
+          python3 native/ios/Tests/verify-release-resources.py
+          git diff --check HEAD^ HEAD
+  unsigned-simulator:
+    needs: portable-contracts
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Select submission-compatible Xcode
+        run: |
+          python3 - <<'PYCODE'
+          import glob, re, subprocess
+          candidates = []
+          for app in glob.glob('/Applications/Xcode*.app'):
+              path = app + '/Contents/Developer'
+              result = subprocess.run([path+'/usr/bin/xcodebuild','-version'],env={**__import__('os').environ,'DEVELOPER_DIR':path},capture_output=True,text=True)
+              match = re.search(r'Xcode (\d+(?:\.\d+)*)',result.stdout)
+              if result.returncode == 0 and match and int(match.group(1).split('.')[0]) >= 26:
+                  candidates.append((tuple(map(int,match.group(1).split('.'))),path))
+          if not candidates: raise SystemExit('No installed Xcode >=26; do not claim submission-ready SDK.')
+          version, selected = max(candidates)
+          print('SELECTED_XCODE', version, selected)
+          subprocess.run(['sudo','xcode-select','-s',selected],check=True)
+          PYCODE
+          xcodebuild -version
+          xcodebuild -showsdks
+      - name: SDK and pure Swift contract tests
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+          swiftc native/ios/LinguaFlow/Sources/Lesson.swift native/ios/LinguaFlow/Sources/YouTubeLesson.swift native/ios/Tests/main.swift -o /tmp/linguaflow-native-tests
+          /tmp/linguaflow-native-tests
+          node native/ios/Tests/verify-youtube-player.mjs
+          python3 native/ios/Tests/verify-release-resources.py
+          git diff --check HEAD^ HEAD
+      - name: Generate original speech and timed caption fixture
+        run: python3 native/ios/Tests/generate-fixture.py
+      - name: Unsigned universal simulator app
+        run: |
+          xcodebuild -project native/ios/LinguaFlow.xcodeproj -scheme LinguaFlow -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/linguaflow-ios CODE_SIGNING_ALLOWED=NO build
+          test -d /tmp/linguaflow-ios/Build/Products/Debug-iphonesimulator/LinguaFlow.app
+      - name: Unsigned universal device release build and bundle inspection
+        run: |
+          xcodebuild -project native/ios/LinguaFlow.xcodeproj -scheme LinguaFlow -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/linguaflow-release CODE_SIGNING_ALLOWED=NO build
+          python3 native/ios/Tests/verify-release-resources.py /tmp/linguaflow-release/Build/Products/Release-iphoneos/LinguaFlow.app
+      - name: Real AVPlayer learning flow on iPhone and iPad simulators
+        run: |
+          xcrun simctl list devices available -j > /tmp/lf-devices.json
+          python3 - <<'PY'
+          import json, subprocess
+          devices = json.load(open('/tmp/lf-devices.json'))['devices']
+          app = '/tmp/linguaflow-ios/Build/Products/Debug-iphonesimulator/LinguaFlow.app'
+          failures = []
+          for family in ('iPhone','iPad'):
+              udid = None
+              try:
+                  device = next(d for runtime, items in reversed(list(devices.items())) if 'iOS' in runtime for d in items if d['name'].startswith(family) and d.get('isAvailable'))
+                  udid = device['udid']
+                  print('SIMULATOR SMOKE',device['name'],udid,flush=True)
+                  subprocess.run(['xcrun','simctl','boot',udid],check=True)
+                  subprocess.run(['xcrun','simctl','bootstatus',udid,'-b'],check=True)
+                  subprocess.run(['xcrun','simctl','install',udid,app],check=True)
+                  subprocess.run(['xcrun','simctl','launch',udid,'org.linguaflow.candidate'],check=True)
+                  subprocess.run(['xcrun','simctl','terminate',udid,'org.linguaflow.candidate'],check=True)
+                  command = ['xcodebuild','-project','native/ios/LinguaFlow.xcodeproj','-scheme','LinguaFlow','-configuration','Debug','-destination','platform=iOS Simulator,id='+udid,'-derivedDataPath','/tmp/linguaflow-ios','-parallel-testing-enabled','NO','CODE_SIGNING_ALLOWED=NO']
+                  subprocess.run(command+['-only-testing:NativeLessonTests','test'],check=True)
+                  # The isolated unit tests use their own temporary roots. Only a fresh, empty
+                  # simulator app sandbox can be seeded for a real UI regression.
+                  subprocess.run(['python3','native/ios/Tests/seed-ui-lesson.py',udid],check=True)
+                  appearance = 'light' if family == 'iPhone' else 'dark'
+                  subprocess.run(['xcrun','simctl','ui',udid,'appearance',appearance],check=True)
+                  print('NATIVE_UI_APPEARANCE',family,appearance,flush=True)
+                  subprocess.run(command+['-only-testing:NativeLessonUITests','test'],check=True)
+              except (subprocess.CalledProcessError, StopIteration) as error:
+                  print('NATIVE_FAMILY_FAILED', family, str(error), flush=True)
+                  failures.append(family)
+              finally:
+                  if udid:
+                      subprocess.run(['xcrun','simctl','shutdown',udid],check=False)
+          if failures:
+              raise SystemExit('Native simulator failures: '+', '.join(failures))
+          PY

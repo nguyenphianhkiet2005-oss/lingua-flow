@@ -1,0 +1,153 @@
+import XCTest
+import AVFoundation
+import Translation
+@testable import LinguaFlow
+
+final class NativeLessonTests: XCTestCase {
+    @MainActor
+    func testOriginalSpeechImportPlaybackRepeatRestoreAndLibrary() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let bundle = Bundle(for: Self.self)
+        let media = try XCTUnwrap(bundle.url(forResource: "original", withExtension: "wav", subdirectory: "GeneratedFixture"))
+        let enFile = try XCTUnwrap(bundle.url(forResource: "en", withExtension: "srt", subdirectory: "GeneratedFixture"))
+        let viFile = try XCTUnwrap(bundle.url(forResource: "vi", withExtension: "srt", subdirectory: "GeneratedFixture"))
+        let en = try CaptionParser.parse(Data(contentsOf: enFile))
+        let vi = try CaptionParser.parse(Data(contentsOf: viFile))
+        XCTAssertEqual(en.map(\.text), ["Do not disconnect the sensor before noon.", "The cable is exactly two meters long."])
+        XCTAssertEqual(vi.map(\.text), ["Không ngắt kết nối cảm biến trước buổi trưa.", "Sợi cáp dài đúng hai mét."])
+        let model = StudyModel(root: root)
+        try await model.importLesson(media: media, title: "Original speech", english: en, vietnamese: vi)
+        let first = try XCTUnwrap(model.lesson)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent(first.mediaName).path))
+        try await waitUntil("media ready") { model.player.currentItem?.status == .readyToPlay && !model.seeking }
+        model.rate = 1.5
+        model.seek(en[1])
+        try await waitUntil("second caption follows actual playback") {
+            model.active == en[1].id && model.player.currentTime().seconds > en[1].start + 0.1 && model.player.rate > 0
+        }
+        let played = model.player.currentTime().seconds
+        XCTAssertEqual(model.player.rate, 1.5, accuracy: 0.01)
+        model.save(en[1])
+        model.pauseAndPersist()
+        let paused = model.player.currentTime().seconds
+        XCTAssertGreaterThanOrEqual(paused, played - 0.05)
+        let reopened = StudyModel(root: root)
+        try await waitUntil("restored actual time") {
+            reopened.player.currentItem?.status == .readyToPlay && !reopened.seeking &&
+                abs(reopened.player.currentTime().seconds - paused) < 0.35
+        }
+        XCTAssertEqual(reopened.lesson?.saved, Set([en[1].id]))
+        XCTAssertEqual(reopened.lesson?.vietnamese, vi)
+        XCTAssertEqual(reopened.player.rate, 0)
+        reopened.rate = 1.5
+        reopened.seek(en[0], repeatCue: true)
+        try await waitUntil("first playback near end") {
+            reopened.player.currentTime().seconds >= en[0].end - 0.45 && reopened.active == en[0].id
+        }
+        try await waitUntil("repeat returns to start") {
+            reopened.player.currentTime().seconds < en[0].start + 0.8 && reopened.player.rate > 0
+        }
+        reopened.pauseAndPersist()
+        // Invalid caption and invalid media must not replace the saved library.
+        do {
+            try await reopened.importLesson(media: media, title: "Bad pair", english: en, vietnamese: [vi[0]])
+            XCTFail("Invalid pair accepted")
+        } catch ImportError.misaligned {}
+        do {
+            try await reopened.importLesson(media: enFile, title: "Not playable", english: en, vietnamese: vi)
+            XCTFail("Invalid media accepted")
+        } catch ImportError.invalidMedia {}
+        XCTAssertEqual(reopened.lesson?.mediaName, first.mediaName)
+        try await reopened.importLesson(media: media, title: "Another lesson", english: en, vietnamese: vi)
+        XCTAssertEqual(reopened.library.count, 2)
+        XCTAssertTrue(reopened.lesson?.saved.isEmpty == true)
+        let archived = try XCTUnwrap(reopened.library.first { $0.mediaName == first.mediaName })
+        reopened.switchLesson(archived)
+        XCTAssertEqual(reopened.lesson?.saved, Set([en[1].id]))
+        print("NATIVE_LEARNER_FLOW actual played=\(played) restored=\(paused) saved=\(en[1].id) library=\(reopened.library.count)")
+    }
+
+    @MainActor
+    func testEnglishOnlyLessonCanGainTranslationWithoutLosingProgress() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let bundle = Bundle(for: Self.self)
+        let media = try XCTUnwrap(bundle.url(forResource: "original", withExtension: "wav", subdirectory: "GeneratedFixture"))
+        let en = try CaptionParser.parse(Data(contentsOf: XCTUnwrap(bundle.url(forResource: "en", withExtension: "srt", subdirectory: "GeneratedFixture"))))
+        let vi = try CaptionParser.parse(Data(contentsOf: XCTUnwrap(bundle.url(forResource: "vi", withExtension: "srt", subdirectory: "GeneratedFixture"))))
+        let model = StudyModel(root: root)
+        try await model.importLesson(media: media, title: "English first", english: en, vietnamese: [])
+        let name = try XCTUnwrap(model.lesson?.mediaName)
+        model.save(en[1])
+        try await waitUntil("English-only playback ready") { !model.seeking && model.player.currentItem?.status == .readyToPlay }
+        model.seek(en[1])
+        try await waitUntil("English-only playback follows cue") { model.active == en[1].id && model.player.rate > 0 }
+        model.pauseAndPersist()
+        XCTAssertThrowsError(try model.addDeviceTranslation(mediaName: "stale", source: en, responses: []))
+        XCTAssertThrowsError(try model.addDeviceTranslation(mediaName: name, source: en, responses: [(en[0].id, en[0].text), (en[1].id, vi[1].text)]))
+        XCTAssertThrowsError(try model.addProvidedTranslation(mediaName: name, cues: [vi[0]]))
+        XCTAssertTrue(model.lesson?.vietnamese.isEmpty == true)
+        XCTAssertEqual(model.lesson?.saved, Set([en[1].id]))
+        // Fixture ONLY: authored translations used to test response ordering and persistence.
+        // A source-only learner can supply one meaning; later paired results must
+        // not overwrite it or alter the other cue and progress.
+        let correction = "Cáp này dài chính xác 2 mét."
+        try model.editTranslation(mediaName: name, cue: en[1], expected: nil, text: correction)
+        XCTAssertEqual(model.lesson?.translationText(for: en[1]), correction)
+        XCTAssertNil(model.lesson?.translationText(for: en[0]))
+        XCTAssertThrowsError(try model.editTranslation(mediaName: name, cue: en[1], expected: nil, text: "Stale edit"))
+        try model.setWordNote(mediaName: name, cue: en[1], term: "cable", expected: nil, meaning: "dây cáp")
+        XCTAssertThrowsError(try model.setWordNote(mediaName: name, cue: en[0], term: "cable", expected: nil, meaning: "wrong cue"))
+        try model.addDeviceTranslation(mediaName: name, source: en, responses: [(en[1].id, vi[1].text), (en[0].id, vi[0].text)])
+        let reopened = StudyModel(root: root)
+        XCTAssertEqual(reopened.lesson?.vietnamese, vi)
+        XCTAssertEqual(reopened.lesson?.translationSource, "apple-device")
+        XCTAssertEqual(reopened.lesson?.translationText(for: en[1]), correction)
+        XCTAssertEqual(reopened.lesson?.wordNote(cue: en[1], term: "cable")?.meaning, "dây cáp")
+        XCTAssertEqual(reopened.lesson?.translationText(for: en[0]), vi[0].text)
+        XCTAssertTrue(reopened.lesson?.translationLabel(for: en[1]).contains("do bạn chỉnh") == true)
+        XCTAssertEqual(reopened.lesson?.saved, Set([en[1].id]))
+        XCTAssertEqual(reopened.lesson?.mediaName, name)
+        XCTAssertEqual(reopened.library.count, 1)
+        XCTAssertThrowsError(try reopened.addProvidedTranslation(mediaName: name, cues: vi))
+        try await reopened.importLesson(media: media, title: "Manual fallback", english: en, vietnamese: [])
+        let manualName = try XCTUnwrap(reopened.lesson?.mediaName)
+        try reopened.addProvidedTranslation(mediaName: manualName, cues: vi)
+        XCTAssertEqual(StudyModel(root: root).lesson?.vietnamese, vi)
+        XCTAssertEqual(reopened.library.count, 2)
+        print("NATIVE_TRANSLATION_STORAGE fixture only: source learning, stale/echo rejection, manual fallback and restore passed")
+        if #available(iOS 18.0, *) {
+            let status = await LanguageAvailability().status(from: Locale.Language(identifier: "en"), to: Locale.Language(identifier: "vi"))
+            print("DEVICE_TRANSLATION_AVAILABILITY", String(describing: status))
+            if #available(iOS 26.0, *), status == .installed {
+                // No download or network service in CI. Measure actual output if an installed pack exists.
+                let session = TranslationSession(installedSource: Locale.Language(identifier: "en"), target: Locale.Language(identifier: "vi"))
+                let samples = en.map(\.text) + [
+                    "Do not rotate the valve at 7:05 p.m.",
+                    "The pressure sensor reads minus 2.5 degrees Celsius.",
+                    "The firewall blocks inbound connections, not outbound connections."
+                ]
+                do {
+                    let actual = try await session.translations(from: samples.enumerated().map {
+                        TranslationSession.Request(sourceText: $0.element, clientIdentifier: String($0.offset))
+                    })
+                    for item in actual { print("DEVICE_TRANSLATION_ACTUAL", item.sourceText, "=>", item.targetText) }
+                } catch { print("DEVICE_TRANSLATION_NOT_VERIFIED", error.localizedDescription) }
+            } else {
+                print("DEVICE_TRANSLATION_NOT_VERIFIED no installed EN–VI model")
+            }
+        }
+    }
+
+    @MainActor
+    private func waitUntil(_ message: String, condition: () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(15)
+        while Date() < deadline {
+            if condition() { return }
+            try await Task.sleep(nanoseconds: 40_000_000)
+        }
+        XCTFail("Timeout: \(message)")
+        throw NSError(domain: "NativeLessonTests", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
+    }
+}

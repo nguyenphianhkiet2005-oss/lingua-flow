@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<style>html,body,#player{margin:0;width:100%;height:100%;background:#000}body{overflow:hidden}</style>
+</head>
+<body>
+<div id="player"></div>
+<script>
+"use strict";
+// All placeholders are validated by the native app. This page uses only the
+// documented embedded player; it does not access audiovisual streams/captions.
+const expectedVideo = "__VIDEO_ID__";
+const origin = "__ORIGIN__";
+const resumeSeconds = __START__;
+let player, timer;
+const readyTimeout = setTimeout(() => send({event:"loadingTimeout"}), 15000);
+function send(payload) {
+  window.webkit?.messageHandlers?.studyPlayer?.postMessage({...payload, videoID: expectedVideo});
+}
+function onYouTubeIframeAPIReady() {
+  player = new YT.Player("player", {
+    width: "100%", height: "100%", videoId: expectedVideo,
+    playerVars: {playsinline: 1, controls: 1, autoplay: 0, origin, start: resumeSeconds},
+    events: {
+      onReady() {
+        clearTimeout(readyTimeout);
+        send({event:"ready"});
+        timer = setInterval(sample, 250);
+      },
+      onError(e) { clearTimeout(readyTimeout); send({event:"error", code:e.data}); },
+      onAutoplayBlocked() { send({event:"autoplayBlocked"}); }
+    }
+  });
+}
+function videoID() {
+  try { return new URL(player.getVideoUrl()).searchParams.get("v"); }
+  catch (_) { return null; }
+}
+function sample() {
+  if (!player || !player.getPlayerState) return;
+  const video = videoID();
+  if (video && video !== expectedVideo) {
+    send({event:"differentVideo"}); return;
+  }
+  if (video !== expectedVideo) return;
+  const time = player.getCurrentTime(), duration = player.getDuration(), state = player.getPlayerState();
+  if (Number.isFinite(time) && Number.isFinite(duration) && duration > 0)
+    send({event:"time", time, duration, state});
+}
+function studySeek(seconds) {
+  if (videoID() === expectedVideo && Number.isFinite(seconds) && seconds >= 0)
+    player.seekTo(seconds, true);
+}
+function studyPause() { if (player?.pauseVideo) player.pauseVideo(); }
+function studyRate(rate) {
+  if (videoID() === expectedVideo && player.getAvailablePlaybackRates()?.includes(rate))
+    player.setPlaybackRate(rate);
+}
+window.addEventListener("pagehide", () => {clearTimeout(readyTimeout); clearInterval(timer); studyPause();});
+</script>
+<script src="https://www.youtube.com/iframe_api" onerror="clearTimeout(readyTimeout); send({event:'networkError'})"></script>
+</body>
+</html>

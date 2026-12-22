@@ -1,0 +1,402 @@
+import SwiftUI
+import WebKit
+import UniformTypeIdentifiers
+
+@MainActor
+final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate {
+    struct Sample: Equatable {
+        let videoID: String
+        let time: Double
+        let duration: Double
+        let state: Int
+    }
+    @Published private(set) var sample: Sample?
+    @Published private(set) var ready = false
+    @Published private(set) var message: String?
+    private(set) var loadedID: String?
+    weak var webView: WKWebView?
+
+    func attach(_ web: WKWebView) {
+        webView = web
+        loadedID = nil
+    }
+    func load(id: String, position: Double) {
+        guard let webView, loadedID != id, YouTubeLink.validID(id) else { return }
+        loadedID = id
+        sample = nil
+        ready = false
+        message = nil
+        // YouTube requires HTTPS + actual installed app bundle identifier as Referer.
+        guard let bundle = Bundle.main.bundleIdentifier,
+              bundle.range(of: "^[A-Za-z0-9.-]+$", options: .regularExpression) != nil,
+              let base = URL(string: "https://" + bundle),
+              let templateURL = Bundle.main.url(forResource: "YouTubePlayer", withExtension: "html"),
+              let template = try? String(contentsOf: templateURL, encoding: .utf8) else {
+            message = "Không thể mở player."; return
+        }
+        let start = position.isFinite ? Int(min(max(0, position), 86400)) : 0
+        let html = template.replacingOccurrences(of: "__VIDEO_ID__", with: id)
+            .replacingOccurrences(of: "__ORIGIN__", with: base.absoluteString)
+            .replacingOccurrences(of: "__START__", with: String(start))
+        webView.loadHTMLString(html, baseURL: base)
+    }
+
+    func seek(_ seconds: Double) {
+        guard ready, seconds.isFinite, seconds >= 0, seconds <= 86400 else { return }
+        webView?.evaluateJavaScript("studySeek(\(seconds))")
+    }
+    func pause() { webView?.evaluateJavaScript("studyPause()") }
+    func speed(_ rate: Double) {
+        guard [0.75, 1, 1.25, 1.5].contains(rate), ready else { return }
+        webView?.evaluateJavaScript("studyRate(\(rate))")
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.name == "studyPlayer", message.frameInfo.isMainFrame,
+              let body = message.body as? [String: Any], let id = body["videoID"] as? String,
+              id == loadedID, let event = body["event"] as? String else { return }
+        switch event {
+        case "ready": ready = true; self.message = nil
+        case "time":
+            guard let time = body["time"] as? Double, let duration = body["duration"] as? Double,
+                  let state = body["state"] as? Int, time.isFinite, duration.isFinite,
+                  time >= 0, duration > 0, time <= duration + 1 else { return }
+            if self.message != nil { self.message = nil }
+            sample = Sample(videoID: id, time: time, duration: duration, state: state)
+        case "differentVideo":
+            sample = nil
+            self.message = "Video đã đổi trong player. Mở lại bài đúng video để dùng phụ đề."
+        case "error":
+            ready = false
+            sample = nil
+            let code = body["code"] as? Int ?? -1
+            self.message = "YouTube không phát được video (\(code)). Hãy thử mở trên YouTube hoặc chọn video khác."
+        case "networkError": ready = false; self.message = "Không kết nối được với YouTube."
+        case "loadingTimeout": ready = false; self.message = "YouTube chưa phản hồi. Thử kiểm tra mạng hoặc đóng rồi mở lại video."
+        case "autoplayBlocked": self.message = "Chạm nút phát trực tiếp trong player."
+        default: break
+        }
+    }
+    // Leave official controls intact. User-clicked external links open in their browser.
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if navigationAction.targetFrame == nil, navigationAction.navigationType == .linkActivated,
+           let url = navigationAction.request.url, url.scheme == "https" { UIApplication.shared.open(url) }
+        return nil
+    }
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if navigationAction.targetFrame?.isMainFrame == true, navigationAction.navigationType == .linkActivated,
+           let url = navigationAction.request.url, url.scheme == "https" {
+            UIApplication.shared.open(url)
+            decisionHandler(.cancel)
+        } else { decisionHandler(.allow) }
+    }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        ready = false; sample = nil; message = "Player đã dừng. Hãy đóng rồi mở lại video."
+    }
+}
+
+struct OfficialYouTubePlayer: UIViewRepresentable {
+    @ObservedObject var controller: YouTubePlayerController
+    let id: String
+    let position: Double
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = .all
+        config.userContentController.add(controller, name: "studyPlayer")
+        let web = WKWebView(frame: .zero, configuration: config)
+        web.uiDelegate = controller
+        web.navigationDelegate = controller
+        web.scrollView.isScrollEnabled = false
+        controller.attach(web)
+        // Do not publish ObservableObject changes synchronously during SwiftUI update.
+        DispatchQueue.main.async { if controller.webView === web { controller.load(id: id, position: position) } }
+        return web
+    }
+    func updateUIView(_ web: WKWebView, context: Context) {
+        if controller.loadedID != id {
+            DispatchQueue.main.async { if controller.webView === web { controller.load(id: id, position: position) } }
+        }
+    }
+    func makeCoordinator() -> YouTubePlayerController { controller }
+    static func dismantleUIView(_ web: WKWebView, coordinator: YouTubePlayerController) {
+        web.evaluateJavaScript("studyPause()")
+        web.configuration.userContentController.removeScriptMessageHandler(forName: "studyPlayer")
+        web.stopLoading()
+    }
+}
+
+@MainActor
+struct YouTubeStudyView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @StateObject private var player = YouTubePlayerController()
+    @State private var shelf = YouTubeShelf()
+    @State private var activeID: String?
+    @State private var input = ""
+    @FocusState private var linkFocused: Bool
+    @State private var error: String?
+    @State private var storageFailed = false
+    @State private var picking = false
+    @State private var target = false
+    @State private var selection: Cue?
+    @State private var loop: Cue?
+    @State private var savedOnly = false
+    private var record: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("LinguaFlow/YouTube", isDirectory: true).appendingPathComponent("shelf.json")
+    }
+    private var lesson: YouTubeLesson? { activeID.flatMap { shelf.lessons[$0] } }
+    var body: some View {
+        NavigationStack {
+            GeometryReader { geometry in
+                if let lesson {
+                    if geometry.size.width >= 700 {
+                        HStack(alignment: .top, spacing: 12) {
+                            playerPanel(lesson, width: geometry.size.width * 0.48)
+                            captions(lesson)
+                        }
+                    } else {
+                        VStack(spacing: 8) {
+                            playerPanel(lesson, width: geometry.size.width)
+                            captions(lesson).layoutPriority(1)
+                        }
+                    }
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text("Học với YouTube").font(.largeTitle.bold())
+                            Text("Video phát qua player chính thức của YouTube; Google có thể xử lý dữ liệu khi bạn mở video. LinguaFlow không tải âm thanh hoặc lấy phụ đề tự động. Chỉ thêm phụ đề bạn có quyền sử dụng.")
+                            if let privacy = URL(string: "https://policies.google.com/privacy") { Link("Chính sách quyền riêng tư của Google", destination: privacy) }
+                            HStack {
+                                TextField("Dán liên kết video", text: $input).textFieldStyle(.roundedBorder)
+                                    .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                                    .focused($linkFocused).submitLabel(.go)
+                                    .onSubmit { openInput() }
+                                    .accessibilityIdentifier("youtube-link-input")
+                                if !input.isEmpty {
+                                    Button { input = ""; linkFocused = true } label: {
+                                        Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
+                                    }.accessibilityLabel("Xóa liên kết").accessibilityIdentifier("youtube-clear-link")
+                                }
+                            }
+                            Button("Mở video") { openInput() }
+                                .buttonStyle(.borderedProminent).disabled(storageFailed).frame(minHeight: 44)
+                                .accessibilityIdentifier("youtube-open-link")
+                            ForEach(shelf.lessons.keys.sorted(), id: \.self) { id in
+                                Button("Tiếp tục video " + id) { do { try open(id) } catch { self.error = error.localizedDescription } }
+                                    .disabled(storageFailed).frame(minHeight: 44)
+                                    .accessibilityIdentifier("youtube-reopen-" + id)
+                            }
+                        }.padding()
+                    }
+                }
+            }.padding(.horizontal, 12)
+            .navigationTitle("YouTube • LinguaFlow").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Đóng") { flushPosition(); player.pause(); dismiss() }
+                }
+                if activeID != nil {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Link khác") { flushPosition(); player.pause(); activeID = nil; selection = nil; loop = nil; savedOnly = false }
+                    }
+                }
+            }
+            .fileImporter(isPresented: $picking, allowedContentTypes: [.item]) { result in
+                do {
+                    let url = try result.get()
+                    let access = url.startAccessingSecurityScopedResource()
+                    defer { if access { url.stopAccessingSecurityScopedResource() } }
+                    let handle = try FileHandle(forReadingFrom: url)
+                    defer { try? handle.close() }
+                    let data = try handle.read(upToCount: 2_000_001) ?? Data()
+                    let cues = try CaptionParser.parse(data)
+                    guard var next = lesson else { return }
+                    try next.attach(cues, vietnamese: target, duration: player.sample?.duration)
+                    try save(next)
+                } catch { self.error = error.localizedDescription }
+            }
+            .alert("LinguaFlow", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+                Button("OK") { error = nil }
+            } message: { Text(error ?? "") }
+            .onAppear { recover() }
+            .onDisappear { player.pause() }
+            .onChange(of: phase) { _, value in if value != .active { flushPosition(); player.pause() } }
+            .onChange(of: player.sample) { _, value in
+                guard let value, var next = lesson, value.videoID == next.videoID, [0, 1, 2].contains(value.state) else { return }
+                if let loop, value.state == 1, value.time >= loop.end { player.seek(loop.start); return }
+                if abs(next.position - value.time) >= 1 {
+                    next.position = value.time
+                    do { try save(next) } catch { if self.error == nil { self.error = error.localizedDescription }; player.pause() }
+                }
+            }
+        }
+    }
+
+    func flushPosition() {
+        guard var next = lesson, let value = player.sample, value.videoID == next.videoID,
+              [0, 1, 2].contains(value.state) else { return }
+        next.position = value.time
+        do { try save(next) } catch { self.error = error.localizedDescription }
+    }
+
+    func recover() {
+        do {
+            if FileManager.default.fileExists(atPath: record.path) {
+                shelf = try JSONDecoder().decode(YouTubeShelf.self, from: Data(contentsOf: record))
+            }
+        } catch { storageFailed = true; self.error = "Không đọc được thư viện YouTube. Không ghi đè dữ liệu cũ." }
+    }
+    func persist(_ next: YouTubeShelf) throws {
+        guard !storageFailed else { throw YouTubeImportError.storageUnavailable }
+        try FileManager.default.createDirectory(at: record.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(next).write(to: record, options: .atomic)
+        shelf = next
+    }
+    func openInput() {
+        // Dismiss the keyboard even on validation failure. A new lesson must
+        // have the full viewport immediately, not the previous input form inset.
+        linkFocused = false
+        do { try open(YouTubeLink.videoID(input)) } catch { self.error = error.localizedDescription }
+    }
+    func open(_ id: String) throws {
+        guard !storageFailed else { throw YouTubeImportError.storageUnavailable }
+        var next = shelf
+        try next.open(id)
+        try persist(next)
+        linkFocused = false
+        activeID = id
+        selection = nil
+        loop = nil
+        savedOnly = false
+    }
+    func save(_ next: YouTubeLesson) throws {
+        var updated = shelf
+        updated.lessons[next.videoID] = next
+        try persist(updated)
+    }
+
+    func playerPanel(_ lesson: YouTubeLesson, width: CGFloat) -> some View {
+        VStack(spacing: 6) {
+            if width >= 200 {
+                OfficialYouTubePlayer(controller: player, id: lesson.videoID, position: lesson.position)
+                    .frame(width: width, height: max(200, width * 9 / 16)).id(lesson.videoID)
+            } else { Text("Mở rộng cửa sổ để phát video.") }
+            if let message = player.message {
+                Text(message).font(.footnote)
+                if let url = lesson.watchURL { Link("Mở trên YouTube", destination: url) }
+            } else if !player.ready { ProgressView("Đang mở YouTube…") }
+            if let value = player.sample, let cue = lesson.active(at: value.time) {
+                Text(cue.text).font(.headline)
+                if let vi = lesson.translationText(for: cue) { Text(vi) }
+            }
+            HStack {
+                Menu("Tốc độ") {
+                    ForEach([0.75, 1, 1.25, 1.5], id: \.self) { rate in
+                        Button("\(rate, specifier: "%.2g")×") { player.speed(rate) }
+                    }
+                }
+                if loop != nil { Button("Tắt lặp") { loop = nil } }
+            }.disabled(!player.ready)
+        }
+    }
+
+    func captions(_ lesson: YouTubeLesson) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    if lesson.english.isEmpty {
+                        Text("Chưa có phụ đề tiếng Anh. Thêm tệp phụ đề có quyền sử dụng để bắt đầu học.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                        Button("Thêm phụ đề Anh (SRT/VTT)") { player.pause(); target = false; picking = true }
+                            .buttonStyle(.bordered).frame(minHeight: 44)
+                            .accessibilityIdentifier("youtube-add-english")
+                    } else if lesson.vietnamese.isEmpty {
+                        if #available(iOS 18.0, *) {
+                            DeviceTranslationPanel(source: lesson.english) { responses in
+                                guard activeID == lesson.videoID else { throw ImportError.staleTranslation }
+                                var next = shelf
+                                try next.applyDeviceTranslation(videoID: lesson.videoID, source: lesson.english, responses: responses)
+                                try persist(next)
+                            }.id(lesson.videoID)
+                        } else {
+                            Text("Chưa có bản dịch Việt.").font(.footnote)
+                        }
+                        Button("Thêm phụ đề Việt cùng mốc") { player.pause(); target = true; picking = true }
+                            .buttonStyle(.bordered).frame(minHeight: 44)
+                    } else if lesson.translationSource == "apple-device" {
+                        Text("Dịch tự động trên thiết bị — hãy đối chiếu với câu gốc.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    if !lesson.english.isEmpty {
+                        if let duration = player.sample?.duration, lesson.english.contains(where: { $0.end > duration + 0.25 }) {
+                            Text("Phụ đề có mốc vượt quá thời lượng video. Hãy kiểm tra đúng phiên bản.").foregroundStyle(.orange)
+                        }
+                        Toggle("Ôn câu và từ đã lưu", isOn: $savedOnly)
+                        if savedOnly {
+                            Text("Từ đã lưu").font(.headline)
+                            if (lesson.wordNotes ?? []).isEmpty { Text("Chưa có từ đã lưu.") }
+                            ForEach(lesson.wordNotes ?? []) { note in
+                                if let cue = lesson.english.first(where: { $0.id == note.cueID }) {
+                                    SavedWordRow(note: note, cue: cue, translation: lesson.translationText(for: cue)) {
+                                        savedOnly = false
+                                        selection = cue
+                                        loop = nil
+                                        player.seek(cue.start)
+                                    }
+                                }
+                            }
+                        }
+                        if selection != nil { Button("Theo dõi phụ đề") { selection = nil } }
+                    }
+                    ForEach(lesson.english.filter { !savedOnly || lesson.saved.contains($0.id) }) { cue in
+                        VStack(alignment: .leading, spacing: 5) {
+                            Button {
+                                selection = selection?.id == cue.id ? nil : cue
+                                loop = nil
+                                player.seek(cue.start)
+                            } label: {
+                                VStack(alignment: .leading) {
+                                    Text(String(format: "%d:%02d", Int(cue.start)/60, Int(cue.start)%60)).font(.caption)
+                                    Text(cue.text).font(.body.bold())
+                                    if let vi = lesson.translationText(for: cue) { Text(vi) }
+                                }.frame(maxWidth: .infinity, alignment: .leading)
+                            }.buttonStyle(.plain)
+                            if selection?.id == cue.id {
+                                Text(lesson.translationLabel(for: cue)).font(.caption).foregroundStyle(.secondary)
+                                CueTranslationEditor(current: lesson.translationText(for: cue)) { expected, text in
+                                    guard activeID == lesson.videoID else { throw ImportError.staleTranslation }
+                                    var next = shelf
+                                    try next.editTranslation(videoID: lesson.videoID, cue: cue, expected: expected, text: text)
+                                    try persist(next)
+                                }.id(lesson.videoID + ":" + cue.id)
+                                HStack {
+                                    Button(lesson.saved.contains(cue.id) ? "Bỏ lưu" : "Lưu câu") {
+                                        var next = lesson
+                                        if next.saved.contains(cue.id) { next.saved.remove(cue.id) } else { next.saved.insert(cue.id) }
+                                        do { try save(next) } catch { self.error = error.localizedDescription }
+                                    }
+                                    Button("Lặp câu") { loop = cue; player.seek(cue.start) }.disabled(!player.ready)
+                                }.buttonStyle(.bordered)
+                                CueWordPanel(cue: cue, notes: lesson.wordNotes ?? []) { term, expected, meaning in
+                                    guard activeID == lesson.videoID else { throw ImportError.staleTranslation }
+                                    var next = shelf
+                                    try next.setWordNote(videoID: lesson.videoID, cue: cue, term: term, expected: expected, meaning: meaning)
+                                    try persist(next)
+                                }.id(lesson.videoID + ":" + cue.id)
+                            }
+                        }.padding(10)
+                            .background(lesson.active(at: player.sample?.time ?? -1)?.id == cue.id ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+                            .id(cue.id)
+                    }
+                }
+            }.onChange(of: lesson.active(at: player.sample?.time ?? -1)?.id) { _, id in
+                if let id, !savedOnly, selection == nil { proxy.scrollTo(id, anchor: .center) }
+            }
+        }
+    }
+}
