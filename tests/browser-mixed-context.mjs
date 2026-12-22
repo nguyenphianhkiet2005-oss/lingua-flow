@@ -45,6 +45,8 @@ try {
  await editor.getByRole('button',{name:'Lưu bản dịch',exact:true}).click();
  await editor.getByText(/Bản dịch do bạn nhập · đã lưu/).waitFor();
  assert.equal(await rows.getByText(reference,{exact:false}).count(),0);
+ const selectedCueId=(await rows.nth(2).getAttribute('id')).replace(/^study-cue-/,'');
+ await page.waitForFunction(({sentence,id})=>JSON.parse(localStorage.getItem('linguaflow:saved-sentences')||'[]').some(s=>s.sourceText===sentence&&s.sourceCueId===id),{sentence,id:selectedCueId});
  await page.getByRole('button',{name:'Luyện nghe',exact:true}).click();
  const panel=page.getByRole('region',{name:'Luyện nghe chép chính tả'});
  await panel.getByRole('button',{name:'Phát đoạn nghe',exact:true}).click();

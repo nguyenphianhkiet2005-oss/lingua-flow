@@ -27,6 +27,7 @@ jobs:
           for i in {1..40}; do curl -fsS http://127.0.0.1:3000/learn >/dev/null && break; sleep 2; done
           export LINGUAFLOW_TEST_URL=http://127.0.0.1:3000
           node tests/browser-mixed-context.mjs
+          node tests/browser-mixed-authored.mjs
           node tests/browser-joined-captions.mjs
           node tests/browser-optical-translation-recovery.mjs
   models:

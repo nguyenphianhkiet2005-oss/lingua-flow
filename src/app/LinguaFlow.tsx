@@ -171,7 +171,7 @@ export default function LinguaFlow({ lessonId }: { lessonId?: string }) {
       language: sourceLanguage,
       targetLanguage,
       savedAt: new Date().toISOString(),
-      sourceCueId: group?.[0] ?? realCue?.id,
+      sourceCueId: group && sentenceContext?.studyOnly ? realCue?.id : group?.[0] ?? realCue?.id,
       lessonId,
     }, group));
   }

@@ -166,7 +166,7 @@ export function buildStudySentenceContext(cues: readonly SubtitleCue[], selected
   if (selected < 0 || typeof Intl.Segmenter !== "function") return;
   const normalize = (cue: SubtitleCue) => cue.text.replace(/\s+/g, " ").trim();
   const safeCue = (cue: SubtitleCue) => cue.origin !== "pasted-start" &&
-    !!normalize(cue) && !/[[\]<>]|^(?:[-–—]|>>)|\.{2,}|…/u.test(normalize(cue));
+    !!normalize(cue) && !/[[\]<>]|^(?:[-–—]|>>)|\.{2,}|…/u.test(normalize(cue)) && !/\n\s*(?:[-–—]|>>)/u.test(cue.text);
   // A period after a short title, initial, or dotted abbreviation is not
   // reliable sentence-boundary evidence (e.g. Dr., U.S., p.m.).
   const definiteEnd = (text: string) => /[.!?]["'”’)]?$/u.test(text) &&

@@ -165,6 +165,7 @@ test("mixed study context abstains at gaps, uncertain speakers, estimated timing
   ["The lab is ready. The camera","to capture light.",1501],
   ["The lab is ready. The camera","to capture light.",-10],
   ["The lab is ready. The camera","- to capture light.",0],
+  ["The lab is ready. The camera","to capture\n- light.",0],
   ["Dr. Smith","to capture light.",0],
   ["The lab is ready. The camera","to capture light",0],
  ] as const){
