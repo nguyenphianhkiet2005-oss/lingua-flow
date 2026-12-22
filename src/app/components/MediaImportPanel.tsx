@@ -351,7 +351,9 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
     setCues(result.cues);
     setWarnings(result.warnings);
     setActiveCue(result.cues.length ? 0 : null);
-    } catch {
+    } catch (failure) {
+      // Log only the exception type; never log user media or transcript content.
+      console.warn("Subtitle import storage failure", failure instanceof Error ? failure.name : "UnknownError");
       setError("Không lưu được phụ đề trên thiết bị. Bài hiện tại được giữ nguyên; hãy thử nhập lại.");
     } finally { setSubtitleSaving(false); }
   }

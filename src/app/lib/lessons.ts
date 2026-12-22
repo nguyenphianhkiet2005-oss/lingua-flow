@@ -68,7 +68,7 @@ export function registerLessonRuntime(id: string, runtime: LessonRuntime): void 
 
 /** Wait for IndexedDB transaction completion when an import must survive reload. */
 export async function persistLessonRuntime(id: string, runtime: LessonRuntime, updateMemory = true): Promise<void> {
-  await putStoreRecord("media_assets", {
+  const record = {
     id: `lesson-runtime:${id}`,
     lessonId: id,
     kind: "lesson-runtime",
@@ -78,7 +78,17 @@ export async function persistLessonRuntime(id: string, runtime: LessonRuntime, u
     translatedCues: runtime.translatedCues,
     joinedTranslations: runtime.joinedTranslations,
     updatedAt: new Date().toISOString(),
-  });
+  };
+  try {
+    await putStoreRecord("media_assets", record);
+  } catch (error) {
+    // WebKit may reject file-backed media in an IndexedDB transaction. Retry only
+    // small local files with a detached Blob; never allocate an unbounded buffer.
+    const blob = record.blob;
+    if (!blob || blob.size > 16 * 1024 * 1024) throw error;
+    const detached = new Blob([await blob.arrayBuffer()], { type: blob.type });
+    await putStoreRecord("media_assets", { ...record, blob: detached });
+  }
   if (updateMemory) runtimeLessons.set(id, runtime);
 }
 

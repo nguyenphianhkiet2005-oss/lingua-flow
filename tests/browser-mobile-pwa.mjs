@@ -111,7 +111,10 @@ try {
   assert.equal(await media.evaluate(v=>v.playsInline),true);
   await page.waitForFunction(()=>document.querySelector("video")?.readyState>=1,null,{timeout:20000});
   await page.locator('input[type=file][accept=".srt,.vtt,text/vtt,application/x-subrip"]').first().setInputFiles({name:"mobile-study.srt",mimeType:"application/x-subrip",buffer:srt});
-  await page.getByText("Đã lưu phụ đề trên thiết bị.",{exact:true}).waitFor();
+  page.on("console", message => { if (message.text().startsWith("Subtitle import storage failure")) console.log(message.text()); });
+  try { await page.getByText("Đã lưu phụ đề trên thiết bị.",{exact:true}).waitFor(); } catch(error) {
+    console.log("IMPORT_DIAGNOSTIC",await page.locator("main").innerText()); throw error;
+  }
   const rows=page.locator("button.transcript-item");await rows.nth(1).getByText(refs[1],{exact:false}).waitFor();
   await rows.nth(1).click();
   await page.waitForFunction(start=>document.querySelector("video")?.currentTime>=start-.1,bounds[1][0]/1000);
