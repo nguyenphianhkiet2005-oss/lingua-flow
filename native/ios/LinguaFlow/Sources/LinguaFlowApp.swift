@@ -226,9 +226,16 @@ struct StudyView: View {
             GeometryReader { geometry in
                 if let lesson = model.lesson {
                     if geometry.size.width >= 700 {
-                        HStack(alignment: .top) { playerPanel(lesson).frame(width: geometry.size.width * 0.48); transcript(lesson) }
+                        HStack(alignment: .top) {
+                            playerPanel(lesson, videoHeight: min(geometry.size.width * 0.48 * 9 / 16, geometry.size.height * 0.52))
+                                .frame(width: geometry.size.width * 0.48)
+                            transcript(lesson)
+                        }
                     } else {
-                        VStack(spacing: 8) { playerPanel(lesson); transcript(lesson) }
+                        VStack(spacing: 8) {
+                            playerPanel(lesson, videoHeight: min(geometry.size.width * 9 / 16, geometry.size.height * 0.34))
+                            transcript(lesson).layoutPriority(1)
+                        }
                     }
                 } else {
                     ScrollView { VStack(alignment: .leading, spacing: 20) {
@@ -370,13 +377,20 @@ struct StudyView: View {
         .disabled(model.importing)
     }
 
-    func playerPanel(_ lesson: Lesson) -> some View {
+    func playerPanel(_ lesson: Lesson, videoHeight: CGFloat) -> some View {
         VStack(spacing: 8) {
-            VideoPlayer(player: model.player).aspectRatio(16/9, contentMode: .fit)
+            VideoPlayer(player: model.player)
+                .frame(height: max(1, videoHeight))
+                .frame(maxWidth: .infinity)
                 .accessibilityLabel("Video học")
             if let cue = lesson.english.first(where: { $0.id == model.active }) {
-                Text(cue.text).font(.headline).accessibilityIdentifier("active-caption")
-                Text(lesson.translationText(for: cue) ?? "").foregroundStyle(.secondary)
+                // Keep a long or large-type caption from taking the entire transcript viewport.
+                ScrollView {
+                    VStack(spacing: 4) {
+                        Text(cue.text).font(.headline).accessibilityIdentifier("active-caption")
+                        Text(lesson.translationText(for: cue) ?? "").foregroundStyle(.secondary)
+                    }.frame(maxWidth: .infinity)
+                }.frame(height: 88)
             } else { Text("Chạm một câu để nghe").foregroundStyle(.secondary) }
             HStack {
                 Button { if model.player.rate == 0 { model.player.rate = model.rate } else { model.pauseAndPersist() } } label: { Image(systemName: "playpause.fill").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("Phát hoặc tạm dừng").disabled(model.seeking)
@@ -427,7 +441,10 @@ struct StudyView: View {
                             .id(cue.id)
                     }
                 }
-            }.onChange(of: model.active) { _, value in if let value { proxy.scrollTo(value, anchor: .center) } }
+            }
+            .accessibilityIdentifier("lesson-transcript")
+            .frame(maxHeight: .infinity)
+            .onChange(of: model.active) { _, value in if let value { proxy.scrollTo(value, anchor: .center) } }
         }
     }
 }

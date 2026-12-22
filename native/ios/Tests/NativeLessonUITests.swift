@@ -18,8 +18,10 @@ final class NativeLessonUITests: XCTestCase {
         app.buttons["Đóng"].tap()
         let seek = app.buttons["seek-cue-1"]
         XCTAssertTrue(seek.waitForExistence(timeout: 15))
-        if !seek.isHittable { app.swipeUp() }
-        XCTAssertTrue(seek.isHittable)
+        let transcript = app.scrollViews["lesson-transcript"]
+        XCTAssertTrue(transcript.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !seek.isHittable { transcript.swipeUp() }
+        XCTAssertTrue(seek.isHittable, "Transcript must expose the second caption in portrait")
         seek.tap()
         let active = app.staticTexts["active-caption"]
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "The cable is exactly two meters long."), object: active)
@@ -86,13 +88,20 @@ final class NativeLessonUITests: XCTestCase {
         XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "chưa nhập cả playlist")).firstMatch.exists)
         alert.buttons["OK"].tap()
         // Official IFrame API documentation example; no captions fabricated.
+        let clear = app.buttons["youtube-clear-link"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 5))
+        clear.tap()
+        let cleared = input.value as? String ?? ""
+        XCTAssertTrue(cleared.isEmpty || cleared == "Dán liên kết video", "Clear must remove the previous link completely")
         input.tap()
-        let old = input.value as? String ?? ""
-        input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count))
-        input.typeText("https://youtu.be/M7lc1UVf-VE")
+        let destination = "https://youtu.be/M7lc1UVf-VE"
+        input.typeText(destination)
+        XCTAssertEqual(input.value as? String, destination)
         app.buttons["youtube-open-link"].tap()
+        XCTAssertFalse(app.alerts.firstMatch.exists, "A valid replacement video URL must not show an import error")
         let captionButton = app.buttons["youtube-add-english"]
         XCTAssertTrue(captionButton.waitForExistence(timeout: 15))
+        XCTAssertTrue(captionButton.isHittable, "Empty-caption recovery must be reachable without the keyboard")
         app.terminate()
         app.launch()
         if library.waitForExistence(timeout: 5) { library.tap() }

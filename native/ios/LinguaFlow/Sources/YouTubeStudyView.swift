@@ -137,6 +137,7 @@ struct YouTubeStudyView: View {
     @State private var shelf = YouTubeShelf()
     @State private var activeID: String?
     @State private var input = ""
+    @FocusState private var linkFocused: Bool
     @State private var error: String?
     @State private var storageFailed = false
     @State private var picking = false
@@ -161,7 +162,7 @@ struct YouTubeStudyView: View {
                     } else {
                         VStack(spacing: 8) {
                             playerPanel(lesson, width: geometry.size.width)
-                            captions(lesson)
+                            captions(lesson).layoutPriority(1)
                         }
                     }
                 } else {
@@ -170,10 +171,19 @@ struct YouTubeStudyView: View {
                             Text("Học với YouTube").font(.largeTitle.bold())
                             Text("Video phát qua player chính thức của YouTube; Google có thể xử lý dữ liệu khi bạn mở video. LinguaFlow không tải âm thanh hoặc lấy phụ đề tự động. Chỉ thêm phụ đề bạn có quyền sử dụng.")
                             if let privacy = URL(string: "https://policies.google.com/privacy") { Link("Chính sách quyền riêng tư của Google", destination: privacy) }
-                            TextField("Dán liên kết video", text: $input).textFieldStyle(.roundedBorder)
-                                .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
-                                .accessibilityIdentifier("youtube-link-input")
-                            Button("Mở video") { do { try open(YouTubeLink.videoID(input)) } catch { self.error = error.localizedDescription } }
+                            HStack {
+                                TextField("Dán liên kết video", text: $input).textFieldStyle(.roundedBorder)
+                                    .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                                    .focused($linkFocused).submitLabel(.go)
+                                    .onSubmit { openInput() }
+                                    .accessibilityIdentifier("youtube-link-input")
+                                if !input.isEmpty {
+                                    Button { input = ""; linkFocused = true } label: {
+                                        Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
+                                    }.accessibilityLabel("Xóa liên kết").accessibilityIdentifier("youtube-clear-link")
+                                }
+                            }
+                            Button("Mở video") { openInput() }
                                 .buttonStyle(.borderedProminent).disabled(storageFailed).frame(minHeight: 44)
                                 .accessibilityIdentifier("youtube-open-link")
                             ForEach(shelf.lessons.keys.sorted(), id: \.self) { id in
@@ -247,11 +257,18 @@ struct YouTubeStudyView: View {
         try JSONEncoder().encode(next).write(to: record, options: .atomic)
         shelf = next
     }
+    func openInput() {
+        // Dismiss the keyboard even on validation failure. A new lesson must
+        // have the full viewport immediately, not the previous input form inset.
+        linkFocused = false
+        do { try open(YouTubeLink.videoID(input)) } catch { self.error = error.localizedDescription }
+    }
     func open(_ id: String) throws {
         guard !storageFailed else { throw YouTubeImportError.storageUnavailable }
         var next = shelf
         try next.open(id)
         try persist(next)
+        linkFocused = false
         activeID = id
         selection = nil
         loop = nil
@@ -293,11 +310,12 @@ struct YouTubeStudyView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
                     if lesson.english.isEmpty {
+                        Text("Chưa có phụ đề tiếng Anh. Thêm tệp phụ đề có quyền sử dụng để bắt đầu học.")
+                            .font(.footnote).foregroundStyle(.secondary)
                         Button("Thêm phụ đề Anh (SRT/VTT)") { player.pause(); target = false; picking = true }
                             .buttonStyle(.bordered).frame(minHeight: 44)
                             .accessibilityIdentifier("youtube-add-english")
-                    }
-                    else if lesson.vietnamese.isEmpty {
+                    } else if lesson.vietnamese.isEmpty {
                         if #available(iOS 18.0, *) {
                             DeviceTranslationPanel(source: lesson.english) { responses in
                                 guard activeID == lesson.videoID else { throw ImportError.staleTranslation }
