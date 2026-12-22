@@ -94,7 +94,7 @@ jobs:
                   subprocess.run(command+['-only-testing:NativeLessonTests','test'],check=True)
                   appearance = 'light' if family == 'iPhone' else 'dark'
                   subprocess.run(['xcrun','simctl','ui',udid,'appearance',appearance],check=True)
-                  subprocess.run(command+['-only-testing:OfflineStarterUITests','test'],check=True)
+                  subprocess.run(command+['-only-testing:NativeLessonUITests/OfflineStarterUITests','test'],check=True)
                   # Reset only this disposable simulator's test app before legacy seeded UI tests.
                   subprocess.run(['xcrun','simctl','uninstall',udid,'org.linguaflow.candidate'],check=True)
                   subprocess.run(['xcrun','simctl','install',udid,app],check=True)
@@ -104,7 +104,7 @@ jobs:
                   appearance = 'light' if family == 'iPhone' else 'dark'
                   subprocess.run(['xcrun','simctl','ui',udid,'appearance',appearance],check=True)
                   print('NATIVE_UI_APPEARANCE',family,appearance,flush=True)
-                  subprocess.run(command+['-only-testing:NativeLessonUITests','test'],check=True)
+                  subprocess.run(command+['-only-testing:NativeLessonUITests/NativeLessonUITests','test'],check=True)
               except (subprocess.CalledProcessError, StopIteration) as error:
                   print('NATIVE_FAMILY_FAILED', family, str(error), flush=True)
                   failures.append(family)

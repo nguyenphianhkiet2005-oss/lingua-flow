@@ -3,6 +3,12 @@
 **Updated:** 2026-12-21 (reviewed publisher article links)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Native starter CI selection correction (2026-12-22; candidate)
+
+- Main `2305bb0fd791485e0aac08002497d2db20b6ab07` has integrated web PWA code; exact production smoke [51136478657](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51136478657) passed and both Vercel contexts reported success. No hardware standalone or store claim.
+- Exact native `c9b16147ec0c123b683eeea313e760ee00338f91` [CI 51136295781](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51136295781): portable contracts, unsigned simulator and device Release builds/bundle inspection passed. All 3 hosted tests passed separately on iPhone and iPad, including actual bundled starter playback/repeat, saved word, deduplicated archive. Both fresh-start UI invocations failed before launching because Xcode interpreted `OfflineStarterUITests` as a target rather than a class within `NativeLessonUITests`. No fresh UI or screenshot evidence from that run.
+- Correct both Xcode selectors to target/class, keeping fresh-start and seeded suites strictly separate; otherwise the entire UI target would execute the fresh-start test again after seeding. No behavioral assertion removed, no user-facing code changes, no costs or user data touched. Next exact-head run must complete both fresh starter and prior seeded regressions on each device family, then inspect screenshots/merge. Real hardware, Apple EN–VI model, live YouTube playback, owner membership/signing and submission remain unverified.
+
 ## One-tap original offline native starter (2026-12-22; candidate)
 
 - Main `b6a2778acd67c6e1b4a73cc61604339ea588d36b` unchanged; both Vercel checks success. Exact native `e07c7aed0f8060331dbb8423d1c78797d1ddc2af` [CI 51122722827](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51122722827) green: Xcode 26.3, unsigned device Release/bundle and simulator builds, iPhone 17 Pro and iPad Pro 13-inch M5 each 2 hosted AVPlayer + 4 UI tests passed, including caption reachability, replacement valid link after invalid playlist, translation correction, word notebook/relaunch. Source-empty YouTube link only; live playback and device EN–VI model not verified. No hardware or signed build.
