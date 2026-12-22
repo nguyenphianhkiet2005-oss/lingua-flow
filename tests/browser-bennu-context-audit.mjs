@@ -31,7 +31,7 @@ try {
  const translate=batch.getByRole('button',{name:/^Dịch (toàn bộ|các đoạn còn lại)$/});
  if(await translate.count()) {
    await translate.click();
-   await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>/^Dịch (toàn bộ|các đoạn còn lại)$/.test(b.textContent.trim())&&!b.disabled),null,{timeout:240000});
+   await batch.getByText(/0 chưa dịch$/).waitFor({timeout:240000});
  }
  for(let i=0;i<cues.length;i++) console.log('BENNU_BATCH '+JSON.stringify({index:i,source:cues[i].normalizedText,visible:await rows.nth(i).innerText(),translation:await rows.nth(i).locator('.transcript-translation,.joined-caption-translation').allTextContents()}));
  await rows.nth(2).click();await video.evaluate(v=>v.pause());

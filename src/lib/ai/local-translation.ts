@@ -104,9 +104,9 @@ export function preservesClockTimes(source: string, translation: string): boolea
 }
 
 function preservesDecimals(source: string, translation: string): boolean {
-  const decimals = [...source.matchAll(/(?<![\p{L}\p{N}_.,])(?:[-−]|minus\s+)?\d+\.\d+(?:(?=(?:kg|mg|g|km|cm|mm|mL|L|m|Hz|kHz|MHz|GHz|kWh|W|V|A|ms)(?![\p{L}\p{N}_]))|(?![\p{L}\p{N}_]|[.,]\d))/giu)];
+  const decimals = [...source.matchAll(/(?<![\p{L}\p{N}_.,])(?:[-−]|minus\s+)?\d+\.\d+(?:(?=(?:kg|mg|g|km|cm|mm|µm|μm|mL|L|m|Hz|kHz|MHz|GHz|kWh|W|V|A|ms)(?![\p{L}\p{N}_]))|(?![\p{L}\p{N}_]|[.,]\d))/giu)];
   if (!decimals.length) return true;
-  const target = [...translation.matchAll(/(?<![\p{L}\p{N}_.,])(?:[-−]|âm\s+)?\d+[.,]\d+(?:(?=(?:kg|mg|g|km|cm|mm|mL|L|m|Hz|kHz|MHz|GHz|kWh|W|V|A|ms)(?![\p{L}\p{N}_]))|(?![\p{L}\p{N}_]|[.,]\d))/giu)];
+  const target = [...translation.matchAll(/(?<![\p{L}\p{N}_.,])(?:[-−]|âm\s+)?\d+[.,]\d+(?:(?=(?:kg|mg|g|km|cm|mm|µm|μm|mL|L|m|Hz|kHz|MHz|GHz|kWh|W|V|A|ms)(?![\p{L}\p{N}_]))|(?![\p{L}\p{N}_]|[.,]\d))/giu)];
   const normalize = (matches: RegExpMatchArray[]) =>
     matches.map(([value]) => value.replace(/^(?:−|minus\s+|âm\s+)/iu, "-").replace(",", ".").replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "")).join(" ");
   return normalize(decimals) === normalize(target);
@@ -184,14 +184,33 @@ function preservesElectricalAndMilligramUnits(source: string, translation: strin
     amount === actual[index].amount && unit === actual[index].unit && (!rejected || actual[index].rejected));
 }
 
+// Optical dimensions must retain the actual metric scale. A model that
+// writes '0.8 mét' for '0.8 micrometers' is wrong by six orders of magnitude.
+// Do not guess a conversion; accept explicit equivalent names and symbols.
+function preservesMicrometerUnits(source: string, translation: string): boolean {
+  const values = (text: string, pattern: RegExp, rejection: RegExp) =>
+    [...text.matchAll(pattern)].map(match => ({
+      amount: Number(match[1].replace(/^(?:−|minus\s+|âm\s+)/iu, "-").replace(",", ".")),
+      rejected: rejection.test(text.slice(0, match.index)),
+    }));
+  const expected = values(source, /(?<![\p{L}\p{N}_.,])((?:[-−]|minus\s+)?\d+(?:\.\d+)?)\s*(?:micromet(?:er|re)s?|[µμ]m)(?![\p{L}\p{N}_])/giu, /[,;—]\s*not\s+$/i);
+  if (!expected.length) return true;
+  const actual = values(translation.normalize("NFC"), /(?<![\p{L}\p{N}_.,])((?:[-−]|âm\s+)?\d+(?:[.,]\d+)?)\s*(?:micromet(?:er|re)s?|micr[oô][ -]?m[eé]t|[µμ]m)(?![\p{L}\p{N}_])/giu, /(?:^|[^\p{L}])(?:không\s+phải(?:\s+là)?|chứ\s+không|thay\s+vì)\s+$/iu);
+  return expected.length === actual.length && expected.every(({ amount, rejected }, index) =>
+    amount === actual[index].amount && (!rejected || actual[index].rejected));
+}
+
 export function preservesSubtitleFacts(source: string, translation: string): boolean {
-  return preservesClockTimes(source, translation) && preservesDecimals(source, translation) && preservesDecimalContrast(source, translation) && preservesDecimalMassUnits(source, translation) && preservesDegreeUnits(source, translation) && preservesPercentages(source, translation) && preservesElectricalAndMilligramUnits(source, translation);
+  return preservesClockTimes(source, translation) && preservesDecimals(source, translation) && preservesDecimalContrast(source, translation) && preservesDecimalMassUnits(source, translation) && preservesDegreeUnits(source, translation) && preservesPercentages(source, translation) && preservesElectricalAndMilligramUnits(source, translation) && preservesMicrometerUnits(source, translation);
 }
 
 // A deliberately limited omission detector for observed English→Vietnamese errors.
 // These checks do not prove meaning or reject learner-authored paraphrases. The
 // accepted variants are practical signals only; display the source when absent.
 const semanticChecks: readonly { source: RegExp; target: RegExp; term: string; meaning: string }[] = [
+  { source: /\bspectrometers?\b/i, target: /(?:máy|thiết\s+bị|dụng\s+cụ)\s+(?:đo\s+)?(?:quang\s+phổ|phổ)|(?:quang\s+)?phổ\s+kế|(?:^|[^\p{L}])spectrometers?(?!\p{L})/iu, term: "spectrometer", meaning: "máy quang phổ" },
+  { source: /\bwavelengths?\b/i, target: /bước\s+sóng|chiều\s+dài\s+sóng|độ\s+dài\s+sóng|(?:^|[^\p{L}])wavelengths?(?!\p{L})/iu, term: "wavelength", meaning: "bước sóng" },
+  { source: /\bbackup\b[^.!?]*\b(?:encrypted|encryption|encrypt)\b|\b(?:encrypted|encryption|encrypt)\b[^.!?]*\bbackup\b/i, target: /^(?=[\s\S]*(?:sao\s+lưu|backup))(?=[\s\S]*(?:m[ãa]\s*(?:hóa|hoá)|mật\s*mã|encrypt))/iu, term: "encrypted backup", meaning: "bản sao lưu mã hóa" },
   { source: /\bopens?\s+at\b[\s\S]*\bcloses?\s+at\b/i, target: /^(?=[\s\S]*mở(?:\s+cửa)?)(?=[\s\S]*đóng(?:\s+cửa)?)/iu, term: "opening / closing", meaning: "mở cửa / đóng cửa" },
   { source: /\bfirewall\b[^.!?]*\ballows?\b[^.!?]*\bdenies\b/i, target: /^(?=[\s\S]*(?:tường\s+lửa|firewall))(?=[\s\S]*(?:cho\s+phép|chấp\s+nhận))(?=[\s\S]*(?:từ\s+chối|chặn|không\s+cho\s+phép|phủ\s+nhận))/iu, term: "firewall allow / deny", meaning: "tường lửa cho phép / từ chối" },
   { source: /\bresistors?\b/i, target: /điện\s+trở|(?:^|[^\p{L}])resistors?(?!\p{L})/iu, term: "resistor", meaning: "điện trở" },
