@@ -52,8 +52,17 @@ async function navCheck(page,mobile) {
     await settings.waitFor();
     await settings.focus();await settings.press("Escape");
     assert.equal(await nav.locator("details").getAttribute("open"),null);
-    await more.click();await settings.click();await page.waitForURL("**/settings");
-    await nav.getByRole("link",{name:"Học",exact:true}).click();await page.waitForURL("**/learn");
+    await more.tap();await settings.tap();await page.waitForURL("**/settings");
+    const learn=nav.getByRole("link",{name:"Học",exact:true});
+    const hit=await learn.evaluate(el=>{
+      const rect=el.getBoundingClientRect(), x=rect.x+rect.width/2,y=rect.y+rect.height/2;
+      const pick=document.elementFromPoint(x,y);
+      const info=e=>e&&({tag:e.tagName,cls:e.className,rect:e.getBoundingClientRect().toJSON(),z:getComputedStyle(e).zIndex,position:getComputedStyle(e).position,pointer:getComputedStyle(e).pointerEvents});
+      return {target:info(el),nav:info(el.closest("aside")),main:info(document.querySelector(".product-main")),hit:info(pick),targetHit:el.contains(pick),stack:document.elementsFromPoint(x,y).slice(0,8).map(info),viewport:{width:innerWidth,height:innerHeight,scrollY,visual:visualViewport&&{width:visualViewport.width,height:visualViewport.height,offsetTop:visualViewport.offsetTop,scale:visualViewport.scale}}};
+    });
+    console.log("MOBILE_NAV_HIT "+JSON.stringify(hit));
+    assert(hit.targetHit,"Visible navigation does not receive hit test on Settings");
+    await learn.tap();await page.waitForURL("**/learn");
     assert.equal(await nav.getByRole("link",{name:"Học",exact:true}).getAttribute("aria-current"),"page");
     assert.equal(await nav.locator("details").getAttribute("open"),null);
     assert.equal(await page.locator(".learn-url-field input").evaluate(e=>getComputedStyle(e).fontSize),"16px");

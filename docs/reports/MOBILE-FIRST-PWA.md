@@ -7,3 +7,5 @@ Verification pending: candidate workflow checks Node, lint, typecheck/production
 First CI 50981157711 failed only the old manifest assertion (dashboard as launch URL). Update expectation to /learn and retain implicit previous app ID /dashboard explicitly, so old install identity is preserved while launch changes. No weakening of service worker security assertions.
 
 CI 50981424529: 151/151 Node, lint, typecheck, build pass; Chromium 360x800 verified manifest PNG sizes and navigation to Settings but return-to-Learn tap was intercepted by a Settings select. Isolate main stacking context and elevate fixed mobile nav; rerun, do not merge before browser checks pass.
+
+CI 50982075186: same Settings select intercepted after z-index isolation; static checks/build still passed. Added actual touchscreen tap and geometry/hit-stack logging to diagnose (not force-click); candidate not merged. If next CI remains red, inspect MOBILE_NAV_HIT and correct actual stacking/viewport before moving on. WebKit and full learner path not yet run because Chromium test failed first.
