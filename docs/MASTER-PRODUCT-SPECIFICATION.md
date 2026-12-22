@@ -2,7 +2,20 @@
 
 **Status:** Authoritative product direction
 **Scope:** Open-source, free, local-first Dual Mastery platform
-**Updated:** 2026-12-10
+**Updated:** 2026-12-22
+
+## 0. Founder direction — mobile-first (2026-12-22)
+
+This direction supersedes the ordering of the earlier desktop/Academy phases; keep those features and their data compatible. LinguaFlow is an original touch-first video-learning app on iPhone, Android and iPad, not a replica of another product's interface. No browser-extension requirement, third-party app overlays or DRM circumvention.
+
+**MVP acceptance (not yet complete):**
+- Paste or receive a video link; use legitimate publisher captions or learner-provided timed captions/audio with permission. Clear errors for sources not supported. Arbitrary YouTube link processing is not yet verified; no Netflix promise.
+- Inline video, synchronized English–Vietnamese captions, follow-scrolling transcript, seek/repeat/speed, touch word/sentence lookup sheet with meaning/grammar/examples, save and review, reload same lesson and durable progress. Distinguish source-only and wrong translation from success.
+- Portrait phones: usable video/captions and thumb-reachable controls; iPad portrait/landscape adaptive player/transcript relationship; safe areas, readable type, keyboard and accessibility, loading/error/empty and reduced-motion, preserve desktop.
+- Installable Next.js PWA starting at learning library, real manifest/icons, standalone/navigation checks and conservative service worker (no private/API/media caching); no assumption that iOS PWA and Safari share storage. Test Chromium and WebKit with device viewports, explicitly label emulator vs hardware. PWA is not a native store app.
+- Native shared-code candidate after web MVP: evaluate Capacitor or suitable alternative in light of Next server endpoints, local media/IDB, model memory and player restrictions. Build Android and iOS/iPadOS when environment allows, legal share intent/Share Sheet where possible; no store publishing/signup/signing fees without approval.
+
+**Milestones (Eastern, targets not guarantees):** Dec 28 PWA shell and mobile layout/inline playback/desktop regression; Jan 4 2027 full legitimate-source learning flow and recovery; Jan 11 native beta build/integration; Jan 19 verified release candidate, install/test instructions and explicit device/signing/store limitations. If not met, continue work and disclose concrete blockers at the milestone; only stop when mobile acceptance is verified.
 
 ## 1. Product direction
 

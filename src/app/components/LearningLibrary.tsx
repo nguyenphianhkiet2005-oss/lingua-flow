@@ -427,10 +427,15 @@ export default function LearningLibrary() {
           </div>
           <CatMascot size="medium" mood="learn" />
         </header>
+        <details className="mobile-install-help">
+          <summary>Cài LinguaFlow lên màn hình chính</summary>
+          <p>iPhone/iPad: mở trang trong Safari, chọn Chia sẻ → Thêm vào MH chính. Android: mở menu Chrome, chọn Cài đặt ứng dụng hoặc Thêm vào màn hình chính.</p>
+          <p>Bài học cần kết nối để lấy video và phụ đề từ nguồn. Dữ liệu học được lưu trên thiết bị; trình duyệt và ứng dụng cài đặt có thể có vùng lưu trữ khác nhau.</p>
+        </details>
         <section className="learn-import-grid" aria-label="Create a lesson">
           <form className="learn-import-card learn-import-youtube" onSubmit={importYouTube}>
             <div className="learn-import-icon"><Play size={20} /></div><div><span className="page-eyebrow">YOUTUBE</span><h2>Dán link video hoặc playlist để học</h2><p>LinguaFlow tìm phụ đề có sẵn rồi mở bài học. Bạn cũng có thể dán link trang NASA trong danh mục bên dưới.</p></div>
-            <label className="learn-url-field"><Search size={16} /><input value={youtubeUrl} onChange={(event) => { setCaptionChoice(undefined); setYoutubeUrl(event.target.value); setPublisherChoiceId(""); setPlaylistId(null); setFailedVideoId(null); setFailedPlaylist(undefined); setPasteSelection(undefined); setAudioSelection(undefined); setOfferLocalVideo(false); setError(""); }} disabled={preparingLesson || readingSubtitles} placeholder="https://www.youtube.com/watch?v=..." aria-label="YouTube video URL" /></label>
+            <label className="learn-url-field"><Search size={16} /><input inputMode="url" autoCapitalize="none" spellCheck={false} value={youtubeUrl} onChange={(event) => { setCaptionChoice(undefined); setYoutubeUrl(event.target.value); setPublisherChoiceId(""); setPlaylistId(null); setFailedVideoId(null); setFailedPlaylist(undefined); setPasteSelection(undefined); setAudioSelection(undefined); setOfferLocalVideo(false); setError(""); }} disabled={preparingLesson || readingSubtitles} placeholder="https://www.youtube.com/watch?v=..." aria-label="YouTube video URL" /></label>
             {publisherPageChoices.length > 1 && (
               <div className="playlist-video-select">
                 <label htmlFor="publisher-video-choice">Chọn video trên trang NASA</label>

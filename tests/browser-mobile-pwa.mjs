@@ -1,0 +1,114 @@
+// Mobile browser emulation, not hardware/installed PWA. Locally generated speech + authored SRT.
+import assert from "node:assert/strict";
+import { chromium, webkit, devices } from "playwright";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+const base = process.env.LINGUAFLOW_TEST_URL || "http://localhost:3000";
+const engine = process.argv[2] || "chromium";
+const browser = await (engine === "webkit" ? webkit : chromium).launch({headless:true});
+const dir = mkdtempSync(join(tmpdir(),"linguaflow-mobile-"));
+const lines = ["The warning buzzer should not sound while the door is open.", "The technician arrived at 12:08 a.m., not 12:48 p.m."];
+const refs = ["Còi cảnh báo không nên kêu khi cửa đang mở.", "Kỹ thuật viên đã đến lúc 00:08, không phải 12:48."];
+function makeSpeech(line,index) {
+  const path=join(dir,index+".wav");
+  execFileSync("espeak",["-s","150","-w",path,line]);
+  const wav=readFileSync(path);
+  assert.equal(wav.readUInt16LE(22),1);
+  assert.equal(wav.readUInt32LE(24),22050);
+  assert.equal(wav.readUInt16LE(34),16);
+  let offset=12;
+  while(wav.toString("ascii",offset,offset+4)!=="data") offset+=8+wav.readUInt32LE(offset+4)+(wav.readUInt32LE(offset+4)%2);
+  return wav.subarray(offset+8,offset+8+wav.readUInt32LE(offset+4));
+}
+const speech=lines.map(makeSpeech);
+const gap=Buffer.alloc(22050);
+const pcm=Buffer.concat(speech.flatMap(part=>[part,gap]));
+const header=Buffer.alloc(44);
+header.write("RIFF");header.writeUInt32LE(36+pcm.length,4);header.write("WAVEfmt ",8);header.writeUInt32LE(16,16);header.writeUInt16LE(1,20);header.writeUInt16LE(1,22);header.writeUInt32LE(22050,24);header.writeUInt32LE(44100,28);header.writeUInt16LE(2,32);header.writeUInt16LE(16,34);header.write("data",36);header.writeUInt32LE(pcm.length,40);
+const wav=Buffer.concat([header,pcm]);
+const bounds=[];let time=0;
+for(const part of speech){const start=time;time+=Math.round(part.length/44.1);bounds.push([start,time]);time+=500;}
+const stamp=ms=>"00:00:"+String(Math.floor(ms/1000)).padStart(2,"0")+","+String(ms%1000).padStart(3,"0");
+const srt=Buffer.from(lines.map((line,i)=>(i+1)+"\n"+stamp(bounds[i][0])+" --> "+stamp(bounds[i][1])+"\n"+line).join("\n\n"));
+async function noOverflow(page,label) {
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),label+" overflow");
+}
+async function navCheck(page,mobile) {
+  await noOverflow(page,"library");
+  if(mobile){
+    const nav=page.getByRole("navigation",{name:"Điều hướng học tập"});
+    await nav.waitFor();
+    for(const label of ["Học","Từ vựng","Ôn tập","Thêm"]){
+      const item=nav.getByText(label,{exact:true});
+      await item.waitFor();
+      const box=await item.locator("..").boundingBox();
+      assert(box.height>=44&&box.x>=0&&box.y>=0&&box.y+box.height<=(await page.evaluate(()=>innerHeight))+2,JSON.stringify({label,box}));
+    }
+    const more=nav.getByText("Thêm",{exact:true});
+    await more.click();
+    const settings=nav.getByRole("link",{name:"Settings",exact:true});
+    await settings.waitFor();
+    await settings.focus();await settings.press("Escape");
+    assert.equal(await nav.locator("details").getAttribute("open"),null);
+    await more.click();await settings.click();await page.waitForURL("**/settings");
+    await nav.getByRole("link",{name:"Học",exact:true}).click();await page.waitForURL("**/learn");
+    assert.equal(await nav.getByRole("link",{name:"Học",exact:true}).getAttribute("aria-current"),"page");
+    assert.equal(await nav.locator("details").getAttribute("open"),null);
+    assert.equal(await page.locator(".learn-url-field input").evaluate(e=>getComputedStyle(e).fontSize),"16px");
+  } else await page.getByRole("navigation",{name:"Application navigation"}).waitFor();
+}
+try {
+ const profiles=engine==="webkit" ? [
+  ["iPhone WebKit", {...devices["iPhone 13"],viewport:{width:390,height:844}},true],
+  ["iPad portrait WebKit",{...devices["iPad Mini"],viewport:{width:820,height:1180}},false],
+  ["iPad landscape WebKit",{...devices["iPad Mini"],viewport:{width:1180,height:820}},false],
+ ] : [
+  ["Android Chromium",{...devices["Pixel 5"],viewport:{width:360,height:800}},true],
+  ["iPhone-sized Chromium",{...devices["Pixel 5"],viewport:{width:390,height:844}},true],
+  ["iPad-sized portrait Chromium",{viewport:{width:820,height:1180},hasTouch:true},false],
+  ["iPad-sized landscape Chromium",{viewport:{width:1180,height:820},hasTouch:true},false],
+  ["Desktop Chromium",{viewport:{width:1440,height:900}},false],
+ ];
+ for(const [index,[name,profile,mobile]] of profiles.entries()){
+  // Device descriptors' defaultBrowserType is not a browser context option.
+  const {defaultBrowserType: _unused,...options}=profile;
+  const page=await browser.newPage({...options,colorScheme:index%2?"light":"dark",reducedMotion:"reduce"});
+  const manifest=await (await page.request.get(base+"/manifest.webmanifest")).json();
+  assert.equal(manifest.start_url,"/learn");assert.equal(manifest.display,"standalone");assert.equal(manifest.scope,"/");
+  for(const [path,size] of [["/icon",192],["/icon2",512],["/apple-icon",180]]){
+    const res=await page.request.get(base+path);assert.equal(res.status(),200);assert.match(res.headers()["content-type"],/image\/png/);
+    const png=await res.body();assert.equal(png.toString("hex",0,8),"89504e470d0a1a0a");assert.equal(png.readUInt32BE(16),size);assert.equal(png.readUInt32BE(20),size);
+  }
+  assert(manifest.icons.some(i=>i.sizes==="192x192"));assert(manifest.icons.some(i=>i.sizes==="512x512"&&i.purpose.includes("maskable")));
+  await page.goto(base+manifest.start_url);
+  assert.match(await page.locator('meta[name="viewport"]').getAttribute("content"),/viewport-fit=cover/);
+  assert(await page.locator('link[rel="apple-touch-icon"]').count());
+  await navCheck(page,mobile);
+  await page.getByLabel("Ngôn ngữ học",{exact:true}).selectOption("English");
+  await page.getByLabel("Ngôn ngữ giải thích").selectOption("Vietnamese");
+  // Existing lesson runtime path: actual audio decoding and authored captions.
+  await page.locator('input[type=file][accept^="video/"]').first().setInputFiles({name:"mobile-study.wav",mimeType:"audio/wav",buffer:wav});
+  await page.waitForURL("**/learn/lesson-*");
+  const media=page.locator("video.imported-video");await media.waitFor();
+  assert.equal(await media.evaluate(v=>v.playsInline),true);
+  await page.waitForFunction(()=>document.querySelector("video")?.readyState>=1,null,{timeout:20000});
+  await page.locator('input[type=file][accept=".srt,.vtt,text/vtt,application/x-subrip"]').first().setInputFiles({name:"mobile-study.srt",mimeType:"application/x-subrip",buffer:srt});
+  const rows=page.locator("button.transcript-item");await rows.nth(1).getByText(refs[1],{exact:false}).waitFor();
+  await rows.nth(1).click();
+  await page.waitForFunction(start=>document.querySelector("video")?.currentTime>=start-.1,bounds[1][0]/1000);
+  await media.evaluate(v=>v.pause());
+  const actual=await media.evaluate(v=>({time:v.currentTime,duration:v.duration}));assert(actual.time>=bounds[1][0]/1000-.1);
+  const lessonUrl=page.url();
+  await page.reload();
+  await rows.nth(1).getByText(refs[1],{exact:false}).waitFor();
+  await media.waitFor();assert.equal(await media.evaluate(v=>v.playsInline),true);
+  await noOverflow(page,"lesson");
+  // Reopen via local library rather than re-importing.
+  await page.goto(base+manifest.start_url);await page.goto(lessonUrl);
+  await rows.nth(1).waitFor();
+  console.log("MOBILE PWA "+JSON.stringify({name,viewport:options.viewport,actual,lessonReloaded:true,manifest:true,inline:true}));
+  await page.close();
+ }
+} finally { await browser.close();rmSync(dir,{recursive:true,force:true}); }

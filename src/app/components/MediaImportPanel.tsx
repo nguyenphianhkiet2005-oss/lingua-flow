@@ -170,6 +170,7 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
     if (!showYoutube || !youtube || !container) return;
     const url = new URL(youtube.embedUrl);
     url.searchParams.set("enablejsapi", "1");
+    url.searchParams.set("playsinline", "1");
     url.searchParams.set("origin", window.location.origin);
     const iframe = document.createElement("iframe");
     iframe.title = "Imported YouTube video";
@@ -725,6 +726,7 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
             ref={videoRef}
             className="imported-video"
             controls
+            playsInline
             preload="metadata"
             src={nativeVideoUrl}
             onPlay={() => {
