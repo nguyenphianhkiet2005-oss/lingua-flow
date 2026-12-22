@@ -232,7 +232,41 @@ const semanticChecks: readonly { source: RegExp; target: RegExp; term: string; m
   { source: /\d(?:\s*)(?:volts?|V)\b/i, target: /(?:^|[^\p{L}])(?:volts?|vôn|V)(?!\p{L})/iu, term: "volt", meaning: "vôn (V), đơn vị điện áp" },
 ];
 
+// Model decoding sometimes falls into a repeated-token loop. Compare the
+// strongest adjacent repeated phrase to the source before abstaining: an
+// intentional source repetition must not be mistaken for a decoding failure.
+function longestRepeatedPhrase(text: string, minSize = 1): number {
+  const tokens = text.normalize("NFC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  let longest = 1;
+  for (let size = minSize; size <= 3; size++) {
+    for (let start = 0; start + 2 * size <= tokens.length; start++) {
+      let count = 1;
+      while (start + (count + 1) * size <= tokens.length &&
+        tokens.slice(start, start + size).every((token, index) => token === tokens[start + count * size + index])) count++;
+      longest = Math.max(longest, count);
+      start += (count - 1) * size;
+    }
+  }
+  return longest;
+}
+
 export function modelSemanticWarning(source: string, translation: string): string | undefined {
+  // An isolated uppercase label provides no expansion/meaning evidence.
+  // Keep the original label visible rather than accepting a guessed word
+  // or counting a verbatim copy as a Vietnamese translation.
+  if (/^[A-Z]{3,10}[.!?]?$/.test(source.trim())) {
+    return "Nhãn viết hoa đứng riêng chưa đủ ngữ cảnh để dịch. Hãy giữ câu gốc hoặc tự bổ sung nghĩa trong Học câu.";
+  }
+  const repeated = longestRepeatedPhrase(translation);
+  const phraseRepeated = longestRepeatedPhrase(translation, 2);
+  const sourceRepeated = longestRepeatedPhrase(source);
+  // A translated repeated phrase can collapse to repeated single words.
+  // Be conservative when the speaker intentionally repeats a phrase.
+  const sourceAllowance = sourceRepeated >= 3 ? sourceRepeated * 2 : sourceRepeated;
+  if ((repeated >= 4 && repeated > sourceAllowance) ||
+      (phraseRepeated >= 3 && phraseRepeated > sourceAllowance)) {
+    return "Bản dịch tự động lặp từ hoặc cụm từ bất thường. Hãy xem câu gốc, đối chiếu hoặc tự chỉnh trong Học câu.";
+  }
   const missing = semanticChecks.find(check => check.source.test(source) && !check.target.test(translation.normalize("NFC")));
   return missing ? `Chưa nhận ra nghĩa “${missing.term}” (${missing.meaning}) trong bản dịch tự động. Hãy xem câu gốc, đối chiếu hoặc tự chỉnh trong Học câu.` : undefined;
 }

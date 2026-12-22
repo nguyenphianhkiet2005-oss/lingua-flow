@@ -1,9 +1,15 @@
 # Master Development Status
 
-**Updated:** 2026-12-21 (mixed-boundary study context and live audit)
+**Updated:** 2026-12-21 (model output integrity and live recovery)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
 
+
+## Model output integrity and actual live learner recovery (2026-12-21)
+
+- [Evidence and boundaries](./reports/MODEL-OUTPUT-INTEGRITY.md): isolated uppercase labels and abnormal repeated decoding now remain source-only instead of presenting invented translations. Exact learner annotations remain editable and persisted. Actual CPU 22 references: both models 2/11 strict each; primary 6 source-only, alternate 3; other outputs wrong/partial. Fresh negation, clock, measurement, DNS not strict passes. No new fluency claim.
+- Candidate `7565bf98bcb5058b515a89686fd63fda016bd99b`, [CI 50955114635](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50955114635): 148/148 Node, lint, typegen/typecheck, build, diff, five Chromium scripts. NASA publisher WebM/captions actual 16 cues: 9 source-only, 7 wrong/partial, zero strict (prior 6/10/0); 3 misleading cues now withheld. OTES learner annotation retained after reload and isolated from neighbor; actual replay paused 15.528484s, mobile dark/desktop light/reduced motion, no external POST. Mixed-context real publisher and original authored WAV/SRT regressions passed; not ASR/live YouTube. Previous main a56ca5d both Vercel checks success; verify new deployment separately.
+- Next: fresh technical relation/polarity evidence, compare actual model outputs against refs; do not treat source-only as correct or sample-specific repairs as general quality. No costs or new providers.
 
 ## Mixed-boundary complete-sentence study (2026-12-21)
 
