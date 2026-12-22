@@ -102,9 +102,23 @@ export async function putStoreRecord<T extends StorageRecord>(
   const database = await openLinguaFlowDatabase();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, "readwrite");
-    transaction.objectStore(storeName).put(record);
-    transaction.oncomplete = () => { database.close(); resolve(); };
-    transaction.onerror = () => { database.close(); reject(transaction.error ?? new Error("Unable to write " + storeName + ".")); };
+    let requestError: unknown;
+    transaction.oncomplete = () => {
+      database.close();
+      if (requestError) reject(requestError);
+      else resolve();
+    };
+    transaction.onabort = () => { database.close(); reject(requestError ?? transaction.error ?? new DOMException("Storage transaction aborted.", "AbortError")); };
+    try {
+      const request = transaction.objectStore(storeName).put(record);
+      request.onerror = () => { requestError = request.error; };
+    } catch (error) {
+      // A synchronous put failure leaves a live transaction. Abort it and wait
+      // for the abort event before letting the caller retry in a new transaction.
+      requestError = error;
+      try { transaction.abort(); }
+      catch { database.close(); reject(error); }
+    }
   });
 }
 

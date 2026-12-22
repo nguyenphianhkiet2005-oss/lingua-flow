@@ -155,11 +155,15 @@ test("diagnostic does not assign A0 or a CEFR level to an untested learner", () 
 });
 
 test("PWA shell is production-only and excludes user data from the cache", () => {
-  const manifest = JSON.parse(fs.readFileSync("public/manifest.webmanifest", "utf8")) as { start_url: string; display: string };
+  const manifest = JSON.parse(fs.readFileSync("public/manifest.webmanifest", "utf8")) as { start_url: string; display: string; id: string; scope: string; icons: Array<{ sizes: string; purpose: string }> };
   const worker = fs.readFileSync("public/sw.js", "utf8");
   const policy = fs.readFileSync("public/sw-policy.js", "utf8");
   const register = fs.readFileSync("src/app/components/ServiceWorkerRegister.tsx", "utf8");
-  assert.equal(manifest.start_url, "/dashboard");
+  assert.equal(manifest.start_url, "/learn");
+  assert.equal(manifest.id, "/dashboard"); // Preserve implicit legacy PWA ID.
+  assert.equal(manifest.scope, "/");
+  assert(manifest.icons.some((icon: { sizes: string }) => icon.sizes === "192x192"));
+  assert(manifest.icons.some((icon: { sizes: string; purpose: string }) => icon.sizes === "512x512" && icon.purpose.includes("maskable")));
   assert.equal(manifest.display, "standalone");
   assert.match(policy, /request\.method !== "GET"/);
   assert.match(policy, /credentials === "include"|authorization|cookie/i);
