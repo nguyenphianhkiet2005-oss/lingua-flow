@@ -5,6 +5,14 @@
 
 
 
+## Native touch regression candidate (2026-12-22; work/ios-native-lesson)
+
+- Previous translation CI [51010584683](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51010584683) passed pure Swift contracts but failed README whitespace check. Fixed in `5e22dd037c89301eb8f329c786b6d8fda764faa7`; [rerun 51021423309](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51021423309) still queued at checkpoint. The following candidate retains the same translation tests and adds real native UI regression; existing workflow concurrency serializes jobs, no parallel app development. No merge while unverified.
+- Sentence sheet is now scrollable for long captions/large text, save/repeat/close controls have larger vertical frames, and lookup buttons expose the actual sentence to accessibility. Added stable UI testing identifiers for seek, active caption, translation sheet, save, repeat and review. No production test data or new third-party library.
+- Dedicated XCUITest target: in the ephemeral simulator, seed the existing authored speech and paired SRT as a saved lesson only when the app's own sandbox is empty (refuse overwrite; no real user data). Test user taps seek, actual playback caption, detail and Vietnamese text, save, repeat, review, relaunch and landscape. iPhone light and iPad dark, screenshots remain in test results. This does not test the Files picker, arbitrary links, automatic translation output or hardware.
+- Local checks: Python compile, mocked simctl seed harness (aligned cue JSON generated; second seed refused and original intact), Xcode scheme XML and PBX identifier consistency, whitespace check. These local checks are fixture/static only. macOS simulator compile and UI result pending. Check exact new head CI before further changes; if compile/test failure, fix first. Then prioritize lawful link playback and captions, native vocabulary/review and actual translation quality. NASA lunar clip page lists third-party production music (https://science.nasa.gov/svs/how-nasa-unlocks-the-moons-mysteries/); do not assume rights to redistribute it. Prefer official embed or source with explicitly cleared rights rather than importing protected media.
+- No store signing, publication, physical-device verification, or Vercel changes. Main stays unchanged. Dec 29 submission remains conditional.
+
 ## Native source-first learning / on-device translation candidate (2026-12-22; work/ios-native-lesson)
 
 - CI 51010584683 (6a8cd71): pure Swift parser, persistence and translation-response contracts passed; `git diff --check` failed solely because README had a blank line at EOF, before simulator compilation. Fixed whitespace and updated outdated introduction. Await fresh simulator run; do not infer native translation works from pure Swift fixture results.

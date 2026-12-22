@@ -229,7 +229,7 @@ struct StudyView: View {
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     if model.lesson != nil {
-                        Button("Ôn tập") { review = true }
+                        Button("Ôn tập") { review = true }.accessibilityIdentifier("open-review")
                         Menu("Thư viện") {
                             ForEach(model.library, id: \.mediaName) { item in Button(item.title) { model.switchLesson(item) } }
                             Divider()
@@ -263,19 +263,22 @@ struct StudyView: View {
                 } catch { model.error = error.localizedDescription }
             }
             .sheet(item: $selected) { cue in
-                VStack(alignment: .leading, spacing: 16) {
-                    Text(cue.text).font(.title2.bold())
+                ScrollView {
+                  VStack(alignment: .leading, spacing: 16) {
+                    Text(cue.text).font(.title2.bold()).accessibilityIdentifier("detail-source")
                     if let translation = model.lesson?.vietnamese.first(where: { $0.id == cue.id }) {
-                        Text(translation.text).font(.title3)
+                        Text(translation.text).font(.title3).accessibilityIdentifier("detail-translation")
                     }
                     Text(model.lesson?.vietnamese.isEmpty == true ? "Chưa có bản dịch tiếng Việt" :
                          model.lesson?.translationSource == "apple-device" ? "Bản dịch tự động trên thiết bị — có thể sai nghĩa" :
                          "Phụ đề do người học cung cấp").font(.caption).foregroundStyle(.secondary)
                     Button(model.lesson?.saved.contains(cue.id) == true ? "Bỏ lưu câu" : "Lưu câu") { model.save(cue) }
+                        .accessibilityIdentifier("detail-save").frame(minHeight: 44)
                     Button("Lặp câu") { model.seek(cue, repeatCue: true); selected = nil }
-                    Button("Đóng") { selected = nil }
-                    Spacer()
-                }.padding().presentationDetents([.medium, .large])
+                        .accessibilityIdentifier("detail-repeat").frame(minHeight: 44)
+                    Button("Đóng") { selected = nil }.frame(minHeight: 44)
+                  }.frame(maxWidth: .infinity, alignment: .leading).padding()
+                }.presentationDetents([.medium, .large])
             }
             .sheet(isPresented: $review) {
                 NavigationStack {
@@ -283,7 +286,7 @@ struct StudyView: View {
                         if let lesson = model.lesson {
                             ForEach(lesson.english.filter { lesson.saved.contains($0.id) }) { cue in
                                 VStack(alignment: .leading) {
-                                    Text(cue.text).font(.headline)
+                                    Text(cue.text).font(.headline).accessibilityIdentifier("review-source-\(cue.id)")
                                     Text(lesson.vietnamese.first(where: { $0.id == cue.id })?.text ?? "")
                                     Button("Nghe lại") { review = false; model.seek(cue, repeatCue: true) }
                                 }
@@ -325,7 +328,7 @@ struct StudyView: View {
             VideoPlayer(player: model.player).aspectRatio(16/9, contentMode: .fit)
                 .accessibilityLabel("Video học")
             if let cue = lesson.english.first(where: { $0.id == model.active }) {
-                Text(cue.text).font(.headline)
+                Text(cue.text).font(.headline).accessibilityIdentifier("active-caption")
                 Text(lesson.vietnamese.first(where: { $0.id == cue.id })?.text ?? "").foregroundStyle(.secondary)
             } else { Text("Chạm một câu để nghe").foregroundStyle(.secondary) }
             HStack {
@@ -335,7 +338,7 @@ struct StudyView: View {
                         Button("\(speed, specifier: "%.2g")×") { model.rate = speed; if model.player.rate != 0 { model.player.rate = speed } }
                     }
                 }.frame(minHeight: 44)
-                if model.loop != nil { Button("Tắt lặp") { model.loop = nil }.frame(minHeight: 44) }
+                if model.loop != nil { Button("Tắt lặp") { model.loop = nil }.frame(minHeight: 44).accessibilityIdentifier("stop-repeat") }
             }.buttonStyle(.bordered)
         }.padding(.vertical, 4)
     }
@@ -368,9 +371,9 @@ struct StudyView: View {
                                     Text(cue.text).font(.body.bold())
                                     Text(lesson.vietnamese.first(where: { $0.id == cue.id })?.text ?? "").font(.body)
                                 }.frame(maxWidth: .infinity, alignment: .leading)
-                            }.buttonStyle(.plain)
+                            }.buttonStyle(.plain).accessibilityIdentifier("seek-cue-\(cue.id)")
                             Button { selected = cue } label: { Image(systemName: "text.bubble").frame(width: 44, height: 44) }
-                                .accessibilityLabel("Xem nghĩa câu")
+                                .accessibilityLabel("Xem nghĩa câu: \(cue.text)").accessibilityIdentifier("detail-cue-\(cue.id)")
                         }.padding(10).background(model.active == cue.id ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
                             .id(cue.id)
                     }
