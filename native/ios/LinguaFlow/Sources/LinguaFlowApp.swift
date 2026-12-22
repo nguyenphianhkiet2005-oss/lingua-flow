@@ -462,7 +462,8 @@ struct StudyView: View {
                 ScrollView {
                     VStack(spacing: 4) {
                         Text(cue.text).font(.headline).accessibilityIdentifier("active-caption")
-                        Text(lesson.translationText(for: cue) ?? "").foregroundStyle(.secondary)
+                        Text(lesson.translationText(for: cue) ?? "Chưa có bản dịch cho câu này.")
+                            .foregroundStyle(.secondary).accessibilityIdentifier("active-translation")
                     }.frame(maxWidth: .infinity)
                 }.frame(height: 88)
             } else { Text("Chạm một câu để nghe").foregroundStyle(.secondary) }

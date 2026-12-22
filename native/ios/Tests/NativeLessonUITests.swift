@@ -208,6 +208,9 @@ final class OfflineStarterUITests: XCTestCase {
         let active = app.staticTexts["active-caption"]
         let caption = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "If someone only reads reports, give them read access, not admin access."), object: active)
         XCTAssertEqual(XCTWaiter.wait(for: [caption], timeout: 8), .completed)
+        let activeTranslation = app.staticTexts["active-translation"]
+        XCTAssertTrue(activeTranslation.waitForExistence(timeout: 5))
+        XCTAssertEqual(activeTranslation.label, "Nếu một người chỉ đọc báo cáo, hãy cấp quyền đọc, không cấp quyền quản trị.")
         let lessonAttachment = XCTAttachment(screenshot: app.screenshot())
         lessonAttachment.name = "Original offline starter bilingual lesson"
         lessonAttachment.lifetime = .keepAlways
@@ -253,6 +256,19 @@ final class OfflineStarterUITests: XCTestCase {
         attachment.name = "Original offline starter word review"
         attachment.lifetime = .keepAlways
         add(attachment)
-        print("NATIVE_OFFLINE_STARTER_UI fresh start, bilingual caption, loop, word review and one library row")
+        app.buttons["Đóng"].tap()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(seek.waitForExistence(timeout: 8))
+        for _ in 0..<4 where !seek.isHittable { scroll.swipeUp() }
+        XCTAssertTrue(seek.isHittable)
+        seek.tap()
+        let landscapeCaption = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "If someone only reads reports, give them read access, not admin access."), object: active)
+        XCTAssertEqual(XCTWaiter.wait(for: [landscapeCaption], timeout: 8), .completed)
+        XCTAssertEqual(activeTranslation.label, "Nếu một người chỉ đọc báo cáo, hãy cấp quyền đọc, không cấp quyền quản trị.")
+        let landscape = XCTAttachment(screenshot: app.screenshot())
+        landscape.name = "Original offline starter landscape"
+        landscape.lifetime = .keepAlways
+        add(landscape)
+        print("NATIVE_OFFLINE_STARTER_UI fresh start, bilingual caption portrait and landscape, loop, word review and one library row")
     }
 }
