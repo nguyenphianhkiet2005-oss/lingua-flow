@@ -10,3 +10,15 @@ let lesson = Lesson(mediaName:"test.wav",title:"Original test",english:en,vietna
 let restored = try JSONDecoder().decode(Lesson.self, from: JSONEncoder().encode(lesson))
 precondition(restored.position == 3 && restored.saved == ["1"] && restored.vietnamese == vi)
 print("Native caption parser / paired alignment / JSON persistence passed")
+
+let translated = try TranslationResult.alignedCues(source: en, responses: [(en[1].id, vi[1].text), (en[0].id, vi[0].text)])
+precondition(translated == vi)
+for bad in [[(en[0].id, vi[0].text)], [(en[0].id, vi[0].text), (en[0].id, vi[1].text)], [(en[0].id, en[0].text), (en[1].id, vi[1].text)], [(en[0].id, " "), (en[1].id, vi[1].text)]] {
+    do { _ = try TranslationResult.alignedCues(source: en, responses: bad); fatalError("Invalid translation accepted") }
+    catch ImportError.incompleteTranslation {}
+}
+var pending = Lesson(mediaName: "test.wav", title: "English only", english: en, vietnamese: [])
+pending.translationSource = nil
+let roundtrip = try JSONDecoder().decode(Lesson.self, from: JSONEncoder().encode(pending))
+precondition(roundtrip.vietnamese.isEmpty && roundtrip.translationSource == nil)
+print("Translation alignment, incomplete and source echo rejection, legacy optional metadata passed")

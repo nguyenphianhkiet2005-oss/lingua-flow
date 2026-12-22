@@ -8,7 +8,7 @@ struct Cue: Codable, Identifiable, Equatable {
 }
 
 enum ImportError: LocalizedError {
-    case invalidCaption, misaligned, oversized, invalidMedia, captionBeyondMedia
+    case invalidCaption, misaligned, oversized, invalidMedia, captionBeyondMedia, incompleteTranslation, staleTranslation
     var errorDescription: String? {
         switch self {
         case .invalidCaption: return "Không đọc được phụ đề SRT/VTT có mốc thời gian."
@@ -16,6 +16,8 @@ enum ImportError: LocalizedError {
         case .oversized: return "Tệp phụ đề quá lớn."
         case .invalidMedia: return "Không thể phát tệp video/audio này trên thiết bị."
         case .captionBeyondMedia: return "Mốc phụ đề vượt quá thời lượng video/audio."
+        case .incompleteTranslation: return "Bản dịch thiếu câu hoặc còn nguyên tiếng Anh. Phụ đề gốc vẫn được giữ."
+        case .staleTranslation: return "Bài học đã thay đổi. Hãy thử dịch lại bài đang mở."
         }
     }
 }
@@ -63,7 +65,28 @@ struct Lesson: Codable {
     let mediaName: String
     let title: String
     let english: [Cue]
-    let vietnamese: [Cue]
+    var vietnamese: [Cue]
+    // Optional for compatibility with previously saved native lessons.
+    var translationSource: String? = nil
     var position: Double = 0
     var saved: Set<String> = []
+}
+
+enum TranslationResult {
+    // No inferred timestamps, source fallback, or silent incomplete translations.
+    static func alignedCues(source: [Cue], responses: [(String, String)]) throws -> [Cue] {
+        var byID: [String: String] = [:]
+        for (id, text) in responses {
+            guard byID[id] == nil else { throw ImportError.incompleteTranslation }
+            byID[id] = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        guard !source.isEmpty, byID.count == source.count else { throw ImportError.incompleteTranslation }
+        return try source.map { cue in
+            guard let text = byID[cue.id], !text.isEmpty,
+                  text.compare(cue.text.trimmingCharacters(in: .whitespacesAndNewlines), options: [.caseInsensitive]) != .orderedSame else {
+                throw ImportError.incompleteTranslation
+            }
+            return Cue(id: cue.id, start: cue.start, end: cue.end, text: text)
+        }
+    }
 }

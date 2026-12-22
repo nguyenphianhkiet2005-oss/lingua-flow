@@ -1,6 +1,7 @@
 import SwiftUI
 import AVKit
 import UniformTypeIdentifiers
+import Translation
 
 @main
 struct LinguaFlowApp: App {
@@ -102,7 +103,7 @@ final class StudyModel: ObservableObject {
         guard !importing else { return }
         importing = true
         defer { importing = false }
-        guard CaptionParser.aligned(english, vietnamese) else { throw ImportError.misaligned }
+        guard !english.isEmpty, vietnamese.isEmpty || CaptionParser.aligned(english, vietnamese) else { throw ImportError.misaligned }
         let accessing = media.startAccessingSecurityScopedResource()
         defer { if accessing { media.stopAccessingSecurityScopedResource() } }
         let asset = AVURLAsset(url: media)
@@ -119,6 +120,31 @@ final class StudyModel: ObservableObject {
         do { let data = try JSONEncoder().encode(result); try data.write(to: archive(result), options: .atomic); try data.write(to: record, options: .atomic) }
         catch { try? FileManager.default.removeItem(at: archive(result)); try? FileManager.default.removeItem(at: dest); throw error }
         open(result)
+        refreshLibrary()
+    }
+
+    // The existing current-record pointer resolves the archive on relaunch.
+    // Re-read current lesson identity before committing asynchronous results.
+    func addDeviceTranslation(mediaName: String, source: [Cue], responses: [(String, String)]) throws {
+        guard var current = lesson, current.mediaName == mediaName,
+              current.english == source, current.vietnamese.isEmpty else { throw ImportError.staleTranslation }
+        current.vietnamese = try TranslationResult.alignedCues(source: source, responses: responses)
+        current.translationSource = "apple-device"
+        try commitTranslation(current)
+    }
+
+    func addProvidedTranslation(mediaName: String, cues: [Cue]) throws {
+        guard var current = lesson, current.mediaName == mediaName,
+              current.vietnamese.isEmpty else { throw ImportError.staleTranslation }
+        guard CaptionParser.aligned(current.english, cues) else { throw ImportError.misaligned }
+        current.vietnamese = cues
+        current.translationSource = nil
+        try commitTranslation(current)
+    }
+
+    private func commitTranslation(_ current: Lesson) throws {
+        try JSONEncoder().encode(current).write(to: archive(current), options: .atomic)
+        lesson = current
         refreshLibrary()
     }
 
@@ -177,6 +203,7 @@ struct StudyView: View {
     @State private var mediaTitle = ""
     @State private var english: [Cue] = []
     @State private var vietnamese: [Cue] = []
+    @State private var attachToMedia: String?
     @State private var selected: Cue?
     @State private var review = false
     var body: some View {
@@ -191,7 +218,7 @@ struct StudyView: View {
                 } else {
                     ScrollView { VStack(alignment: .leading, spacing: 20) {
                         Text("Học bằng video của bạn").font(.largeTitle.bold())
-                        Text("Chọn video hoặc audio bạn có quyền sử dụng, rồi thêm phụ đề Anh và Việt cùng mốc thời gian. Tệp được lưu trên thiết bị; chưa có dịch tự động hay YouTube trong bản native này.")
+                        Text("Chọn video hoặc audio bạn có quyền sử dụng và phụ đề tiếng Anh. Thêm phụ đề Việt cùng mốc nếu có; trên thiết bị hỗ trợ, bạn có thể thử dịch tại chỗ. Tệp được lưu trên thiết bị. Chưa hỗ trợ YouTube trong bản native này.")
                         importControls
                     }.padding() }
                 }
@@ -227,7 +254,11 @@ struct StudyView: View {
                         let allowed = url.startAccessingSecurityScopedResource()
                         defer { if allowed { url.stopAccessingSecurityScopedResource() } }
                         let cues = try CaptionParser.parse(Data(contentsOf: url))
-                        if kind == 1 { english = cues } else { vietnamese = cues }
+                        if kind == 1 { english = cues }
+                        else if kind == 2 { vietnamese = cues }
+                        else if let mediaName = attachToMedia {
+                            try model.addProvidedTranslation(mediaName: mediaName, cues: cues)
+                        }
                     }
                 } catch { model.error = error.localizedDescription }
             }
@@ -237,7 +268,9 @@ struct StudyView: View {
                     if let translation = model.lesson?.vietnamese.first(where: { $0.id == cue.id }) {
                         Text(translation.text).font(.title3)
                     }
-                    Text("Phụ đề do người học cung cấp").font(.caption).foregroundStyle(.secondary)
+                    Text(model.lesson?.vietnamese.isEmpty == true ? "Chưa có bản dịch tiếng Việt" :
+                         model.lesson?.translationSource == "apple-device" ? "Bản dịch tự động trên thiết bị — có thể sai nghĩa" :
+                         "Phụ đề do người học cung cấp").font(.caption).foregroundStyle(.secondary)
                     Button(model.lesson?.saved.contains(cue.id) == true ? "Bỏ lưu câu" : "Lưu câu") { model.save(cue) }
                     Button("Lặp câu") { model.seek(cue, repeatCue: true); selected = nil }
                     Button("Đóng") { selected = nil }
@@ -271,7 +304,7 @@ struct StudyView: View {
         Group {
             Button(media == nil ? "1. Chọn video / audio" : "✓ Video / audio") { kind = 0; picking = true }
             Button(english.isEmpty ? "2. Chọn phụ đề tiếng Anh" : "✓ Phụ đề Anh") { kind = 1; picking = true }
-            Button(vietnamese.isEmpty ? "3. Chọn phụ đề tiếng Việt" : "✓ Phụ đề Việt") { kind = 2; picking = true }
+            Button(vietnamese.isEmpty ? "3. Thêm phụ đề Việt (không bắt buộc)" : "✓ Phụ đề Việt") { kind = 2; picking = true }
             Button("Mở bài học") {
                 guard let media else { return }
                 Task {
@@ -280,7 +313,7 @@ struct StudyView: View {
                         try? FileManager.default.removeItem(at: media); self.media = nil; english = []; vietnamese = []
                     } catch { model.error = error.localizedDescription }
                 }
-            }.disabled(media == nil || english.isEmpty || vietnamese.isEmpty || model.importing)
+            }.disabled(media == nil || english.isEmpty || model.importing)
             if model.importing { ProgressView("Đang kiểm tra tệp…") }
         }
         .buttonStyle(.borderedProminent)
@@ -311,6 +344,22 @@ struct StudyView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 8) {
+                    if lesson.vietnamese.isEmpty {
+                        if #available(iOS 18.0, *) {
+                            DeviceTranslationPanel(model: model, lesson: lesson).id(lesson.mediaName)
+                        } else {
+                            Text("Chưa có bản dịch. Dùng phụ đề Việt khi nhập bài; dịch tại chỗ cần iOS/iPadOS 18 trở lên.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                        Button("Thêm tệp phụ đề Việt") {
+                            attachToMedia = lesson.mediaName
+                            kind = 3
+                            picking = true
+                        }.buttonStyle(.bordered).frame(minHeight: 44)
+                    } else if lesson.translationSource == "apple-device" {
+                        Text("Dịch tự động trên thiết bị — hãy đối chiếu với câu gốc.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                     ForEach(lesson.english) { cue in
                         HStack(alignment: .top) {
                             Button { model.seek(cue) } label: {
@@ -327,6 +376,61 @@ struct StudyView: View {
                     }
                 }
             }.onChange(of: model.active) { _, value in if let value { proxy.scrollTo(value, anchor: .center) } }
+        }
+    }
+}
+
+@available(iOS 18.0, *)
+struct DeviceTranslationPanel: View {
+    @ObservedObject var model: StudyModel
+    let lesson: Lesson
+    @State private var configuration: TranslationSession.Configuration?
+    @State private var busy = false
+    @State private var status = "Chưa có bản dịch tiếng Việt."
+    private let en = Locale.Language(identifier: "en")
+    private let vi = Locale.Language(identifier: "vi")
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(status).font(.footnote).foregroundStyle(.secondary)
+            Button("Dịch Anh → Việt trên thiết bị") {
+                busy = true
+                status = "Đang kiểm tra bộ dịch…"
+                Task {
+                    let availability = await LanguageAvailability().status(from: en, to: vi)
+                    guard model.lesson?.mediaName == lesson.mediaName else { busy = false; return }
+                    if availability == .unsupported {
+                        status = "Thiết bị chưa hỗ trợ dịch Anh–Việt. Bạn vẫn có thể học câu gốc hoặc nhập phụ đề song ngữ."
+                        busy = false
+                    } else {
+                        status = "Đang dịch… Có thể cần tải gói ngôn ngữ của hệ thống."
+                        configuration = .init(source: en, target: vi)
+                    }
+                }
+            }.buttonStyle(.bordered).disabled(busy).frame(minHeight: 44)
+            if busy { ProgressView().accessibilityLabel("Đang chuẩn bị bản dịch") }
+        }
+        .translationTask(configuration) { session in
+            do {
+                var responses: [(String, String)] = []
+                // Limit request memory; no media or file content is sent to an app server.
+                for offset in stride(from: 0, to: lesson.english.count, by: 32) {
+                    try Task.checkCancellation()
+                    let cues = lesson.english[offset..<min(offset + 32, lesson.english.count)]
+                    let batch = cues.map { TranslationSession.Request(sourceText: $0.text, clientIdentifier: $0.id) }
+                    let result = try await session.translations(from: batch)
+                    for item in result {
+                        guard let id = item.clientIdentifier else { throw ImportError.incompleteTranslation }
+                        responses.append((id, item.targetText))
+                    }
+                }
+                try Task.checkCancellation()
+                try model.addDeviceTranslation(mediaName: lesson.mediaName, source: lesson.english, responses: responses)
+            } catch {
+                status = "Chưa dịch được. " + error.localizedDescription + " Có thể thử lại; câu gốc không bị mất."
+            }
+            busy = false
+            configuration = nil
         }
     }
 }

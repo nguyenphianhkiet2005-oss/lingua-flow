@@ -1,5 +1,6 @@
 import XCTest
 import AVFoundation
+import Translation
 @testable import LinguaFlow
 
 final class NativeLessonTests: XCTestCase {
@@ -65,6 +66,65 @@ final class NativeLessonTests: XCTestCase {
         reopened.switchLesson(archived)
         XCTAssertEqual(reopened.lesson?.saved, Set([en[1].id]))
         print("NATIVE_LEARNER_FLOW actual played=\(played) restored=\(paused) saved=\(en[1].id) library=\(reopened.library.count)")
+    }
+
+    @MainActor
+    func testEnglishOnlyLessonCanGainTranslationWithoutLosingProgress() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let bundle = Bundle(for: Self.self)
+        let media = try XCTUnwrap(bundle.url(forResource: "original", withExtension: "wav", subdirectory: "GeneratedFixture"))
+        let en = try CaptionParser.parse(Data(contentsOf: XCTUnwrap(bundle.url(forResource: "en", withExtension: "srt", subdirectory: "GeneratedFixture"))))
+        let vi = try CaptionParser.parse(Data(contentsOf: XCTUnwrap(bundle.url(forResource: "vi", withExtension: "srt", subdirectory: "GeneratedFixture"))))
+        let model = StudyModel(root: root)
+        try await model.importLesson(media: media, title: "English first", english: en, vietnamese: [])
+        let name = try XCTUnwrap(model.lesson?.mediaName)
+        model.save(en[1])
+        try await waitUntil("English-only playback ready") { !model.seeking && model.player.currentItem?.status == .readyToPlay }
+        model.seek(en[1])
+        try await waitUntil("English-only playback follows cue") { model.active == en[1].id && model.player.rate > 0 }
+        model.pauseAndPersist()
+        XCTAssertThrowsError(try model.addDeviceTranslation(mediaName: "stale", source: en, responses: []))
+        XCTAssertThrowsError(try model.addDeviceTranslation(mediaName: name, source: en, responses: [(en[0].id, en[0].text), (en[1].id, vi[1].text)]))
+        XCTAssertThrowsError(try model.addProvidedTranslation(mediaName: name, cues: [vi[0]]))
+        XCTAssertTrue(model.lesson?.vietnamese.isEmpty == true)
+        XCTAssertEqual(model.lesson?.saved, Set([en[1].id]))
+        // Fixture ONLY: authored translations used to test response ordering and persistence.
+        try model.addDeviceTranslation(mediaName: name, source: en, responses: [(en[1].id, vi[1].text), (en[0].id, vi[0].text)])
+        let reopened = StudyModel(root: root)
+        XCTAssertEqual(reopened.lesson?.vietnamese, vi)
+        XCTAssertEqual(reopened.lesson?.translationSource, "apple-device")
+        XCTAssertEqual(reopened.lesson?.saved, Set([en[1].id]))
+        XCTAssertEqual(reopened.lesson?.mediaName, name)
+        XCTAssertEqual(reopened.library.count, 1)
+        XCTAssertThrowsError(try reopened.addProvidedTranslation(mediaName: name, cues: vi))
+        try await reopened.importLesson(media: media, title: "Manual fallback", english: en, vietnamese: [])
+        let manualName = try XCTUnwrap(reopened.lesson?.mediaName)
+        try reopened.addProvidedTranslation(mediaName: manualName, cues: vi)
+        XCTAssertEqual(StudyModel(root: root).lesson?.vietnamese, vi)
+        XCTAssertEqual(reopened.library.count, 2)
+        print("NATIVE_TRANSLATION_STORAGE fixture only: source learning, stale/echo rejection, manual fallback and restore passed")
+        if #available(iOS 18.0, *) {
+            let status = await LanguageAvailability().status(from: Locale.Language(identifier: "en"), to: Locale.Language(identifier: "vi"))
+            print("DEVICE_TRANSLATION_AVAILABILITY", String(describing: status))
+            if #available(iOS 26.0, *), status == .installed {
+                // No download or network service in CI. Measure actual output if an installed pack exists.
+                let session = TranslationSession(installedSource: Locale.Language(identifier: "en"), target: Locale.Language(identifier: "vi"))
+                let samples = en.map(\.text) + [
+                    "Do not rotate the valve at 7:05 p.m.",
+                    "The pressure sensor reads minus 2.5 degrees Celsius.",
+                    "The firewall blocks inbound connections, not outbound connections."
+                ]
+                do {
+                    let actual = try await session.translations(from: samples.enumerated().map {
+                        TranslationSession.Request(sourceText: $0.element, clientIdentifier: String($0.offset))
+                    })
+                    for item in actual { print("DEVICE_TRANSLATION_ACTUAL", item.sourceText, "=>", item.targetText) }
+                } catch { print("DEVICE_TRANSLATION_NOT_VERIFIED", error.localizedDescription) }
+            } else {
+                print("DEVICE_TRANSLATION_NOT_VERIFIED no installed EN–VI model")
+            }
+        }
     }
 
     @MainActor
