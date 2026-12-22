@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { chromium, webkit, devices } from "playwright";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 const base = process.env.LINGUAFLOW_TEST_URL || "http://localhost:3000";
@@ -32,6 +32,8 @@ const bounds=[];let time=0;
 for(const part of speech){const start=time;time+=Math.round(part.length/44.1);bounds.push([start,time]);time+=500;}
 const stamp=ms=>"00:00:"+String(Math.floor(ms/1000)).padStart(2,"0")+","+String(ms%1000).padStart(3,"0");
 const srt=Buffer.from(lines.map((line,i)=>(i+1)+"\n"+stamp(bounds[i][0])+" --> "+stamp(bounds[i][1])+"\n"+line).join("\n\n"));
+const mediaPath=join(dir,"mobile-study.wav"), subtitlePath=join(dir,"mobile-study.srt");
+writeFileSync(mediaPath,wav);writeFileSync(subtitlePath,srt);
 async function noOverflow(page,label) {
   const geometry=await page.evaluate(()=>{
   const width=document.documentElement.clientWidth, visual=visualViewport?.width??innerWidth;
@@ -106,14 +108,18 @@ try {
   await page.getByLabel("Ngôn ngữ giải thích").selectOption("Vietnamese");
   // Existing lesson runtime path: actual audio decoding and authored captions.
   const picker=page.locator('input[type=file][accept^="video/"]').first();
-  const mediaFile={name:"mobile-study.wav",mimeType:"audio/wav",buffer:wav};
+  // Actual disk-backed files, not browser-injected byte buffers, match the local picker workflow.
+  const mediaFile=mediaPath;
+  const importMessages=[];
+  page.on("console", message => { if (/^(Local media import failure|Local lesson import failed|Subtitle import failure)/.test(message.text())) { importMessages.push(message.text()); console.log(message.text()); } });
   if(index===0){
     const before=await page.evaluate(()=>localStorage.getItem("linguaflow:lessons"));
     await page.evaluate(()=>{
       const original=IDBObjectStore.prototype.put; let failures=2;
+      window.__lfMediaPutFailures=0;
       IDBObjectStore.prototype.put=function(record,...args){
         if(this.name==="media_assets"&&record?.kind==="lesson-runtime"&&record?.fileName==="mobile-study.wav"&&failures>0){
-          failures--; if(!failures) IDBObjectStore.prototype.put=original;
+          failures--; window.__lfMediaPutFailures++; if(!failures) IDBObjectStore.prototype.put=original;
           throw new DOMException("Injected test storage failure","QuotaExceededError");
         }
         return original.call(this,record,...args);
@@ -121,12 +127,16 @@ try {
     });
     await picker.setInputFiles(mediaFile);
     await page.getByRole("alert").filter({hasText:"Bài chưa được tạo"}).waitFor();
+    assert.equal(await page.evaluate(()=>window.__lfMediaPutFailures),2,"both intended writes must have been attempted");
     assert.equal(new URL(page.url()).pathname,"/learn");
     assert.equal(await page.evaluate(()=>localStorage.getItem("linguaflow:lessons")),before);
     await page.waitForFunction(()=>{const input=document.querySelector('input[type=file][accept^="video/"]');return input&&!input.disabled&&!input.value;});
   }
   await picker.setInputFiles(mediaFile);
-  await page.waitForURL("**/learn/lesson-*");
+  try { await page.waitForURL("**/learn/lesson-*"); } catch(error) {
+    console.log("MEDIA_OPEN_DIAGNOSTIC", JSON.stringify({name,importMessages,state:await page.evaluate(()=>({url:location.pathname,alerts:[...document.querySelectorAll('[role="alert"]')].map(el=>el.textContent),picker:[...document.querySelectorAll('input[type=file][accept^="video/"]')].map(el=>({disabled:el.disabled,files:el.files?.length})),injected:window.__lfMediaPutFailures,body:document.body.innerText.slice(0,1600)}))}));
+    throw error;
+  }
   const persistedMedia=await page.evaluate(async()=>{
     const id=location.pathname.split("/").pop();
     const record=await new Promise((resolve,reject)=>{
@@ -140,8 +150,7 @@ try {
   const media=page.locator("video.imported-video");await media.waitFor();
   assert.equal(await media.evaluate(v=>v.playsInline),true);
   await page.waitForFunction(()=>document.querySelector("video")?.readyState>=1,null,{timeout:20000});
-  page.on("console", message => { if (message.text().startsWith("Subtitle import failure")) console.log(message.text()); });
-  await page.locator('input[type=file][accept=".srt,.vtt,text/vtt,application/x-subrip"]').first().setInputFiles({name:"mobile-study.srt",mimeType:"application/x-subrip",buffer:srt});
+  await page.locator('input[type=file][accept=".srt,.vtt,text/vtt,application/x-subrip"]').first().setInputFiles(subtitlePath);
   try { await page.getByText("Đã lưu phụ đề trên thiết bị.",{exact:true}).waitFor(); } catch(error) {
     console.log("IMPORT_DIAGNOSTIC",await page.evaluate(()=>({alerts:[...document.querySelectorAll('[role="alert"]')].map(el=>el.textContent),body:document.body.innerText.slice(0,2200)}))); throw error;
   }

@@ -82,22 +82,30 @@ export async function persistNewLocalLesson(lesson: LessonRecord, file: File): P
     if (!Array.isArray(parsed)) throw new Error("Invalid lesson index.");
     return parsed as LessonRecord[];
   };
-  if (readIndex().some(item => item.id === lesson.id) || await getStoreRecord("media_assets", `lesson-runtime:${lesson.id}`)) {
-    throw new Error("Lesson ID already exists.");
-  }
-  const blob = file.size <= detachedMediaLimit ? new Blob([await file.arrayBuffer()], { type: file.type }) : file;
-  const localVideo = { fileName: file.name, blob, objectUrl: URL.createObjectURL(blob) };
+  let phase = "check-index";
+  let objectUrl: string | undefined;
   try {
+    if (readIndex().some(item => item.id === lesson.id) || await getStoreRecord("media_assets", `lesson-runtime:${lesson.id}`)) {
+      throw new Error("Lesson ID already exists.");
+    }
+    phase = "read-file";
+    const blob = file.size <= detachedMediaLimit ? new Blob([await file.arrayBuffer()], { type: file.type }) : file;
+    objectUrl = URL.createObjectURL(blob);
+    const localVideo = { fileName: file.name, blob, objectUrl };
+    phase = "persist-media";
     await persistLessonRuntime(lesson.id, { localVideo }, false);
     // Read the latest index after the asynchronous write. If indexing fails,
     // leave the unreferenced record intact; do not delete or overwrite existing data.
+    phase = "publish-index";
     const current = readIndex();
     if (current.some(item => item.id === lesson.id)) throw new Error("Lesson ID already exists.");
     writeLessons([lesson, ...current]);
     cacheLessonRuntime(lesson.id, { localVideo });
     window.dispatchEvent(new Event("linguaflow:storage"));
   } catch (error) {
-    URL.revokeObjectURL(localVideo.objectUrl);
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    // Diagnostic only: never include file names, lesson data or error messages.
+    console.warn("Local media import failure", phase, error instanceof Error ? error.name : "UnknownError");
     throw error;
   }
 }

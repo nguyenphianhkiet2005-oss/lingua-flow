@@ -511,9 +511,9 @@ export default function LearningLibrary() {
               <label className="secondary-button focus-within:outline-2">
                 <FileText size={15} aria-hidden="true" /> SRT / VTT
                 <input type="file" className="sr-only" accept=".srt,.vtt,text/vtt,application/x-subrip" disabled={preparingLesson || readingSubtitles} onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) void importSubtitles(file);
-                  event.currentTarget.value = "";
+                  const input = event.currentTarget;
+                  const file = input.files?.[0];
+                  if (file) void importSubtitles(file).finally(() => { input.value = ""; });
                 }} />
               </label>
             </div>
@@ -575,9 +575,9 @@ export default function LearningLibrary() {
             <label className="secondary-button focus-within:outline-2">
               <FileText size={15} aria-hidden="true" /> Gắn phụ đề cho video này
               <input aria-label="Gắn phụ đề cho video này" type="file" className="sr-only" accept=".srt,.vtt,text/vtt,application/x-subrip" disabled={readingSubtitles || preparingLesson} onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) void importSubtitles(file, failedVideoId);
-                event.currentTarget.value = "";
+                const input = event.currentTarget;
+                const file = input.files?.[0];
+                if (file) void importSubtitles(file, failedVideoId).finally(() => { input.value = ""; });
               }} />
             </label>
             <button type="button" className="secondary-button" disabled={preparingLesson || readingSubtitles}
