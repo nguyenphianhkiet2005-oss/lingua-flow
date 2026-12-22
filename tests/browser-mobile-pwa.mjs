@@ -132,6 +132,19 @@ try {
     assert.equal(await page.evaluate(()=>localStorage.getItem("linguaflow:lessons")),before);
     await page.waitForFunction(()=>{const input=document.querySelector('input[type=file][accept^="video/"]');return input&&!input.disabled&&!input.value;});
   }
+  if(engine==="chromium" && index===1){
+    // Independently force one Blob-write failure; the actual byte fallback must commit.
+    await page.evaluate(()=>{
+      const original=IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put=function(record,...args){
+        if(this.name==="media_assets"&&record?.kind==="lesson-runtime"&&record?.fileName==="mobile-study.wav"&&record.blob instanceof Blob){
+          IDBObjectStore.prototype.put=original;
+          throw new DOMException("Injected Blob-only failure","UnknownError");
+        }
+        return original.call(this,record,...args);
+      };
+    });
+  }
   await picker.setInputFiles(mediaFile);
   try { await page.waitForURL("**/learn/lesson-*"); } catch(error) {
     console.log("MEDIA_OPEN_DIAGNOSTIC", JSON.stringify({name,importMessages,state:await page.evaluate(()=>({url:location.pathname,alerts:[...document.querySelectorAll('[role="alert"]')].map(el=>el.textContent),picker:[...document.querySelectorAll('input[type=file][accept^="video/"]')].map(el=>({disabled:el.disabled,files:el.files?.length})),injected:window.__lfMediaPutFailures,body:document.body.innerText.slice(0,1600)}))}));
@@ -144,9 +157,11 @@ try {
       request.onerror=()=>reject(request.error);
       request.onsuccess=()=>{const db=request.result;const tx=db.transaction("media_assets");const get=tx.objectStore("media_assets").get("lesson-runtime:"+id);get.onsuccess=()=>resolve(get.result);get.onerror=()=>reject(get.error);tx.oncomplete=()=>db.close();};
     });
-    return {indexed:JSON.parse(localStorage.getItem("linguaflow:lessons")||"[]").filter(item=>item.id===id).length,size:record?.blob?.size};
+    return {indexed:JSON.parse(localStorage.getItem("linguaflow:lessons")||"[]").filter(item=>item.id===id).length,size:record?.blob?.size??record?.blobBytes?.byteLength,encoding:record?.blobBytes instanceof ArrayBuffer?"bytes":"blob"};
   });
-  assert.deepEqual(persistedMedia,{indexed:1,size:wav.length});
+  assert.equal(persistedMedia.indexed,1);assert.equal(persistedMedia.size,wav.length);
+  if(engine==="chromium" && index===1) assert.equal(persistedMedia.encoding,"bytes");
+  console.log("MEDIA_DURABLE_ENCODING",name,persistedMedia.encoding);
   const media=page.locator("video.imported-video");await media.waitFor();
   assert.equal(await media.evaluate(v=>v.playsInline),true);
   await page.waitForFunction(()=>document.querySelector("video")?.readyState>=1,null,{timeout:20000});
@@ -162,7 +177,7 @@ try {
   const lessonUrl=page.url();
   await page.reload();
   try { await rows.nth(1).getByText(refs[1],{exact:false}).waitFor(); } catch(error) {
-    console.log("RELOAD_DIAGNOSTIC",await page.evaluate(async()=>{const id=location.pathname.split("/").pop(); const state=await new Promise(resolve=>{const req=indexedDB.open("linguaflow",2);req.onerror=()=>resolve({error:String(req.error)});req.onsuccess=()=>{const db=req.result;const get=db.transaction("media_assets").objectStore("media_assets").get("lesson-runtime:"+id);get.onsuccess=()=>{const v=get.result;resolve({cues:v?.cues?.length,blob:v?.blob?.size,fileName:v?.fileName});db.close()};get.onerror=()=>resolve({error:String(get.error)})}});return {state,text:document.body.innerText.slice(0,1600)}})); throw error;
+    console.log("RELOAD_DIAGNOSTIC",await page.evaluate(async()=>{const id=location.pathname.split("/").pop(); const state=await new Promise(resolve=>{const req=indexedDB.open("linguaflow",2);req.onerror=()=>resolve({error:String(req.error)});req.onsuccess=()=>{const db=req.result;const get=db.transaction("media_assets").objectStore("media_assets").get("lesson-runtime:"+id);get.onsuccess=()=>{const v=get.result;resolve({cues:v?.cues?.length,blob:v?.blob?.size??v?.blobBytes?.byteLength,fileName:v?.fileName});db.close()};get.onerror=()=>resolve({error:String(get.error)})}});return {state,text:document.body.innerText.slice(0,1600)}})); throw error;
   }
   await media.waitFor();assert.equal(await media.evaluate(v=>v.playsInline),true);
   await noOverflow(page,"lesson");

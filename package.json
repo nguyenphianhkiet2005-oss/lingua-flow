@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "test": "node --experimental-strip-types --test tests/subtitles.test.ts tests/media-source.test.ts tests/data-transfer.test.ts tests/lesson-backup.test.ts tests/indexed-db.test.ts tests/scheduling.test.ts tests/metrics.test.ts tests/local-tutor.test.ts tests/language-packs.test.ts tests/extension-caption.test.ts tests/extension-runtime.test.ts tests/content-foundation.test.ts tests/listening-practice.test.ts tests/speaking-practice.test.ts tests/caption-study.test.ts tests/structured-translation.test.ts tests/transcription-cues.test.ts tests/contextual-translation.test.ts tests/model-output-integrity.test.ts",
+    "test": "node --experimental-strip-types --test tests/subtitles.test.ts tests/media-source.test.ts tests/data-transfer.test.ts tests/lesson-backup.test.ts tests/indexed-db.test.ts tests/runtime-media-storage.test.ts tests/scheduling.test.ts tests/metrics.test.ts tests/local-tutor.test.ts tests/language-packs.test.ts tests/extension-caption.test.ts tests/extension-runtime.test.ts tests/content-foundation.test.ts tests/listening-practice.test.ts tests/speaking-practice.test.ts tests/caption-study.test.ts tests/structured-translation.test.ts tests/transcription-cues.test.ts tests/contextual-translation.test.ts tests/model-output-integrity.test.ts",
     "build": "next build",
     "build:extension": "node scripts/build-extension-runtime.mjs",
     "start": "next start",

@@ -3,6 +3,7 @@ import type { SubtitleCue } from "../../lib/media/subtitles";
 import type { JoinedModelAnswer } from "../../lib/media/caption-study";
 import type { LessonOverview } from "../../lib/media/lesson-overview";
 import { getStoreRecord, putStoreRecord } from "../../lib/storage/indexedDb";
+import { encodeRuntimeMediaBytes, restoreRuntimeMediaBlob, RUNTIME_MEDIA_BYTES_LIMIT, type RuntimeMediaStorage } from "./runtimeMediaStorage";
 
 export type LessonRecord = {
   id: string;
@@ -44,7 +45,7 @@ export const initialLessons: LessonRecord[] = [
 ];
 
 const runtimeLessons = new Map<string, LessonRuntime>();
-const detachedMediaLimit = 16 * 1024 * 1024;
+const detachedMediaLimit = RUNTIME_MEDIA_BYTES_LIMIT;
 
 export function readLessons(): LessonRecord[] {
   if (typeof window === "undefined") return initialLessons;
@@ -126,12 +127,13 @@ export async function persistLessonRuntime(id: string, runtime: LessonRuntime, u
   try {
     await putStoreRecord("media_assets", record);
   } catch (error) {
-    // WebKit may reject file-backed media in an IndexedDB transaction. Retry only
-    // small local files with a detached Blob; never allocate an unbounded buffer.
+    // The WebKit CI retry failed at persist-media even after detaching the Blob.
+    // Use a bounded ArrayBuffer representation on the second transaction so it
+    // cannot depend on IndexedDB Blob backing files. Old Blob records still read.
     const blob = record.blob;
     if (!blob || blob.size > detachedMediaLimit) throw error;
-    const detached = new Blob([await blob.arrayBuffer()], { type: blob.type });
-    await putStoreRecord("media_assets", { ...record, blob: detached });
+    const bytes = await encodeRuntimeMediaBytes(blob);
+    await putStoreRecord("media_assets", { ...record, blob: undefined, ...bytes });
   }
   if (updateMemory) runtimeLessons.set(id, runtime);
 }
@@ -143,18 +145,18 @@ export function getLessonRuntime(id: string): LessonRuntime | undefined {
 export async function hydrateLessonRuntime(id: string): Promise<LessonRuntime | undefined> {
   const stored = await getStoreRecord<{
     id: string;
-    blob?: Blob;
     fileName?: string;
     cues?: SubtitleCue[];
     translatedCues?: Record<string, string>;
     joinedTranslations?: Record<string, JoinedModelAnswer>;
-  }>("media_assets", `lesson-runtime:${id}`);
+  } & RuntimeMediaStorage>("media_assets", `lesson-runtime:${id}`);
   if (!stored) return runtimeLessons.get(id);
+  const blob = restoreRuntimeMediaBlob(stored);
   const runtime: LessonRuntime = {
     cues: stored.cues,
     translatedCues: stored.translatedCues,
     joinedTranslations: stored.joinedTranslations,
-    localVideo: stored.blob && stored.fileName ? { fileName: stored.fileName, blob: stored.blob, objectUrl: URL.createObjectURL(stored.blob) } : undefined,
+    localVideo: blob && stored.fileName ? { fileName: stored.fileName, blob, objectUrl: URL.createObjectURL(blob) } : undefined,
   };
   runtimeLessons.set(id, runtime);
   return runtime;
