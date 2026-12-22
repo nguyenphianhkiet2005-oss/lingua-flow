@@ -206,6 +206,7 @@ struct StudyView: View {
     @State private var attachToMedia: String?
     @State private var selected: Cue?
     @State private var review = false
+    @State private var showInformation = false
     var body: some View {
         NavigationStack {
             GeometryReader { geometry in
@@ -227,6 +228,11 @@ struct StudyView: View {
             .navigationTitle("LinguaFlow")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { showInformation = true } label: {
+                        Image(systemName: "info.circle").frame(minWidth: 44, minHeight: 44)
+                    }.accessibilityLabel("Quyền riêng tư và hỗ trợ").accessibilityIdentifier("open-information")
+                }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     if model.lesson != nil {
                         Button("Ôn tập") { review = true }.accessibilityIdentifier("open-review")
@@ -261,6 +267,9 @@ struct StudyView: View {
                         }
                     }
                 } catch { model.error = error.localizedDescription }
+            }
+            .sheet(isPresented: $showInformation) {
+                AppInformationView()
             }
             .sheet(item: $selected) { cue in
                 ScrollView {
@@ -434,6 +443,37 @@ struct DeviceTranslationPanel: View {
             }
             busy = false
             configuration = nil
+        }
+    }
+}
+
+
+struct AppInformationView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Dữ liệu bài học") {
+                    Text("Bạn chọn video, audio và phụ đề từ Tệp. LinguaFlow lưu bản sao và tiến độ trong vùng dữ liệu của ứng dụng trên thiết bị. Không cần tài khoản.")
+                    Text("Bản này không có máy chủ LinguaFlow nhận nội dung bài học, quảng cáo hoặc theo dõi. Tệp do nhà cung cấp Tệp và bản sao lưu hệ thống quản lý vẫn tuân theo cài đặt và chính sách của nhà cung cấp.")
+                }
+                Section("Dịch trên thiết bị") {
+                    Text("Nếu bạn chủ động yêu cầu dịch và hệ thống hỗ trợ cặp ngôn ngữ, iOS có thể yêu cầu tải gói ngôn ngữ. Kết quả dịch tự động có thể sai và cần đối chiếu với câu gốc.")
+                }
+                Section("Quản lý dữ liệu") {
+                    Text("Xóa ứng dụng (không phải gỡ bỏ ứng dụng nhưng giữ lại dữ liệu) sẽ xóa vùng dữ liệu bài học trên thiết bị. Hãy giữ bản gốc trước khi xóa. Bản sao lưu hệ thống, nếu có, được quản lý trong cài đặt iOS.")
+                }
+                Section("Hỗ trợ") {
+                    Text("Trang hỗ trợ công khai trên GitHub. Không đăng video riêng tư, thông tin cá nhân, phụ đề không có quyền chia sẻ hoặc thông tin bí mật.")
+                    if let url = URL(string: "https://github.com/nguyenphianhkiet2005-oss/lingua-flow/issues") {
+                        Link("Mở trang hỗ trợ", destination: url)
+                    }
+                }
+            }
+            .navigationTitle("Quyền riêng tư")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Đóng") { dismiss() } } }
         }
     }
 }

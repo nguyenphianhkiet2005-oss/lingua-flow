@@ -10,6 +10,12 @@ final class NativeLessonUITests: XCTestCase {
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
         app.launch()
+        let information = app.buttons["open-information"]
+        XCTAssertTrue(information.waitForExistence(timeout: 15))
+        information.tap()
+        XCTAssertTrue(app.navigationBars["Quyền riêng tư"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Không cần tài khoản.")).firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Đóng"].tap()
         let seek = app.buttons["seek-cue-1"]
         XCTAssertTrue(seek.waitForExistence(timeout: 15))
         if !seek.isHittable { app.swipeUp() }
