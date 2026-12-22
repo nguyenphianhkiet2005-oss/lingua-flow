@@ -29,8 +29,15 @@ jobs:
           git diff --check HEAD^ HEAD
   unsigned-simulator:
     needs: portable-contracts
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        family: [iPad, iPhone]
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    timeout-minutes: 60
+    env:
+      LF_FAMILY: ${{ matrix.family }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -72,15 +79,15 @@ jobs:
         run: |
           xcodebuild -project native/ios/LinguaFlow.xcodeproj -scheme LinguaFlow -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/linguaflow-release CODE_SIGNING_ALLOWED=NO build
           python3 native/ios/Tests/verify-release-resources.py /tmp/linguaflow-release/Build/Products/Release-iphoneos/LinguaFlow.app
-      - name: Real AVPlayer learning flow on iPhone and iPad simulators
+      - name: Real AVPlayer learning flow on selected simulator
         run: |
           xcrun simctl list devices available -j > /tmp/lf-devices.json
           python3 - <<'PY'
-          import json, subprocess
+          import json, os, subprocess
           devices = json.load(open('/tmp/lf-devices.json'))['devices']
           app = '/tmp/linguaflow-ios/Build/Products/Debug-iphonesimulator/LinguaFlow.app'
           failures = []
-          for family in ('iPhone','iPad'):
+          for family in (os.environ['LF_FAMILY'],):
               udid = None
               try:
                   device = next(d for runtime, items in reversed(list(devices.items())) if 'iOS' in runtime for d in items if d['name'].startswith(family) and d.get('isAvailable'))
@@ -127,7 +134,7 @@ jobs:
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: native-starter-screenshots-${{ github.sha }}
+          name: native-starter-screenshots-${{ github.sha }}-${{ matrix.family }}
           path: /tmp/lf-starter-screenshots/*.png
           if-no-files-found: ignore
           retention-days: 3
