@@ -4,6 +4,12 @@ Updated: 2026-12-21
 
 
 
+## Native iPhone/iPad first slice (2026-12-22; candidate branch only)
+
+- `work/ios-native-lesson` candidate `c667a970243a81c535549bc736ba92b93f43f571`, [CI 50991336462](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50991336462): Swift parser/alignment and JSON round-trip compiled and passed; Xcode 16.4 / iOS simulator SDK 18.5 built unsigned universal iOS simulator target successfully. iPhone/iPad smoke launch is still running at checkpoint. No physical device, interactive import/playback UI test, production archive or store approval yet.
+- SwiftUI + AVKit own native layout and local media with paired learner-supplied SRT/VTT, separate library records and saved sentences. No automatic translation or arbitrary links yet. [Native scope](native/ios/README.md). Follow candidate branch first; next exercise actual authored audio/video import, playback/reload and save/review on simulator; add authorized publisher/translation and native UI tests. Production target submission Dec 29 conditional, no purchase/signing or account changes.
+- Separate `work/mobile-pwa-launch` candidate `f30a8dba77f79d6c1698265d8400fd4813dddfa3`: 5 Chromium viewport and live NASA regression passed previous run; WebKit caption persistence remains blocking, new bounded retry/diagnostic CI 50991535216 pending. Neither candidate merged or deployed. Current main b6a2778 has both Vercel checks successful.
+
 ## Reviewed publisher article links (2026-12-21)
 
 - [Evidence and scope](docs/reports/PUBLISHER-PAGE-LINKS.md): paste five reviewed NASA article links (four distinct pages); shared Bennu page requires exact video choice. No arbitrary URL fetch or new provider. Reset stale choice/error, preserve YouTube link and local recovery.
