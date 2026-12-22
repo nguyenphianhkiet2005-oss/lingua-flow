@@ -4,6 +4,12 @@ Updated: 2026-12-21
 
 
 
+## Bounded technical sentence compositions (2026-12-21)
+
+- [Evidence and boundaries](docs/reports/BOUNDED-TECHNICAL-COMPOSITION.md): compose independent slots for modal negation/temporal clauses, DNS cache expiry, micrometer comparative and explicit a.m./p.m. clock contrast. No full-sentence lookup or new model. Actual 34 CPU rows (4 prior failures + 8 fresh in-scope compositions + 2 old regressions + 3 out-of-scope controls per model): strict selected primary 2/17 → 14/17, alternate 4/17 → 15/17; 14 after selections each are rules, not model gains. Of the new scoped 12, all match refs; fresh examples authored in scope, not blind holdout. Out-of-grammar DNS and other errors remain; source-only not correct.
+- Candidate `0024606e23a4578245ae9331475d81a708498412`, [CI 50963020272](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50963020272): 150/150 Node, lint, typegen/typecheck, build, diff check, seven Chromium scripts, actual CPU benchmark pass. New original WAV + authored SRT (not ASR) 4 fresh cue + tutor outputs match refs; actual replay paused 20.958007s, keyboard save and learner correction persisted on reload, neighbor isolation, mobile dark/desktop light/reduced motion, no downloads/external POST. Prior mixed-context sensor now structured full-sentence match, actual alternate draft still retains English unit, edit/reload works; actual live NASA publisher regressions pass with YouTube blocked. Prior main bbb0da8 both Vercel checks success; verify new deployment independently.
+- Next: arbitrary link-first and broad translation still incomplete; prioritize broader generalization or learner recovery outside finite slots, no new costs or rights changes.
+
 ## Model output integrity and actual live learner recovery (2026-12-21)
 
 - [Evidence and boundaries](docs/reports/MODEL-OUTPUT-INTEGRITY.md): isolated uppercase labels and abnormal repeated decoding now remain source-only instead of presenting invented translations. Exact learner annotations remain editable and persisted. Actual CPU 22 references: both models 2/11 strict each; primary 6 source-only, alternate 3; other outputs wrong/partial. Fresh negation, clock, measurement, DNS not strict passes. No new fluency claim.

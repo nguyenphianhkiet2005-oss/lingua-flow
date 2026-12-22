@@ -1,0 +1,14 @@
+BOUNDED_CLIP {"source":"The warning buzzer should not sound while the door is open.","reference":"Còi cảnh báo không nên kêu khi cửa đang mở.","shown":"Còi cảnh báo không nên kêu khi cửa đang mở.","actual":"Còi cảnh báo không nên kêu khi cửa đang mở."}
+BOUNDED_CLIP {"source":"The technician arrived at 12:08 a.m., not 12:48 p.m.","reference":"Kỹ thuật viên đã đến lúc 00:08, không phải 12:48.","shown":"Kỹ thuật viên đã đến lúc 00:08, không phải 12:48.","actual":"Kỹ thuật viên đã đến lúc 00:08, không phải 12:48."}
+BOUNDED_CLIP {"source":"The sensor does not detect particles smaller than 0.45 micrometers in the liquid.","reference":"Cảm biến không phát hiện các hạt nhỏ hơn 0,45 micromet trong chất lỏng.","shown":"Cảm biến không phát hiện các hạt nhỏ hơn 0,45 micromet trong chất lỏng.","actual":"Cảm biến không phát hiện các hạt nhỏ hơn 0,45 micromet trong chất lỏng."}
+BOUNDED_CLIP {"source":"The DNS resolver cached the answer until the entry expired.","reference":"Trình phân giải DNS đã lưu câu trả lời vào bộ nhớ đệm cho đến khi mục nhập hết hạn.","shown":"Trình phân giải DNS đã lưu câu trả lời vào bộ nhớ đệm cho đến khi mục nhập hết hạn.","actual":"Trình phân giải DNS đã lưu câu trả lời vào bộ nhớ đệm cho đến khi mục nhập hết hạn."}
+BOUNDED_CLIP_PLAYBACK {"paused":true,"time":20.958007}
+New original speech clip: bilingual structured answers, tutor agreement, keyboard save, real bounded playback and reload, no model download.
+BENNU_REPLAY_RELOAD {"replay":{"time":15.535637,"paused":true},"translatedElements":8,"externalPosts":0}
+MIXED_LIVE_RECOVERY {"replay":{"time":15.524891,"paused":true},"consents":2,"externalPosts":0,"reference":"Một máy là máy quang phổ vùng khả kiến và hồng ngoại gần OVIRS, còn máy kia là máy quang phổ hồng ngoại xa hơn OTES.","timedRows":16,"studyOnly":true}
+MIXED_AUTHORED_PRIMARY {"sentence":"The sensor detects particles smaller than 0.6 micrometers in the liquid.","reference":"Cảm biến phát hiện các hạt nhỏ hơn 0,6 micromet trong chất lỏng.","output":["Cảm biến phát hiện các hạt nhỏ hơn 0,6 micromet trong chất lỏng."],"alerts":[]}
+MIXED_AUTHORED_ALTERNATE {"sentence":"The sensor detects particles smaller than 0.6 micrometers in the liquid.","reference":"Cảm biến phát hiện các hạt nhỏ hơn 0,6 micromet trong chất lỏng.","actual":"Bộ cảm biến phát hiện các hạt nhỏ hơn 0,6 micrometer trong chất lỏng."}
+MIXED_AUTHORED_RELOAD {"bounds":[[0,3178],[3678,7439],[7939,10776]],"played":{"time":7.575114,"paused":true},"actual":"Bộ cảm biến phát hiện các hạt nhỏ hơn 0,6 micrometer trong chất lỏng.","externalPosts":0}
+JOINED_BROWSER actual unruled negation group: Đừng mở cửa cho đến khi tàu dừng lại.
+TECHNICAL_CLIP_PLAYBACK {"paused":true,"time":6.534824}
+New original speech clip: bilingual structured answers, tutor agreement, keyboard save, real bounded playback and reload, no model download.
