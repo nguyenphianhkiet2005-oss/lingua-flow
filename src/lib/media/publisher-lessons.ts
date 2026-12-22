@@ -11,7 +11,7 @@ const osirisInterviewPage = "https://science.nasa.gov/svs/osiris-rex-social-medi
 const osirisInterviewAssets = "https://assets.science.nasa.gov/content/dam/science/cds/svs/a010000/a013200/a013207/";
 
 // Two separate NASA/GSFC scientist interviews on the same publisher page.
-// Match by the exact YouTube ID, never by the shared article URL.
+// A shared article URL requires an explicit choice of the exact video ID.
 export const nasaBennuFirstSight = {
   videoId: "EI9vWvtl9lA",
   title: "OSIRIS-REx: Amy Simon on First Seeing Bennu",
@@ -65,4 +65,19 @@ export function findPublisherPlayback(videoId: string) {
 
 export function findPublisherLesson(videoId: string) {
   return publisherLessons.find((lesson) => lesson.videoId === videoId);
+}
+
+/** Recognize only reviewed publisher article URLs, never fetch a pasted URL. */
+export function findPublisherPageLessons(value: string) {
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== "https:" || url.username || url.password || url.port) return [];
+    const path = url.pathname.replace(/\/$/, "");
+    return publisherLessons.filter(lesson => {
+      const approved = new URL(lesson.sourceUrl);
+      return url.origin === approved.origin && path === approved.pathname.replace(/\/$/, "");
+    });
+  } catch {
+    return [];
+  }
 }

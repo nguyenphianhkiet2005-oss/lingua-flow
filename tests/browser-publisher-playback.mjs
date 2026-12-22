@@ -18,11 +18,35 @@ try {
   await page.goto(base + '/learn');
   await page.getByLabel('Ngôn ngữ học', {exact:true}).selectOption('English');
   await page.getByLabel('Ngôn ngữ giải thích').selectOption('Vietnamese');
-  await page.getByRole('textbox',{name:'YouTube video URL'}).fill('https://youtu.be/'+id);
+  const article = id === 'vUQAc0RYjzc'
+    ? 'https://science.nasa.gov/svs/how-nasa-unlocks-the-moons-mysteries/'
+    : 'https://science.nasa.gov/svs/osiris-rex-social-media-interviews/';
+  const input = page.getByRole('textbox',{name:'YouTube video URL'});
+  const requests = [];
+  page.on('request', request => {
+    if(new URL(request.url()).pathname === '/api/video-lesson') requests.push(request.url());
+  });
+  await input.fill('https://science.nasa.gov.evil.example/svs/osiris-rex-social-media-interviews/');
+  await page.getByRole('button',{name:'Bắt đầu học',exact:true}).click();
+  await page.getByRole('alert').filter({hasText:'Dán link video YouTube'}).waitFor();
+  assert.equal(requests.length,0);
+  await input.fill(article + '?utm_source=share');
+  const picker = page.getByLabel('Chọn video trên trang NASA');
+  if(id !== 'vUQAc0RYjzc') {
+    await page.getByRole('button',{name:'Bắt đầu học',exact:true}).click();
+    await page.getByRole('alert').filter({hasText:'Trang này có nhiều video'}).waitFor();
+    assert.equal(requests.length,0);
+    await picker.selectOption(id);
+    await input.fill('https://youtu.be/'+id);
+    await input.fill(article);
+    assert.equal(await picker.inputValue(),'');
+    await picker.selectOption(id);
+  } else assert.equal(await picker.count(),0);
   const captionResponse = page.waitForResponse(r => new URL(r.url()).pathname === '/api/video-lesson' && r.request().method() === 'GET');
   await page.getByRole('button',{name:'Bắt đầu học',exact:true}).click();
   const response = await captionResponse;
   assert.equal(response.status(),200);
+  assert.equal(new URL(response.url()).searchParams.get('id'),id);
   const {cues,language} = await response.json();
   assert.equal(language,'en');
   assert(cues.length > 3);
@@ -80,6 +104,15 @@ try {
   assert.equal(new URL(await video.getAttribute('src')).pathname.split('/').pop(),mediaFile);
   if(id !== 'vUQAc0RYjzc') console.log('LIVE_CUE_SAMPLE '+JSON.stringify({id,cue:cues[2].normalizedText,startMs:cues[2].startMs,endMs:cues[2].endMs}));
   console.log('LIVE publisher WebM: '+id+' NASA duration '+duration+'s; '+cues.length+' live cues; real time advanced to '+played+'s after selecting cue 3; switch back and reload passed at '+width+'px.');
+  const lessonUrl = page.url();
+  await page.goto(base+'/learn');
+  await page.route('**/api/video-lesson?*',route=>route.abort());
+  await page.getByRole('textbox',{name:'YouTube video URL'}).fill(article);
+  if(id !== 'vUQAc0RYjzc') await page.getByLabel('Chọn video trên trang NASA').selectOption(id);
+  await page.getByRole('button',{name:'Bắt đầu học',exact:true}).click();
+  await page.waitForURL(lessonUrl);
+  assert.equal(requests.length,1,'reopen same exact lesson without more requests');
+  console.log('LIVE publisher article link, exact ID selection and cached reopen passed: '+id);
   await page.close();
   }
 } finally { await browser.close(); }

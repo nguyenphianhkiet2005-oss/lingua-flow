@@ -12,7 +12,7 @@ import { PLAYLIST_SESSION_KEY, readPlaylistSession, selectPlaylistEntry, type Pl
 import YouTubePlaylistPicker from "./YouTubePlaylistPicker";
 import TranscriptPasteForm from "./TranscriptPasteForm";
 import { readSubtitleImport } from "../../lib/media/subtitle-import";
-import { findPublisherLesson, publisherLessons } from "../../lib/media/publisher-lessons";
+import { findPublisherLesson, findPublisherPageLessons, publisherLessons } from "../../lib/media/publisher-lessons";
 import type { SubtitleCue } from "../../lib/media/subtitles";
 import { resolveCaptionLanguage } from "../../lib/media/caption-language";
 import { buildLessonOverview } from "../../lib/media/lesson-overview";
@@ -41,6 +41,10 @@ const videoErrors: Record<string, string> = {
 
 const audioJobPrefix = "linguaflow:audio-job:";
 const audioJobChange = "linguaflow:audio-job-change";
+
+// A monotonic deadline belongs to the async preparation event, not to render.
+function audioPollDeadline() { return performance.now() + 180000; }
+function audioPollHasTime(deadline: number) { return performance.now() < deadline; }
 
 function readAudioJob(key: string) {
   try {
@@ -89,7 +93,11 @@ export default function LearningLibrary() {
   const playlistSession = readPlaylistSession(savedPlaylist);
   const playlistEntry = playlistSession?.entries.find(entry => entry.index === playlistSession.selectedIndex);
   const [pasteSelection, setPasteSelection] = useState<{ videoId: string; playlist?: PlaylistSession }>();
-  const directVideo = parseYouTubeUrl(youtubeUrl);
+  const [publisherChoiceId, setPublisherChoiceId] = useState("");
+  const publisherPageChoices = findPublisherPageLessons(youtubeUrl);
+  const selectedPublisher = publisherPageChoices.length === 1 ? publisherPageChoices[0]
+    : publisherPageChoices.find(lesson => lesson.videoId === publisherChoiceId);
+  const directVideo = parseYouTubeUrl(youtubeUrl) ?? (selectedPublisher ? parseYouTubeUrl(`https://youtu.be/${selectedPublisher.videoId}`) : null);
   const accompanyingPlaylist = parseYouTubeVideoPlaylistUrl(youtubeUrl);
   const [captionChoice, setCaptionChoice] = useState<CaptionChoice>();
   const captionChoiceRef = useRef<HTMLElement>(null);
@@ -164,14 +172,18 @@ export default function LearningLibrary() {
       setError("");
       return;
     }
-    void prepareYouTubeLesson(youtubeUrl);
+    if (publisherPageChoices.length > 1 && !selectedPublisher) {
+      setError("Trang này có nhiều video. Chọn đúng video bạn muốn học.");
+      return;
+    }
+    void prepareYouTubeLesson(selectedPublisher ? `https://youtu.be/${selectedPublisher.videoId}` : youtubeUrl);
   }
 
   async function prepareYouTubeLesson(url: string, playlist?: PlaylistSession) {
     if (preparingLessonRef.current) return;
     const parsed = parseYouTubeUrl(url);
     if (!parsed) {
-      setError("Dán một đường dẫn video YouTube hợp lệ.");
+      setError("Dán link video YouTube hoặc trang NASA có trong danh mục hỗ trợ.");
       return;
     }
     const publisher = findPublisherLesson(parsed.videoId);
@@ -236,9 +248,9 @@ export default function LearningLibrary() {
           result = audio;
         }
       }
-      const until = Date.now() + 180000;
+      const until = audioPollDeadline();
       if (response.status === 202) setPreparationMessage("AI đang nghe video để tạo phụ đề. Bài học sẽ tự mở khi sẵn sàng.");
-      while (response.status === 202 && result.job && Date.now() < until) {
+      while (response.status === 202 && result.job && audioPollHasTime(until)) {
         saveAudioJob(jobKey, result.job);
         await new Promise((resolve) => window.setTimeout(resolve, 3000));
         response = await checkAudioJob(result.job);
@@ -417,8 +429,23 @@ export default function LearningLibrary() {
         </header>
         <section className="learn-import-grid" aria-label="Create a lesson">
           <form className="learn-import-card learn-import-youtube" onSubmit={importYouTube}>
-            <div className="learn-import-icon"><Play size={20} /></div><div><span className="page-eyebrow">YOUTUBE</span><h2>Dán link video hoặc playlist để học</h2><p>LinguaFlow tìm phụ đề có sẵn rồi mở bài học.</p></div>
-            <label className="learn-url-field"><Search size={16} /><input value={youtubeUrl} onChange={(event) => { setCaptionChoice(undefined); setYoutubeUrl(event.target.value); setPlaylistId(null); setFailedVideoId(null); setFailedPlaylist(undefined); setPasteSelection(undefined); setAudioSelection(undefined); setOfferLocalVideo(false); setError(""); }} disabled={preparingLesson || readingSubtitles} placeholder="https://www.youtube.com/watch?v=..." aria-label="YouTube video URL" /></label>
+            <div className="learn-import-icon"><Play size={20} /></div><div><span className="page-eyebrow">YOUTUBE</span><h2>Dán link video hoặc playlist để học</h2><p>LinguaFlow tìm phụ đề có sẵn rồi mở bài học. Bạn cũng có thể dán link trang NASA trong danh mục bên dưới.</p></div>
+            <label className="learn-url-field"><Search size={16} /><input value={youtubeUrl} onChange={(event) => { setCaptionChoice(undefined); setYoutubeUrl(event.target.value); setPublisherChoiceId(""); setPlaylistId(null); setFailedVideoId(null); setFailedPlaylist(undefined); setPasteSelection(undefined); setAudioSelection(undefined); setOfferLocalVideo(false); setError(""); }} disabled={preparingLesson || readingSubtitles} placeholder="https://www.youtube.com/watch?v=..." aria-label="YouTube video URL" /></label>
+            {publisherPageChoices.length > 1 && (
+              <div className="playlist-video-select">
+                <label htmlFor="publisher-video-choice">Chọn video trên trang NASA</label>
+                <select id="publisher-video-choice" value={publisherChoiceId} disabled={preparingLesson || readingSubtitles}
+                  onChange={event => {
+                    setPublisherChoiceId(event.target.value);
+                    setCaptionChoice(undefined); setFailedVideoId(null); setFailedPlaylist(undefined);
+                    setPasteSelection(undefined); setAudioSelection(undefined); setOfferLocalVideo(false); setError("");
+                  }}>
+                  <option value="">Chọn một video</option>
+                  {publisherPageChoices.map(lesson => <option key={lesson.videoId} value={lesson.videoId}>{lesson.title}</option>)}
+                </select>
+              </div>
+            )}
+            {selectedPublisher && <p role="status">Nguồn NASA: {selectedPublisher.title}</p>}
             <button className="primary-button" type="submit" disabled={preparingLesson || readingSubtitles}><Play size={15} /> {preparingLesson ? "Đang chuẩn bị bài…" : "Bắt đầu học"}</button>
             {accompanyingPlaylist && !playlistId && <button className="secondary-button" type="button" disabled={preparingLesson || readingSubtitles} onClick={() => {
               setCaptionChoice(undefined); setFailedVideoId(null); setFailedPlaylist(undefined); setPasteSelection(undefined);
@@ -530,6 +557,8 @@ export default function LearningLibrary() {
             </label>
             <button type="button" className="secondary-button" disabled={preparingLesson || readingSubtitles}
               onClick={() => openPaste(failedVideoId, failedPlaylist)}>Dán bản chép lời thay cho tệp</button>
+            <button type="button" className="secondary-button" disabled={preparingLesson || readingSubtitles}
+              onClick={() => openLocalAudio(failedVideoId, failedPlaylist)}>Tạo phụ đề từ tệp của video này</button>
           </section>
         )}
         {pasteSelection && <TranscriptPasteForm key={pasteSelection.videoId + ":" + (pasteSelection.playlist?.selectedIndex ?? "direct")}

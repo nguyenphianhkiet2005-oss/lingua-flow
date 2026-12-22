@@ -4,6 +4,12 @@ Updated: 2026-12-21
 
 
 
+## Reviewed publisher article links (2026-12-21)
+
+- [Evidence and scope](docs/reports/PUBLISHER-PAGE-LINKS.md): paste five reviewed NASA article links (four distinct pages); shared Bennu page requires exact video choice. No arbitrary URL fetch or new provider. Reset stale choice/error, preserve YouTube link and local recovery.
+- Candidate `663ba6db841bae7223b0d03dad7fa2162e63f808`, [CI 50972363437](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50972363437): 151/151 Node, lint, typegen/typecheck, build, diff check and three Chromium scripts pass. Real NASA captions/WebM for three article-linked videos (82/6/16 cues), playback, bounded replay, reload and cached reopen; five YouTube-link publisher regressions; playlist fixture with live NASA captions. Prior main `da1b9f9` both Vercel checks success. New main requires independent deployment check. No arbitrary YouTube support or new translation quality claim.
+- Next: evaluate authorized publisher audio fallback with actual browser CORS/decode and local ASR; continue general translation recovery. No extra paid provider. 
+
 ## Bounded technical sentence compositions (2026-12-21)
 
 - [Evidence and boundaries](docs/reports/BOUNDED-TECHNICAL-COMPOSITION.md): compose independent slots for modal negation/temporal clauses, DNS cache expiry, micrometer comparative and explicit a.m./p.m. clock contrast. No full-sentence lookup or new model. Actual 34 CPU rows (4 prior failures + 8 fresh in-scope compositions + 2 old regressions + 3 out-of-scope controls per model): strict selected primary 2/17 → 14/17, alternate 4/17 → 15/17; 14 after selections each are rules, not model gains. Of the new scoped 12, all match refs; fresh examples authored in scope, not blind holdout. Out-of-grammar DNS and other errors remain; source-only not correct.

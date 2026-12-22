@@ -1,9 +1,15 @@
 # Master Development Status
 
-**Updated:** 2026-12-21 (bounded technical sentence compositions)
+**Updated:** 2026-12-21 (reviewed publisher article links)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
 
+
+## Reviewed publisher article links (2026-12-21)
+
+- [Evidence and scope](./reports/PUBLISHER-PAGE-LINKS.md): paste five reviewed NASA article links (four distinct pages); shared Bennu page requires exact video choice. No arbitrary URL fetch or new provider. Reset stale choice/error, preserve YouTube link and local recovery.
+- Candidate `663ba6db841bae7223b0d03dad7fa2162e63f808`, [CI 50972363437](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50972363437): 151/151 Node, lint, typegen/typecheck, build, diff check and three Chromium scripts pass. Real NASA captions/WebM for three article-linked videos (82/6/16 cues), playback, bounded replay, reload and cached reopen; five YouTube-link publisher regressions; playlist fixture with live NASA captions. Prior main `da1b9f9` both Vercel checks success. New main requires independent deployment check. No arbitrary YouTube support or new translation quality claim.
+- Next: evaluate authorized publisher audio fallback with actual browser CORS/decode and local ASR; continue general translation recovery. No extra paid provider. 
 
 ## Bounded technical sentence compositions (2026-12-21)
 

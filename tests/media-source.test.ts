@@ -5,7 +5,7 @@ import { adjacentSubtitleContext, buildCompleteSentenceContext } from "../src/li
 import { listeningCues } from "../src/lib/media/listening-practice.ts";
 import { readSubtitleImport } from "../src/lib/media/subtitle-import.ts";
 import { loadPublisherCaptions } from "../src/lib/media/publisher-captions.ts";
-import { findPublisherLesson, findPublisherPlayback, nasaBennuFirstSight, nasaBennuSpectrometers, nasaMoonLesson, publisherLessons } from "../src/lib/media/publisher-lessons.ts";
+import { findPublisherLesson, findPublisherPageLessons, findPublisherPlayback, nasaBennuFirstSight, nasaBennuSpectrometers, nasaMoonLesson, publisherLessons } from "../src/lib/media/publisher-lessons.ts";
 import { adjacentPlaylistEntry, matchesPlaylistLesson, readPlaylistSession, selectPlaylistEntry } from "../src/lib/media/playlist-session.ts";
 import { MAX_LOCAL_VIDEO_BYTES, parseYouTubePlaylistUrl, parseYouTubeVideoPlaylistUrl, parseYouTubeUrl, readYouTubePlaylistSelection, validateLocalVideoFile } from "../src/lib/media/source.ts";
 
@@ -247,4 +247,19 @@ test("caption language decisions never guess missing, unsupported or ambiguous t
   for (const tag of [undefined, null, "", "unknown", "pt-BR", "zh", "zh-MO", "en<script>", "constructor", 1]) {
     assert.equal(resolveCaptionLanguage(tag), undefined);
   }
+});
+
+test("publisher article links resolve only exact reviewed pages and retain shared video choices", () => {
+  assert.deepEqual(findPublisherPageLessons(nasaMoonLesson.sourceUrl).map(x => x.videoId), [nasaMoonLesson.videoId]);
+  assert.deepEqual(findPublisherPageLessons(nasaBennuFirstSight.sourceUrl.slice(0,-1) + "?utm_source=share#video").map(x => x.videoId),
+    [nasaBennuFirstSight.videoId, nasaBennuSpectrometers.videoId]);
+  for (const url of [
+    "https://science.nasa.gov/svs/unknown/",
+    "https://science.nasa.gov.evil.example/svs/osiris-rex-social-media-interviews/",
+    "http://science.nasa.gov/svs/osiris-rex-social-media-interviews/",
+    "https://user@science.nasa.gov/svs/osiris-rex-social-media-interviews/",
+    "https://science.nasa.gov:8443/svs/osiris-rex-social-media-interviews/",
+    nasaMoonLesson.sourceUrl + "other/",
+    nasaMoonLesson.captionsUrl,
+  ]) assert.deepEqual(findPublisherPageLessons(url), [], url);
 });
