@@ -64,7 +64,7 @@ try {
  const answer=editor.getByRole('textbox',{name:'Bản dịch bạn muốn lưu'});
  const actual=await answer.inputValue();
  console.log('MIXED_AUTHORED_ALTERNATE '+JSON.stringify({sentence,reference,actual}));
- assert.match(actual,/cảm biến phát hiện các hạt nhỏ hơn 0[.,]6 micromet trong chất lỏng/i);
+ assert.match(actual,/cảm biến phát hiện các hạt nhỏ hơn 0[.,]6 micromet(?:er|re)?s? trong chất lỏng/i);
  await editor.getByRole('button',{name:'Lưu bản dịch',exact:true}).click();
  await editor.getByText(/Bản dịch gợi ý từ mô hình · chưa xác minh · đã lưu/).waitFor();
  assert.equal(await rows.getByText(actual,{exact:false}).count(),0);
@@ -81,6 +81,15 @@ try {
  await tutor.locator('.tutor-translation').waitFor();assert.equal(await tutor.locator('.tutor-translation').innerText(),actual);
  assert.equal(await answer.inputValue(),actual);
  assert.equal(await rows.getByText(actual,{exact:false}).count(),0);
+ // Browser retained the measurement but used the English unit spelling.
+ // Store the learner's Vietnamese correction separately from model evidence.
+ await answer.fill(reference);
+ await editor.getByRole('button',{name:'Lưu bản dịch',exact:true}).click();
+ await editor.getByText(/Bản dịch do bạn nhập · đã lưu/).waitFor();
+ await page.reload();await rows.nth(1).click();await full.click();
+ await tutor.locator('.tutor-translation').waitFor();assert.equal(await tutor.locator('.tutor-translation').innerText(),reference);
+ assert.equal(await answer.inputValue(),reference);
+ assert.equal(await rows.getByText(reference,{exact:false}).count(),0);
  assert.equal(externalPosts,0);
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  console.log('MIXED_AUTHORED_RELOAD '+JSON.stringify({bounds,played,actual,externalPosts}));
