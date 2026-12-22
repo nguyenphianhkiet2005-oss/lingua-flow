@@ -92,6 +92,12 @@ jobs:
                   subprocess.run(['xcrun','simctl','terminate',udid,'org.linguaflow.candidate'],check=True)
                   command = ['xcodebuild','-project','native/ios/LinguaFlow.xcodeproj','-scheme','LinguaFlow','-configuration','Debug','-destination','platform=iOS Simulator,id='+udid,'-derivedDataPath','/tmp/linguaflow-ios','-parallel-testing-enabled','NO','CODE_SIGNING_ALLOWED=NO']
                   subprocess.run(command+['-only-testing:NativeLessonTests','test'],check=True)
+                  appearance = 'light' if family == 'iPhone' else 'dark'
+                  subprocess.run(['xcrun','simctl','ui',udid,'appearance',appearance],check=True)
+                  subprocess.run(command+['-only-testing:OfflineStarterUITests','test'],check=True)
+                  # Reset only this disposable simulator's test app before legacy seeded UI tests.
+                  subprocess.run(['xcrun','simctl','uninstall',udid,'org.linguaflow.candidate'],check=True)
+                  subprocess.run(['xcrun','simctl','install',udid,app],check=True)
                   # The isolated unit tests use their own temporary roots. Only a fresh, empty
                   # simulator app sandbox can be seeded for a real UI regression.
                   subprocess.run(['python3','native/ios/Tests/seed-ui-lesson.py',udid],check=True)

@@ -25,6 +25,8 @@ final class StudyModel: ObservableObject {
     private let root: URL
     private var seekGeneration = 0
     private var playAfterSeek = false
+    static let starterMediaName = "builtin-least-privilege-v1.mp4"
+    static let starterTitle = "Least privilege / Đặc quyền tối thiểu"
     private var record: URL { root.appendingPathComponent("lesson.json") }
     private func archive(_ lesson: Lesson) -> URL { root.appendingPathComponent(lesson.mediaName + ".json") }
     private func refreshLibrary() {
@@ -91,13 +93,67 @@ final class StudyModel: ObservableObject {
     }
 
     func open(_ value: Lesson) {
+        let url: URL
+        if value.mediaName == Self.starterMediaName {
+            guard let bundled = Bundle.main.url(forResource: "builtin-least-privilege-v1", withExtension: "mp4") else {
+                error = "Không tìm thấy video bài mẫu trong ứng dụng."
+                return
+            }
+            url = bundled
+        } else {
+            url = root.appendingPathComponent(value.mediaName)
+        }
         player.pause()
         lesson = value
         loop = nil
         active = nil
         lastSaved = -1
-        player.replaceCurrentItem(with: AVPlayerItem(url: root.appendingPathComponent(value.mediaName)))
+        player.replaceCurrentItem(with: AVPlayerItem(url: url))
         jump(to: max(0, value.position), autoplay: false)
+    }
+
+    // One stable archive for the bundled example. Play the read-only app asset
+    // directly; never copy it into, delete, or overwrite the user's media library.
+    func openStarterLesson() async throws {
+        guard !importing else { return }
+        importing = true
+        defer { importing = false }
+        let name = Self.starterMediaName
+        guard let media = Bundle.main.url(forResource: "builtin-least-privilege-v1", withExtension: "mp4"),
+              let en = Bundle.main.url(forResource: "builtin-least-privilege-v1-en", withExtension: "srt"),
+              let vi = Bundle.main.url(forResource: "builtin-least-privilege-v1-vi", withExtension: "srt") else {
+            throw ImportError.invalidMedia
+        }
+        if lesson?.mediaName == name { return }
+        let asset = AVURLAsset(url: media)
+        guard (try? await asset.load(.isPlayable)) == true,
+              let duration = try? await asset.load(.duration),
+              duration.seconds.isFinite, duration.seconds > 0 else { throw ImportError.invalidMedia }
+        let source = try CaptionParser.parse(Data(contentsOf: en))
+        let translated = try CaptionParser.parse(Data(contentsOf: vi))
+        guard CaptionParser.aligned(source, translated),
+              source.allSatisfy({ $0.end <= duration.seconds + 0.25 }),
+              translated.allSatisfy({ $0.end <= duration.seconds + 0.25 }) else { throw ImportError.misaligned }
+        pauseAndPersist()
+        guard error == nil else { return }
+        let initial = Lesson(mediaName: name, title: Self.starterTitle,
+                             english: source, vietnamese: translated, translationSource: "bundled-authored")
+        let destination = archive(initial)
+        let result: Lesson
+        if FileManager.default.fileExists(atPath: destination.path) {
+            // Existing progress and corrections must survive opening the sample again.
+            let saved = try JSONDecoder().decode(Lesson.self, from: Data(contentsOf: destination))
+            guard saved.mediaName == name, saved.english == source, saved.vietnamese == translated else {
+                throw ImportError.staleTranslation
+            }
+            result = saved
+        } else {
+            result = initial
+            try JSONEncoder().encode(result).write(to: destination, options: .atomic)
+        }
+        try JSONEncoder().encode(result).write(to: record, options: .atomic)
+        open(result)
+        refreshLibrary()
     }
 
     func importLesson(media: URL, title: String, english: [Cue], vietnamese: [Cue]) async throws {
@@ -241,7 +297,10 @@ struct StudyView: View {
                     ScrollView { VStack(alignment: .leading, spacing: 20) {
                         Text("Học bằng video của bạn").font(.largeTitle.bold())
                         Text("Chọn video hoặc audio bạn có quyền sử dụng và phụ đề tiếng Anh. Thêm phụ đề Việt cùng mốc nếu có; trên thiết bị hỗ trợ, bạn có thể thử dịch tại chỗ. Tệp được lưu trên thiết bị.")
-                        Button("Học bằng link YouTube") { model.pauseAndPersist(); showYouTube = true }.buttonStyle(.borderedProminent)
+                        starterButton
+                        Text("Bài mẫu có sẵn trong ứng dụng, không cần mạng. Phụ đề Anh–Việt được soạn sẵn.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                        Button("Học bằng link YouTube") { model.pauseAndPersist(); showYouTube = true }.buttonStyle(.bordered)
                         importControls
                     }.padding() }
                 }
@@ -260,6 +319,7 @@ struct StudyView: View {
                         Button("Ôn tập") { review = true }.accessibilityIdentifier("open-review")
                         Menu("Thư viện") {
                             ForEach(model.library, id: \.mediaName) { item in Button(item.title) { model.switchLesson(item) } }
+                            if !model.library.contains(where: { $0.mediaName == StudyModel.starterMediaName }) { starterButton }
                             Divider()
                             Button("Học bằng link YouTube") { model.pauseAndPersist(); showYouTube = true }
                             importControls
@@ -357,6 +417,20 @@ struct StudyView: View {
         }
     }
 
+    var starterButton: some View {
+        Button {
+            Task {
+                do { try await model.openStarterLesson() }
+                catch { model.error = error.localizedDescription }
+            }
+        } label: {
+            Label("Mở bài mẫu: Đặc quyền tối thiểu", systemImage: "play.rectangle")
+                .frame(minHeight: 44)
+        }.buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("open-starter-lesson")
+            .disabled(model.importing)
+    }
+
     var importControls: some View {
         Group {
             Button(media == nil ? "1. Chọn video / audio" : "✓ Video / audio") { kind = 0; picking = true }
@@ -422,6 +496,9 @@ struct StudyView: View {
                             kind = 3
                             picking = true
                         }.buttonStyle(.bordered).frame(minHeight: 44)
+                    } else if lesson.translationSource == "bundled-authored" {
+                        Text("Bài mẫu offline · Phụ đề song ngữ soạn sẵn")
+                            .font(.footnote).foregroundStyle(.secondary)
                     } else if lesson.translationSource == "apple-device" {
                         Text("Dịch tự động trên thiết bị — hãy đối chiếu với câu gốc.")
                             .font(.footnote).foregroundStyle(.secondary)

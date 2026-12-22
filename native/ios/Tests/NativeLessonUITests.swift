@@ -188,3 +188,71 @@ final class NativeLessonUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Chưa ghi nghĩa"].exists)
     }
 }
+
+final class OfflineStarterUITests: XCTestCase {
+    @MainActor
+    func testOneTapStarterAndWordReview() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        let start = app.buttons["open-starter-lesson"]
+        XCTAssertTrue(start.waitForExistence(timeout: 15))
+        start.tap()
+        let seek = app.buttons["seek-cue-1"]
+        XCTAssertTrue(seek.waitForExistence(timeout: 15))
+        let scroll = app.scrollViews["lesson-transcript"]
+        for _ in 0..<4 where !seek.isHittable { scroll.swipeUp() }
+        XCTAssertTrue(seek.isHittable)
+        seek.tap()
+        let active = app.staticTexts["active-caption"]
+        let caption = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "If someone only reads reports, give them read access, not admin access."), object: active)
+        XCTAssertEqual(XCTWaiter.wait(for: [caption], timeout: 8), .completed)
+        let lessonAttachment = XCTAttachment(screenshot: app.screenshot())
+        lessonAttachment.name = "Original offline starter bilingual lesson"
+        lessonAttachment.lifetime = .keepAlways
+        add(lessonAttachment)
+        let detail = app.buttons["detail-cue-1"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        detail.tap()
+        XCTAssertEqual(app.staticTexts["detail-translation"].label, "Nếu một người chỉ đọc báo cáo, hãy cấp quyền đọc, không cấp quyền quản trị.")
+        let repeatButton = app.buttons["detail-repeat"]
+        if !repeatButton.isHittable { app.swipeUp() }
+        repeatButton.tap()
+        let stop = app.buttons["stop-repeat"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        stop.tap()
+        for _ in 0..<3 where !detail.isHittable { scroll.swipeUp() }
+        detail.tap()
+        let words = app.buttons["cue-word-open"]
+        if !words.isHittable { app.swipeUp() }
+        words.tap()
+        let word = app.buttons["cue-word-someone"]
+        if !word.isHittable { app.swipeUp() }
+        XCTAssertTrue(word.waitForExistence(timeout: 5))
+        word.tap()
+        let save = app.buttons["cue-word-save"]
+        if !save.isHittable { app.swipeUp() }
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        save.tap()
+        XCTAssertEqual(save.label, "Cập nhật từ")
+        app.terminate()
+        app.launch()
+        let library = app.buttons["Thư viện"]
+        XCTAssertTrue(library.waitForExistence(timeout: 15))
+        library.tap()
+        let starter = app.buttons["Least privilege / Đặc quyền tối thiểu"]
+        XCTAssertTrue(starter.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons.matching(identifier: "Least privilege / Đặc quyền tối thiểu").count, 1)
+        starter.tap()
+        let review = app.buttons["open-review"]
+        XCTAssertTrue(review.waitForExistence(timeout: 5))
+        review.tap()
+        XCTAssertTrue(app.staticTexts["review-word-someone"].waitForExistence(timeout: 5))
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "Original offline starter word review"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        print("NATIVE_OFFLINE_STARTER_UI fresh start, bilingual caption, loop, word review and one library row")
+    }
+}

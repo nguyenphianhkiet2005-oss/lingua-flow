@@ -5,6 +5,44 @@ import Translation
 
 final class NativeLessonTests: XCTestCase {
     @MainActor
+    func testBundledStarterPlaysAndReopensWithoutDuplicate() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = StudyModel(root: root)
+        XCTAssertNil(model.lesson)
+        try await model.openStarterLesson()
+        let starter = try XCTUnwrap(model.lesson)
+        XCTAssertEqual(starter.mediaName, StudyModel.starterMediaName)
+        XCTAssertEqual(starter.translationSource, "bundled-authored")
+        XCTAssertEqual(starter.english.count, 3)
+        XCTAssertEqual(starter.vietnamese.count, 3)
+        XCTAssertEqual(starter.english[1].text, "If someone only reads reports, give them read access, not admin access.")
+        XCTAssertEqual(starter.translationText(for: starter.english[1]), "Nếu một người chỉ đọc báo cáo, hãy cấp quyền đọc, không cấp quyền quản trị.")
+        XCTAssertEqual(model.library.count, 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent(starter.mediaName).path))
+        try await waitUntil("bundled video ready") { model.player.currentItem?.status == .readyToPlay && !model.seeking }
+        let duration = try XCTUnwrap(model.player.currentItem).duration.seconds
+        XCTAssertGreaterThanOrEqual(duration, 15)
+        XCTAssertLessThanOrEqual(duration, 25)
+        let cue = starter.english[1]
+        model.rate = 1.5
+        model.seek(cue, repeatCue: true)
+        try await waitUntil("second authored cue follows video") { model.active == cue.id && model.player.currentTime().seconds > cue.start + 0.1 && model.player.rate > 0 }
+        try await waitUntil("second cue reaches end") { model.player.currentTime().seconds >= cue.end - 0.5 }
+        try await waitUntil("second cue repeats") { model.player.currentTime().seconds < cue.start + 0.8 && model.player.rate > 0 }
+        try model.setWordNote(mediaName: starter.mediaName, cue: cue, term: "access", expected: nil, meaning: "quyền truy cập")
+        model.pauseAndPersist()
+        let reopened = StudyModel(root: root)
+        try await reopened.openStarterLesson()
+        XCTAssertEqual(reopened.library.count, 1)
+        XCTAssertEqual(reopened.lesson?.wordNote(cue: cue, term: "access")?.meaning, "quyền truy cập")
+        XCTAssertEqual(reopened.lesson?.mediaName, starter.mediaName)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path).filter { $0.hasSuffix(".json") }.count, 2)
+        try await waitUntil("bundled video restored") { reopened.player.currentItem?.status == .readyToPlay && !reopened.seeking }
+        print("NATIVE_OFFLINE_STARTER actual duration=\(duration) saved word and stable library verified")
+    }
+
+    @MainActor
     func testOriginalSpeechImportPlaybackRepeatRestoreAndLibrary() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

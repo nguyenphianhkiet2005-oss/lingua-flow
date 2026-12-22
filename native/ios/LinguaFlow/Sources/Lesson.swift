@@ -109,6 +109,7 @@ extension EditableTranslations {
     func translationLabel(for cue: Cue) -> String {
         if translationEdits?[cue.id] != nil { return "Bản dịch do bạn chỉnh — chưa xác minh" }
         if translationText(for: cue) == nil { return "Chưa có bản dịch tiếng Việt" }
+        if translationSource == "bundled-authored" { return "Phụ đề soạn sẵn của LinguaFlow" }
         return translationSource == "apple-device" ? "Bản dịch tự động — có thể sai nghĩa" : "Phụ đề do người học cung cấp"
     }
     mutating func editTranslation(cue: Cue, expected: String?, text: String) throws {

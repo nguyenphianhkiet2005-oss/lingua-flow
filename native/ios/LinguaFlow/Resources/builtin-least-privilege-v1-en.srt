@@ -1,0 +1,11 @@
+1
+00:00:00,000 --> 00:00:02,742
+Give each account only the permissions it needs.
+
+2
+00:00:04,083 --> 00:00:09,255
+If someone only reads reports, give them read access, not admin access.
+
+3
+00:00:10,583 --> 00:00:13,646
+Remove temporary access when the task is done.
