@@ -333,8 +333,10 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
     }
     setSubtitleSaving(true);
     setSubtitleSaved(false);
+    let phase = "read";
     try {
     const result = parseSubtitleText(await file.text(), format);
+    phase = "persist";
     if (!result.cues.length) { setError("Tệp không có đoạn phụ đề hợp lệ; giữ nguyên bài hiện tại."); return; }
     if (lessonId) {
       await persistLessonRuntime(lessonId, { localVideo: localVideo ?? undefined, cues: result.cues });
@@ -353,8 +355,10 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
     setActiveCue(result.cues.length ? 0 : null);
     } catch (failure) {
       // Log only the exception type; never log user media or transcript content.
-      console.warn("Subtitle import storage failure", failure instanceof Error ? failure.name : "UnknownError");
-      setError("Không lưu được phụ đề trên thiết bị. Bài hiện tại được giữ nguyên; hãy thử nhập lại.");
+      console.warn("Subtitle import failure", phase, failure instanceof Error ? failure.name : "UnknownError");
+      setError(phase === "read"
+        ? "Không đọc được tệp phụ đề. Bài hiện tại được giữ nguyên; hãy chọn lại tệp."
+        : "Không lưu được phụ đề trên thiết bị. Bài hiện tại được giữ nguyên; hãy thử nhập lại.");
     } finally { setSubtitleSaving(false); }
   }
 
@@ -671,9 +675,9 @@ export default function MediaImportPanel({ onCueSelect, onStudyCue, onTranscript
         </label>}
         <label>{realLesson ? "Import subtitles" : "Subtitles"}
           <input type="file" accept=".srt,.vtt,text/vtt,application/x-subrip" disabled={transcriptionBusy || hasDraft || subtitleSaving} onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) void loadSubtitles(file);
-            event.currentTarget.value = "";
+            const input = event.currentTarget;
+            const file = input.files?.[0];
+            if (file) void loadSubtitles(file).finally(() => { input.value = ""; });
           }} />
         </label>
       </div>

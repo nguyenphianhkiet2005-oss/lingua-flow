@@ -102,11 +102,13 @@ export async function putStoreRecord<T extends StorageRecord>(
   const database = await openLinguaFlowDatabase();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, "readwrite");
-    try { transaction.objectStore(storeName).put(record); }
+    let request: IDBRequest;
+    try { request = transaction.objectStore(storeName).put(record); }
     catch (error) { database.close(); reject(error); return; }
+    let requestError: DOMException | null = null;
+    request.onerror = () => { requestError = request.error; };
     transaction.oncomplete = () => { database.close(); resolve(); };
-    transaction.onerror = () => { database.close(); reject(transaction.error ?? new Error("Unable to write " + storeName + ".")); };
-    transaction.onabort = () => { database.close(); reject(transaction.error ?? new Error("Unable to write " + storeName + ".")); };
+    transaction.onabort = () => { database.close(); reject(requestError ?? transaction.error ?? new DOMException("Storage transaction aborted.", "AbortError")); };
   });
 }
 

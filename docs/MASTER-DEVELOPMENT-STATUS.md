@@ -1,9 +1,15 @@
 # Master Development Status
 
-**Updated:** 2026-12-21 (reviewed publisher article links)
+**Updated:** 2026-12-22 (mobile storage candidate; verification pending)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Durable mobile local-media import candidate (2026-12-22)
 
+Previous candidate `f30a8db`, [CI 50991535216](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50991535216): 151 Node tests, lint, typecheck and production build passed; Chromium completed Android 360×800, iPhone 390×844, iPad portrait/landscape and desktop generated WAV + authored English SRT learning/replay/reload, plus real NASA publisher regressions (82/6/16 cues). WebKit iPhone reached learning but failed subtitle persistence; the original diagnostic was itself ambiguous (multiple retained main elements). This is not a physical device or standalone-install test.
+
+Candidate change: await the local media IndexedDB transaction before publishing the new lesson/index or routing, detach only files ≤16 MiB while their picker input remains alive; retain larger files as blobs. Reopen an existing linked file with memory-only URL refresh. Keep the subtitle picker alive until reading/persistence completes, report the failing stage and propagate request errors on transaction abort. Do not delete/overwrite old lessons, media or runtime; if index write fails after media commit the newly created record may remain unreferenced (not an atomic cross-store transaction). Added scoped two-write failure injection on the synthetic media fixture, no-navigation/index preservation checks, successful retry and stored-media check before the existing subtitle/replay/reload flow; fix diagnostic catch to avoid strict ambiguous locator.
+
+Local checks: test script syntax and TypeScript stripping of storage modules passed; isolated Node mocked-storage contract passed failure/retry/old data/hydration/duplicate/corrupt-index cases. Real Chromium/WebKit unavailable locally (browser executable missing); full Node/lint/typecheck/build and browser CI **pending for this change**. No evidence yet that this fixes the WebKit-specific exception. Next: inspect CI, fix first failing stage, do not merge on red. Native iOS branch `work/ios-native-lesson` remains separate; run 51095522925 portable contracts passed and unsigned simulator job rerun 157823452687 was queued at checkpoint. No signing, payment, store or new deployment claim. Native remains priority ahead of PWA; this independent PWA storage fix was prepared while waiting for the native runner.
 
 ## Reviewed publisher article links (2026-12-21)
 

@@ -44,6 +44,7 @@ export const initialLessons: LessonRecord[] = [
 ];
 
 const runtimeLessons = new Map<string, LessonRuntime>();
+const detachedMediaLimit = 16 * 1024 * 1024;
 
 export function readLessons(): LessonRecord[] {
   if (typeof window === "undefined") return initialLessons;
@@ -62,8 +63,43 @@ export function writeLessons(lessons: LessonRecord[]): void {
 }
 
 export function registerLessonRuntime(id: string, runtime: LessonRuntime): void {
-  runtimeLessons.set(id, runtime);
+  cacheLessonRuntime(id, runtime);
   void persistLessonRuntime(id, runtime, false).catch(() => undefined);
+}
+
+/** Refresh only the transient object URL when reopening an existing lesson. */
+export function cacheLessonRuntime(id: string, runtime: LessonRuntime): void {
+  runtimeLessons.set(id, runtime);
+}
+
+/** Snapshot small picker-backed files before clearing the picker or navigating.
+ * Keep large files as Blobs rather than allocating an unbounded memory copy. */
+export async function persistNewLocalLesson(lesson: LessonRecord, file: File): Promise<void> {
+  const readIndex = (): LessonRecord[] => {
+    const raw = window.localStorage.getItem(LESSONS_STORAGE_KEY);
+    if (raw === null) return initialLessons;
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) throw new Error("Invalid lesson index.");
+    return parsed as LessonRecord[];
+  };
+  if (readIndex().some(item => item.id === lesson.id) || await getStoreRecord("media_assets", `lesson-runtime:${lesson.id}`)) {
+    throw new Error("Lesson ID already exists.");
+  }
+  const blob = file.size <= detachedMediaLimit ? new Blob([await file.arrayBuffer()], { type: file.type }) : file;
+  const localVideo = { fileName: file.name, blob, objectUrl: URL.createObjectURL(blob) };
+  try {
+    await persistLessonRuntime(lesson.id, { localVideo }, false);
+    // Read the latest index after the asynchronous write. If indexing fails,
+    // leave the unreferenced record intact; do not delete or overwrite existing data.
+    const current = readIndex();
+    if (current.some(item => item.id === lesson.id)) throw new Error("Lesson ID already exists.");
+    writeLessons([lesson, ...current]);
+    cacheLessonRuntime(lesson.id, { localVideo });
+    window.dispatchEvent(new Event("linguaflow:storage"));
+  } catch (error) {
+    URL.revokeObjectURL(localVideo.objectUrl);
+    throw error;
+  }
 }
 
 /** Wait for IndexedDB transaction completion when an import must survive reload. */
@@ -85,7 +121,7 @@ export async function persistLessonRuntime(id: string, runtime: LessonRuntime, u
     // WebKit may reject file-backed media in an IndexedDB transaction. Retry only
     // small local files with a detached Blob; never allocate an unbounded buffer.
     const blob = record.blob;
-    if (!blob || blob.size > 16 * 1024 * 1024) throw error;
+    if (!blob || blob.size > detachedMediaLimit) throw error;
     const detached = new Blob([await blob.arrayBuffer()], { type: blob.type });
     await putStoreRecord("media_assets", { ...record, blob: detached });
   }
