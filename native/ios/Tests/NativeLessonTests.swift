@@ -97,8 +97,22 @@ final class NativeLessonTests: XCTestCase {
             XCTFail("Invalid media accepted")
         } catch ImportError.invalidMedia {}
         XCTAssertEqual(reopened.lesson?.mediaName, first.mediaName)
-        try await reopened.importLesson(media: media, title: "Another lesson", english: en, vietnamese: vi)
+        // Actual generated speech, different legal caption format: VTT header,
+        // editor NOTE containing an arrow, whitespace separators and voice tag.
+        let sourceSRT = try String(contentsOf: enFile, encoding: .utf8)
+        let sourceVTT = "WEBVTT - Original speech\n\nNOTE timing comment\n00:00.000 --> 00:01.000\nNot a cue\n\n" +
+            sourceSRT.replacingOccurrences(of: ",", with: ".")
+                .replacingOccurrences(of: en[0].text, with: "<v Narrator><i>" + en[0].text + "</i></v>")
+                .replacingOccurrences(of: "\n\n", with: "\n \t\n")
+        let vttCues = try CaptionParser.parse(Data(sourceVTT.utf8))
+        XCTAssertEqual(vttCues, en)
+        try await reopened.importLesson(media: media, title: "Another lesson", english: vttCues, vietnamese: vi)
         XCTAssertEqual(reopened.library.count, 2)
+        try await waitUntil("VTT media ready") { reopened.player.currentItem?.status == .readyToPlay && !reopened.seeking }
+        reopened.seek(vttCues[1])
+        try await waitUntil("VTT second cue follows actual media") { reopened.active == vttCues[1].id && reopened.player.rate > 0 }
+        XCTAssertEqual(reopened.lesson?.translationText(for: vttCues[1]), vi[1].text)
+        reopened.pauseAndPersist()
         XCTAssertTrue(reopened.lesson?.saved.isEmpty == true)
         let archived = try XCTUnwrap(reopened.library.first { $0.mediaName == first.mediaName })
         reopened.switchLesson(archived)

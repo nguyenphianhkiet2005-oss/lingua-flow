@@ -26,16 +26,56 @@ enum CaptionParser {
     static func parse(_ data: Data) throws -> [Cue] {
         guard data.count <= 2_000_000 else { throw ImportError.oversized }
         guard let decoded = String(data: data, encoding: .utf8) else { throw ImportError.invalidCaption }
-        let normalized = decoded.replacingOccurrences(of: "\u{FEFF}", with: "")
-            .replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+        // A BOM is allowed at the beginning, not inside learner caption text.
+        let input = decoded.hasPrefix("\u{FEFF}") ? String(decoded.dropFirst()) : decoded
+        let normalized = input.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+        var blocks: [[String]] = []
+        var block: [String] = []
+        for raw in normalized.components(separatedBy: "\n") {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty {
+                if !block.isEmpty { blocks.append(block); block = [] }
+            } else {
+                block.append(line)
+            }
+        }
+        if !block.isEmpty { blocks.append(block) }
+
+        let first = blocks.first?.first ?? ""
+        let webVTT = first == "WEBVTT" || first.hasPrefix("WEBVTT ") || first.hasPrefix("WEBVTT\t")
+        if webVTT {
+            // Segment timestamp maps require a media timeline conversion not
+            // supported by this file importer. Never silently use wrong times.
+            guard let header = blocks.first,
+                  !header.contains(where: { $0.contains("-->") || $0.uppercased().hasPrefix("X-TIMESTAMP-MAP") })
+            else { throw ImportError.invalidCaption }
+            blocks.removeFirst()
+        }
         var cues: [Cue] = []
-        for block in normalized.components(separatedBy: "\n\n") {
-            let lines = block.split(separator: "\n").map(String.init)
-            guard let index = lines.firstIndex(where: { $0.contains("-->") }) else { continue }
+        for lines in blocks {
+            guard let first = lines.first else { continue }
+            if webVTT && (first == "NOTE" || first.hasPrefix("NOTE ") || first.hasPrefix("NOTE\t")) { continue }
+            if webVTT && (first == "STYLE" || first == "REGION") {
+                guard cues.isEmpty else { throw ImportError.invalidCaption }
+                continue
+            }
+            // A timing line can be preceded by a single cue identifier. Reject
+            // missing separators/malformed later blocks rather than importing
+            // only a silently truncated subset of the file.
+            guard let index = lines.firstIndex(where: { $0.contains("-->") }), index <= 1 else {
+                throw ImportError.invalidCaption
+            }
+            for textLine in lines.dropFirst(index + 1) where textLine.contains("-->") {
+                let parts = textLine.components(separatedBy: "-->")
+                // WebVTT forbids an arrow in payload; SRT may contain a
+                // literal technical arrow, but not a second real timing line.
+                if webVTT || parts.contains(where: { time($0) != nil }) { throw ImportError.invalidCaption }
+            }
             let pair = lines[index].components(separatedBy: "-->")
             guard pair.count == 2, let start = time(pair[0]), let end = time(pair[1]), end > start,
                   start >= (cues.last?.start ?? 0) else { throw ImportError.invalidCaption }
-            let text = lines.dropFirst(index + 1).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+            let payload = lines.dropFirst(index + 1).joined(separator: " ")
+            let text = plainCaption(payload).trimmingCharacters(in: .whitespaces)
             guard !text.isEmpty else { throw ImportError.invalidCaption }
             cues.append(Cue(id: String(cues.count), start: start, end: end, text: text))
         }
@@ -43,10 +83,25 @@ enum CaptionParser {
         return cues
     }
 
+    private static func plainCaption(_ value: String) -> String {
+        // Recognized caption formatting only; preserve literal unknown angle
+        // bracket text and comparisons. Decode ampersand last, once.
+        let markup = #"</?(?:b|i|u|c(?:\.[^\s<>]+)*|v|lang|ruby|rt)(?:\s+[^<>]*)?>|<(?:\d{2,}:)?\d{2}:\d{2}\.\d{3}>"#
+        var text = value.replacingOccurrences(of: markup, with: "", options: [.regularExpression, .caseInsensitive])
+        for (entity, decoded) in [("&lt;", "<"), ("&gt;", ">"), ("&nbsp;", " "), ("&lrm;", "\u{200E}"),
+                                  ("&rlm;", "\u{200F}"), ("&amp;", "&")] {
+            text = text.replacingOccurrences(of: entity, with: decoded)
+        }
+        return text
+    }
+
     static func time(_ value: String) -> Double? {
         guard let token = value.split(whereSeparator: \.isWhitespace).first else { return nil }
-        let pieces = token.replacingOccurrences(of: ",", with: ".").split(separator: ":")
-        guard (2...3).contains(pieces.count), let seconds = Double(pieces.last!), seconds.isFinite,
+        let pieces = token.replacingOccurrences(of: ",", with: ".").split(separator: ":", omittingEmptySubsequences: false)
+        guard (2...3).contains(pieces.count),
+              let secondsToken = pieces.last,
+              String(secondsToken).range(of: #"^[0-9]{1,2}(?:\.[0-9]{1,3})?$"#, options: .regularExpression) != nil,
+              let seconds = Double(secondsToken), seconds.isFinite,
               seconds >= 0, seconds < 60, let minutes = Int(pieces[pieces.count - 2]),
               (0..<60).contains(minutes) else { return nil }
         let hours = pieces.count == 3 ? Int(pieces[0]) : 0
