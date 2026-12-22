@@ -2,7 +2,11 @@
 
 Updated: 2026-12-21
 
+## Native verification runner recovery (2026-12-22; candidate)
 
+- Main remains `b6a2778acd67c6e1b4a73cc61604339ea588d36b`; both Vercel status contexts success. Exact native candidate `ab2449b7fb2f108f2c2195e7c55686c355e64a70`: [CI 51095522925](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51095522925) portable contracts passed, original macOS job and its one rerun (157823452687) cancelled before steps. No simulator verdict on the portrait/link corrections. No changes to native user-facing source or test assertions in this checkpoint.
+- Switch the standard macOS runner from macos-26 to macos-15 (official [runner inventory](https://github.com/actions/runner-images/blob/main/images/macos/macos-15-arm64-Readme.md) lists Xcode 26 and iOS 26 simulator SDKs). Retain explicit Xcode >=26 requirement, unsigned device Release and simulator build; no new paid service. Both iPhone and iPad family checks now run even if one fails, each simulator is shut down and the job still fails overall. Mocked Python orchestration test passed: forced iPhone host-test failure still runs iPad UI and returns a failed status. This is workflow logic, not a simulator result.
+- Next: inspect new CI; fix concrete first native blocker and rerun. Only after native touch/link recovery passes, add original offline one-tap Least privilege lesson (three authored bilingual cues, original 15–25s speech/video; no translation-model credit), test fresh install/reopen/no duplicate and word notebook. PWA branch separately at `4d6a5af`, [CI 51110134150](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51110134150) Node/lint/typecheck/build, five Chromium profiles and three live NASA regressions pass; WebKit first iPhone failed retry navigation before subtitles. Native release priority preserved; neither branch merged or deployed, no physical-device/store claims.
 
 ## Native portrait touch and link correction recovery (2026-12-22; candidate)
 

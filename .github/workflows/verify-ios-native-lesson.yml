@@ -28,7 +28,7 @@ jobs:
           git diff --check HEAD^ HEAD
   unsigned-simulator:
     needs: portable-contracts
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -78,23 +78,33 @@ jobs:
           import json, subprocess
           devices = json.load(open('/tmp/lf-devices.json'))['devices']
           app = '/tmp/linguaflow-ios/Build/Products/Debug-iphonesimulator/LinguaFlow.app'
+          failures = []
           for family in ('iPhone','iPad'):
-              device = next(d for runtime, items in reversed(list(devices.items())) if 'iOS' in runtime for d in items if d['name'].startswith(family) and d.get('isAvailable'))
-              udid = device['udid']
-              print('SIMULATOR SMOKE',device['name'],udid,flush=True)
-              subprocess.run(['xcrun','simctl','boot',udid],check=True)
-              subprocess.run(['xcrun','simctl','bootstatus',udid,'-b'],check=True)
-              subprocess.run(['xcrun','simctl','install',udid,app],check=True)
-              subprocess.run(['xcrun','simctl','launch',udid,'org.linguaflow.candidate'],check=True)
-              subprocess.run(['xcrun','simctl','terminate',udid,'org.linguaflow.candidate'],check=True)
-              command = ['xcodebuild','-project','native/ios/LinguaFlow.xcodeproj','-scheme','LinguaFlow','-configuration','Debug','-destination','platform=iOS Simulator,id='+udid,'-derivedDataPath','/tmp/linguaflow-ios','-parallel-testing-enabled','NO','CODE_SIGNING_ALLOWED=NO']
-              subprocess.run(command+['-only-testing:NativeLessonTests','test'],check=True)
-              # The isolated unit tests use their own temporary roots. Only a fresh, empty
-              # simulator app sandbox can be seeded for a real UI regression.
-              subprocess.run(['python3','native/ios/Tests/seed-ui-lesson.py',udid],check=True)
-              appearance = 'light' if family == 'iPhone' else 'dark'
-              subprocess.run(['xcrun','simctl','ui',udid,'appearance',appearance],check=True)
-              print('NATIVE_UI_APPEARANCE',family,appearance,flush=True)
-              subprocess.run(command+['-only-testing:NativeLessonUITests','test'],check=True)
-              subprocess.run(['xcrun','simctl','shutdown',udid],check=True)
+              udid = None
+              try:
+                  device = next(d for runtime, items in reversed(list(devices.items())) if 'iOS' in runtime for d in items if d['name'].startswith(family) and d.get('isAvailable'))
+                  udid = device['udid']
+                  print('SIMULATOR SMOKE',device['name'],udid,flush=True)
+                  subprocess.run(['xcrun','simctl','boot',udid],check=True)
+                  subprocess.run(['xcrun','simctl','bootstatus',udid,'-b'],check=True)
+                  subprocess.run(['xcrun','simctl','install',udid,app],check=True)
+                  subprocess.run(['xcrun','simctl','launch',udid,'org.linguaflow.candidate'],check=True)
+                  subprocess.run(['xcrun','simctl','terminate',udid,'org.linguaflow.candidate'],check=True)
+                  command = ['xcodebuild','-project','native/ios/LinguaFlow.xcodeproj','-scheme','LinguaFlow','-configuration','Debug','-destination','platform=iOS Simulator,id='+udid,'-derivedDataPath','/tmp/linguaflow-ios','-parallel-testing-enabled','NO','CODE_SIGNING_ALLOWED=NO']
+                  subprocess.run(command+['-only-testing:NativeLessonTests','test'],check=True)
+                  # The isolated unit tests use their own temporary roots. Only a fresh, empty
+                  # simulator app sandbox can be seeded for a real UI regression.
+                  subprocess.run(['python3','native/ios/Tests/seed-ui-lesson.py',udid],check=True)
+                  appearance = 'light' if family == 'iPhone' else 'dark'
+                  subprocess.run(['xcrun','simctl','ui',udid,'appearance',appearance],check=True)
+                  print('NATIVE_UI_APPEARANCE',family,appearance,flush=True)
+                  subprocess.run(command+['-only-testing:NativeLessonUITests','test'],check=True)
+              except (subprocess.CalledProcessError, StopIteration) as error:
+                  print('NATIVE_FAMILY_FAILED', family, str(error), flush=True)
+                  failures.append(family)
+              finally:
+                  if udid:
+                      subprocess.run(['xcrun','simctl','shutdown',udid],check=False)
+          if failures:
+              raise SystemExit('Native simulator failures: '+', '.join(failures))
           PY
