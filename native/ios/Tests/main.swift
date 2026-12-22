@@ -129,3 +129,33 @@ precondition(editReload.current?.translationText(for: en[1]) == "Chờ đến s�
 precondition(editReload.current?.translationText(for: en[0]) == vi[0].text)
 precondition(editReload.current?.position == sourceOnly.position && editReload.current?.saved == sourceOnly.saved)
 print("Manual per-cue translation: partial, stale, echo, late full track, persistence passed")
+
+// Arbitrary authored captions, no dictionary or translations fabricated.
+precondition(WordTokens.terms(in: "Don't re-enter the sensor’s 7:05 reading; DON'T.") ==
+             ["don't", "re-enter", "the", "sensor's", "reading"])
+try editedLocal.setWordNote(cue: en[0], term: "router", expected: nil, meaning: "bộ định tuyến")
+let savedRouter = editedLocal.wordNote(cue: en[0], term: "router")
+precondition(savedRouter?.meaning == "bộ định tuyến")
+do {
+    try editedLocal.setWordNote(cue: en[0], term: "router", expected: nil, meaning: "stale")
+    fatalError("Overwrote a newer word note")
+} catch ImportError.staleTranslation {}
+do {
+    try editedLocal.setWordNote(cue: en[1], term: "router", expected: nil, meaning: "cross cue")
+    fatalError("Saved a term outside its caption")
+} catch ImportError.staleTranslation {}
+let wordsReload = try JSONDecoder().decode(Lesson.self, from: JSONEncoder().encode(editedLocal))
+precondition(wordsReload.wordNotes == editedLocal.wordNotes)
+try editedLocal.setWordNote(cue: en[0], term: "router", expected: savedRouter, meaning: nil)
+precondition(editedLocal.wordNotes?.isEmpty == true)
+try editShelf.setWordNote(videoID: ytID, cue: en[0], term: "router", expected: nil, meaning: "")
+let wordsShelfReload = try JSONDecoder().decode(YouTubeShelf.self, from: JSONEncoder().encode(editShelf))
+precondition(wordsShelfReload.current?.wordNotes?.first?.term == "router")
+precondition(wordsShelfReload.current?.wordNotes?.first?.meaning == "")
+precondition(wordsShelfReload.current?.translationText(for: en[1]) == editReload.current?.translationText(for: en[1]))
+try editShelf.open(separate.videoID)
+do {
+    try editShelf.setWordNote(videoID: ytID, cue: en[0], term: "router", expected: nil, meaning: "stale lesson")
+    fatalError("Saved a word to an inactive video")
+} catch ImportError.staleTranslation {}
+print("Contextual word notebook: tokenization, stale/cross-cue rejection, save/remove, legacy-compatible reload passed")

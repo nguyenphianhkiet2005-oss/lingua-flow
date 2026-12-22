@@ -2,6 +2,7 @@ import SwiftUI
 import AVKit
 import UniformTypeIdentifiers
 import Translation
+import UIKit
 
 @main
 struct LinguaFlowApp: App {
@@ -145,6 +146,12 @@ final class StudyModel: ObservableObject {
     func editTranslation(mediaName: String, cue: Cue, expected: String?, text: String) throws {
         guard var current = lesson, current.mediaName == mediaName else { throw ImportError.staleTranslation }
         try current.editTranslation(cue: cue, expected: expected, text: text)
+        try commitTranslation(current)
+    }
+
+    func setWordNote(mediaName: String, cue: Cue, term: String, expected: WordNote?, meaning: String?) throws {
+        guard var current = lesson, current.mediaName == mediaName else { throw ImportError.staleTranslation }
+        try current.setWordNote(cue: cue, term: term, expected: expected, meaning: meaning)
         try commitTranslation(current)
     }
 
@@ -298,6 +305,11 @@ struct StudyView: View {
                         .accessibilityIdentifier("detail-save").frame(minHeight: 44)
                     Button("Lặp câu") { model.seek(cue, repeatCue: true); selected = nil }
                         .accessibilityIdentifier("detail-repeat").frame(minHeight: 44)
+                    if let lesson = model.lesson {
+                        CueWordPanel(cue: cue, notes: lesson.wordNotes ?? []) { term, expected, meaning in
+                            try model.setWordNote(mediaName: lesson.mediaName, cue: cue, term: term, expected: expected, meaning: meaning)
+                        }.id(lesson.mediaName + ":" + cue.id)
+                    }
                     Button("Đóng") { selected = nil }.frame(minHeight: 44)
                   }.frame(maxWidth: .infinity, alignment: .leading).padding()
                 }.presentationDetents([.medium, .large])
@@ -316,6 +328,17 @@ struct StudyView: View {
                                 }
                             }
                             if lesson.saved.isEmpty { Text("Chưa có câu đã lưu.") }
+                            Section("Từ đã lưu") {
+                                if (lesson.wordNotes ?? []).isEmpty { Text("Chưa có từ đã lưu.") }
+                                ForEach(lesson.wordNotes ?? []) { note in
+                                    if let cue = lesson.english.first(where: { $0.id == note.cueID }) {
+                                        SavedWordRow(note: note, cue: cue, translation: lesson.translationText(for: cue)) {
+                                            review = false
+                                            model.seek(cue, repeatCue: true)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }.navigationTitle("Ôn câu đã lưu").toolbar { Button("Đóng") { review = false } }
                 }
@@ -536,6 +559,112 @@ struct CueTranslationEditor: View {
                 }.buttonStyle(.bordered).frame(minHeight: 44)
                     .accessibilityIdentifier("cue-translation-edit")
             }
+        }
+    }
+}
+
+
+struct CueWordPanel: View {
+    let cue: Cue
+    let notes: [WordNote]
+    let commit: (String, WordNote?, String?) throws -> Void
+    @State private var expanded = false
+    @State private var selectedTerm: String?
+    @State private var original: WordNote?
+    @State private var meaning = ""
+    @State private var error: String?
+    @State private var dictionaryOpen = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button(expanded ? "Ẩn từ trong câu" : "Tra và lưu từ") {
+                expanded.toggle()
+            }.buttonStyle(.bordered).frame(minHeight: 44)
+                .accessibilityIdentifier("cue-word-open")
+            if expanded {
+                let terms = WordTokens.terms(in: cue.text)
+                if terms.isEmpty { Text("Không có từ để tra.") }
+                ScrollView(.horizontal) {
+                    HStack {
+                        ForEach(terms, id: \.self) { term in
+                            Button(term) {
+                                selectedTerm = term
+                                original = notes.first { $0.cueID == cue.id && $0.term == term }
+                                meaning = original?.meaning ?? ""
+                                error = nil
+                            }.buttonStyle(.bordered).frame(minHeight: 44)
+                                .accessibilityIdentifier("cue-word-" + term)
+                        }
+                    }
+                }
+                if let term = selectedTerm {
+                    Text(term).font(.headline)
+                    Text("Ví dụ trong video: " + cue.text).font(.subheadline)
+                    Button("Tra từ điển hệ thống") {
+                        if UIReferenceLibraryViewController.dictionaryHasDefinition(forTerm: term) {
+                            dictionaryOpen = true
+                            error = nil
+                        } else {
+                            error = "Thiết bị chưa có định nghĩa cho từ này. Bạn có thể tự lưu nghĩa."
+                        }
+                    }.buttonStyle(.bordered).frame(minHeight: 44)
+                    Text("Ngôn ngữ và nội dung từ điển phụ thuộc vào thiết bị. Không phải bản dịch theo ngữ cảnh.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    TextField("Nghĩa / ghi chú tiếng Việt (tùy chọn)", text: $meaning, axis: .vertical)
+                        .textFieldStyle(.roundedBorder).accessibilityIdentifier("cue-word-meaning")
+                    if let error { Text(error).font(.footnote).foregroundStyle(.red) }
+                    HStack {
+                        Button(original == nil ? "Lưu từ" : "Cập nhật từ") {
+                            do {
+                                try commit(term, original, meaning)
+                                original = WordNote(cueID: cue.id, term: term, meaning: meaning.trimmingCharacters(in: .whitespacesAndNewlines))
+                                error = nil
+                            } catch { self.error = error.localizedDescription }
+                        }.buttonStyle(.borderedProminent).frame(minHeight: 44)
+                            .accessibilityIdentifier("cue-word-save")
+                        if original != nil {
+                            Button("Bỏ lưu") {
+                                do { try commit(term, original, nil); original = nil; meaning = ""; error = nil }
+                                catch { self.error = error.localizedDescription }
+                            }.buttonStyle(.bordered).frame(minHeight: 44)
+                        }
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $dictionaryOpen) {
+            if let term = selectedTerm {
+                NavigationStack {
+                    SystemWordDictionary(term: term)
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Đóng") { dictionaryOpen = false } } }
+                }
+            }
+        }
+    }
+}
+
+// Present the platform's reference UI only for the learner's chosen term.
+// No dictionary content is extracted, reproduced, or stored.
+struct SystemWordDictionary: UIViewControllerRepresentable {
+    let term: String
+    func makeUIViewController(context: Context) -> UIReferenceLibraryViewController {
+        UIReferenceLibraryViewController(term: term)
+    }
+    func updateUIViewController(_ uiViewController: UIReferenceLibraryViewController, context: Context) {}
+}
+
+struct SavedWordRow: View {
+    let note: WordNote
+    let cue: Cue
+    let translation: String?
+    let replay: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(note.term).font(.headline).accessibilityIdentifier("review-word-" + note.term)
+            Text(note.meaning.isEmpty ? "Chưa ghi nghĩa" : note.meaning)
+            Text(cue.text).font(.subheadline)
+            if let translation { Text(translation).foregroundStyle(.secondary) }
+            Button("Nghe lại câu") { replay() }.frame(minHeight: 44)
         }
     }
 }

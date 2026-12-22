@@ -142,4 +142,40 @@ final class NativeLessonUITests: XCTestCase {
         XCTAssertTrue(revised.waitForExistence(timeout: 5))
         XCTAssertTrue(revised.label.contains("2 m"))
     }
+
+    @MainActor
+    func testWordNotebookReviewAfterRelaunch() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        let detail = app.buttons["detail-cue-1"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 15))
+        if !detail.isHittable { app.swipeUp() }
+        detail.tap()
+        let open = app.buttons["cue-word-open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        if !open.isHittable { app.swipeUp() }
+        open.tap()
+        let word = app.buttons["cue-word-cable"]
+        if !word.isHittable { app.swipeUp() }
+        XCTAssertTrue(word.waitForExistence(timeout: 5))
+        word.tap()
+        // Save an unresolved word without fabricating a translation or invoking
+        // the system dictionary, whose data varies by simulator/device.
+        let save = app.buttons["cue-word-save"]
+        if !save.isHittable { app.swipeUp() }
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        save.tap()
+        XCTAssertEqual(save.label, "Cập nhật từ")
+        app.terminate()
+        app.launch()
+        let review = app.buttons["open-review"]
+        XCTAssertTrue(review.waitForExistence(timeout: 15))
+        review.tap()
+        let saved = app.staticTexts["review-word-cable"]
+        if !saved.isHittable { app.swipeUp() }
+        XCTAssertTrue(saved.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Chưa ghi nghĩa"].exists)
+    }
 }

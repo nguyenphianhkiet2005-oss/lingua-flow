@@ -42,13 +42,14 @@ enum YouTubeLink {
     }
 }
 
-struct YouTubeLesson: Codable, Equatable, EditableTranslations {
+struct YouTubeLesson: Codable, Equatable, EditableTranslations, WordNotebook {
     let videoID: String
     var english: [Cue] = []
     var vietnamese: [Cue] = []
     // Optional for existing source-only and imported-caption shelves.
     var translationSource: String? = nil
     var translationEdits: [String: String]? = nil
+    var wordNotes: [WordNote]? = nil
     var position: Double = 0
     var saved: Set<String> = []
     var watchURL: URL? { URL(string: "https://www.youtube.com/watch?v=" + videoID) }
@@ -94,6 +95,11 @@ struct YouTubeShelf: Codable {
     mutating func editTranslation(videoID: String, cue: Cue, expected: String?, text: String) throws {
         guard currentID == videoID, var next = lessons[videoID] else { throw ImportError.staleTranslation }
         try next.editTranslation(cue: cue, expected: expected, text: text)
+        lessons[videoID] = next
+    }
+    mutating func setWordNote(videoID: String, cue: Cue, term: String, expected: WordNote?, meaning: String?) throws {
+        guard currentID == videoID, var next = lessons[videoID] else { throw ImportError.staleTranslation }
+        try next.setWordNote(cue: cue, term: term, expected: expected, meaning: meaning)
         lessons[videoID] = next
     }
     var current: YouTubeLesson? { currentID.flatMap { lessons[$0] } }

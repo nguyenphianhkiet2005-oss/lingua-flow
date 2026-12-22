@@ -61,7 +61,7 @@ enum CaptionParser {
     }
 }
 
-struct Lesson: Codable, EditableTranslations {
+struct Lesson: Codable, EditableTranslations, WordNotebook {
     let mediaName: String
     let title: String
     let english: [Cue]
@@ -69,6 +69,7 @@ struct Lesson: Codable, EditableTranslations {
     // Optional for compatibility with previously saved native lessons.
     var translationSource: String? = nil
     var translationEdits: [String: String]? = nil
+    var wordNotes: [WordNote]? = nil
     var position: Double = 0
     var saved: Set<String> = []
 }
@@ -119,5 +120,49 @@ extension EditableTranslations {
         var edits = translationEdits ?? [:]
         edits[cue.id] = cleaned
         translationEdits = edits
+    }
+}
+
+// Preserve the actual caption context and timestamp; identical terms in different
+// cues remain distinct. Optional storage decodes all older native lesson files.
+struct WordNote: Codable, Equatable, Identifiable {
+    let cueID: String
+    let term: String
+    var meaning: String
+    var id: String { cueID + ":" + term }
+}
+
+enum WordTokens {
+    static func terms(in text: String) -> [String] {
+        // Letter sequences with inner apostrophes/hyphens; no timestamps or punctuation.
+        let regex = try! NSRegularExpression(pattern: #"\p{L}+(?:['’\-]\p{L}+)*"#)
+        var seen = Set<String>()
+        return regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match in
+            guard let range = Range(match.range, in: text) else { return nil }
+            let term = text[range].lowercased().replacingOccurrences(of: "’", with: "'")
+            return term.count <= 80 && seen.insert(term).inserted ? term : nil
+        }
+    }
+}
+
+protocol WordNotebook {
+    var english: [Cue] { get }
+    var wordNotes: [WordNote]? { get set }
+}
+extension WordNotebook {
+    func wordNote(cue: Cue, term: String) -> WordNote? {
+        wordNotes?.first { $0.cueID == cue.id && $0.term == term }
+    }
+    mutating func setWordNote(cue: Cue, term: String, expected: WordNote?, meaning: String?) throws {
+        guard english.contains(cue), WordTokens.terms(in: cue.text).contains(term),
+              wordNote(cue: cue, term: term) == expected else { throw ImportError.staleTranslation }
+        var next = wordNotes ?? []
+        next.removeAll { $0.cueID == cue.id && $0.term == term }
+        if let meaning {
+            let clean = meaning.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard clean.count <= 1000 else { throw ImportError.oversized }
+            next.append(WordNote(cueID: cue.id, term: term, meaning: clean))
+        }
+        wordNotes = next
     }
 }

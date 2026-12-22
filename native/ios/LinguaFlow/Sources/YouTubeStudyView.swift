@@ -318,7 +318,21 @@ struct YouTubeStudyView: View {
                         if let duration = player.sample?.duration, lesson.english.contains(where: { $0.end > duration + 0.25 }) {
                             Text("Phụ đề có mốc vượt quá thời lượng video. Hãy kiểm tra đúng phiên bản.").foregroundStyle(.orange)
                         }
-                        Toggle("Chỉ câu đã lưu", isOn: $savedOnly)
+                        Toggle("Ôn câu và từ đã lưu", isOn: $savedOnly)
+                        if savedOnly {
+                            Text("Từ đã lưu").font(.headline)
+                            if (lesson.wordNotes ?? []).isEmpty { Text("Chưa có từ đã lưu.") }
+                            ForEach(lesson.wordNotes ?? []) { note in
+                                if let cue = lesson.english.first(where: { $0.id == note.cueID }) {
+                                    SavedWordRow(note: note, cue: cue, translation: lesson.translationText(for: cue)) {
+                                        savedOnly = false
+                                        selection = cue
+                                        loop = nil
+                                        player.seek(cue.start)
+                                    }
+                                }
+                            }
+                        }
                         if selection != nil { Button("Theo dõi phụ đề") { selection = nil } }
                     }
                     ForEach(lesson.english.filter { !savedOnly || lesson.saved.contains($0.id) }) { cue in
@@ -350,6 +364,12 @@ struct YouTubeStudyView: View {
                                     }
                                     Button("Lặp câu") { loop = cue; player.seek(cue.start) }.disabled(!player.ready)
                                 }.buttonStyle(.bordered)
+                                CueWordPanel(cue: cue, notes: lesson.wordNotes ?? []) { term, expected, meaning in
+                                    guard activeID == lesson.videoID else { throw ImportError.staleTranslation }
+                                    var next = shelf
+                                    try next.setWordNote(videoID: lesson.videoID, cue: cue, term: term, expected: expected, meaning: meaning)
+                                    try persist(next)
+                                }.id(lesson.videoID + ":" + cue.id)
                             }
                         }.padding(10)
                             .background(lesson.active(at: player.sample?.time ?? -1)?.id == cue.id ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
