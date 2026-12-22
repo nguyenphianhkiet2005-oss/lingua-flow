@@ -33,7 +33,7 @@ for(const part of speech){const start=time;time+=Math.round(part.length/44.1);bo
 const stamp=ms=>"00:00:"+String(Math.floor(ms/1000)).padStart(2,"0")+","+String(ms%1000).padStart(3,"0");
 const srt=Buffer.from(lines.map((line,i)=>(i+1)+"\n"+stamp(bounds[i][0])+" --> "+stamp(bounds[i][1])+"\n"+line).join("\n\n"));
 async function noOverflow(page,label) {
-  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),label+" overflow");
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2 && (visualViewport?.scale!==1 || innerWidth<=visualViewport.width+2)),label+" overflow");
 }
 async function navCheck(page,mobile) {
   await noOverflow(page,"library");
@@ -61,6 +61,8 @@ async function navCheck(page,mobile) {
       return {target:info(el),nav:info(el.closest("aside")),main:info(document.querySelector(".product-main")),hit:info(pick),targetHit:el.contains(pick),stack:document.elementsFromPoint(x,y).slice(0,8).map(info),viewport:{width:innerWidth,height:innerHeight,scrollY,visual:visualViewport&&{width:visualViewport.width,height:visualViewport.height,offsetTop:visualViewport.offsetTop,scale:visualViewport.scale}}};
     });
     console.log("MOBILE_NAV_HIT "+JSON.stringify(hit));
+    await noOverflow(page,"settings");
+    assert(hit.nav.rect.bottom<=hit.viewport.visual.height+2,"bottom navigation must fit physical viewport");
     assert(hit.targetHit,"Visible navigation does not receive hit test on Settings");
     await learn.tap();await page.waitForURL("**/learn");
     assert.equal(await nav.getByRole("link",{name:"Học",exact:true}).getAttribute("aria-current"),"page");
