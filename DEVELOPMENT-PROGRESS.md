@@ -4,6 +4,12 @@ Updated: 2026-12-21
 
 
 
+## Optical translation guard and actual Bennu context audit (2026-12-21)
+
+- [Evidence and remaining blocker](docs/reports/BENNU-CONTEXT-AUDIT.md): actual CPU baseline and after for 3 regression + 5 fresh sentences across two models. Prevent the 0.8 micrometers → meters scale error and missing spectrometer/wavelength/encrypted backup meanings. 3 previously wrong primary outputs now source-only, not counted as correct. No new model or invented correction.
+- Candidate `19df2f1d27ae20fc5722e2130ca69db2808b56d7`, [CI 50935859269](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/50935859269): 142/142 Node, lint, typegen/typecheck, build, 3 Chromium, CPU audit. Real authored WAV/SRT, primary blocks two optical errors, actual optional M2M100 retains key meanings but needs Vietnamese terminology edit, manual reference saved, bounded playback and reload. Live NASA 16 cues: 6 source-only, 10 wrong/partial, zero strict passes; selected mixed-boundary cue has no full context, real replay paused 15.547534s, suggestions persisted after reload. Existing joined-cue regression passed, including desktop/mobile themes/reduced motion. No general bilingual accuracy claim.
+- Next: mixed-boundary study context, actual joined model output vs independent references, retain original timing/source-only and learner correction; handle acronym corruption/repetition using measured evidence. Prior main 19ea19f had both Vercel checks success. New deployment status to be checked independently.
+
 ## NASA Bennu link-to-listening flow and real SRT fallback (2026-12-21)
 
 - Extended exact publisher catalog from 3 to 5 videos; 2 Amy Simon interviews have distinct IDs/captions/WebM on the same official NASA page. Direct publisher playback now available for 3 exact videos; user explicitly switches player, no arbitrary source fetch/rehosting or new provider. [Provenance and evidence](docs/reports/BENNU-PUBLISHER.md). First CI second source 502; subsequent real probe showed official SRT one-digit hour/dot rejected by precheck, now accepted with valid timing signature.

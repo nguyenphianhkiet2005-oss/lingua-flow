@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { captionWork, joinedCaptionAnswers, joinedCaptionGroups, joinedCaptionWork, savedCaptionTranslations } from "../src/lib/media/caption-study.ts";
+import { modelSemanticWarning, preservesSubtitleFacts, correctKnownTranslation } from "../src/lib/ai/local-translation.ts";
 import type { SavedSentence } from "../src/app/lib/demoData.ts";
 
 const cues = [
@@ -64,4 +65,27 @@ test("model answer uses full source identity and pair; failed group does not req
  assert.deepEqual(joinedCaptionAnswers(groups,[],{[group.key]:{...model,targetLanguage:"French"}},"lesson","English","Vietnamese"),{});
  assert.deepEqual(joinedCaptionWork(parts,groups,{},{}),{pending:parts,covered:0,blocked:0});
  assert.deepEqual(joinedCaptionWork(parts,groups,{}, {[group.key]:group.text}),{pending:[],covered:0,blocked:2});
+});
+
+test("optical dimension keeps micrometer scale, signed quantity and rejected alternative",()=>{
+ const source="The filter removes particles larger than 0.8 micrometers.";
+ assert.equal(preservesSubtitleFacts(source,"Bộ lọc thải các hạt ra hơn 0,8 mét."),false);
+ for(const unit of ["micromet","micrômét","µm","μm","micrometers"]) assert.equal(preservesSubtitleFacts(source,"Bộ lọc loại bỏ các hạt lớn hơn 0,8 "+unit+"."),true,unit);
+ const contrast="The tolerance is 3.25 micrometres, not 32 micrometres.";
+ assert.equal(preservesSubtitleFacts(contrast,"Dung sai là 3,25 µm, không phải 32 µm."),true);
+ assert.equal(preservesSubtitleFacts(contrast,"Dung sai là 3,25 µm, không phải 32 mm."),false);
+ assert.equal(preservesSubtitleFacts(contrast,"Dung sai là 3,25 µm, và 32 µm."),false);
+ assert.equal(preservesSubtitleFacts("The offset is minus 2 micrometers.","Độ lệch là âm 2 micromet."),true);
+ assert.equal(preservesSubtitleFacts("The offset is minus 2 micrometers.","Độ lệch là 2 micromet."),false);
+ assert.equal(correctKnownTranslation(source,"Bộ lọc thải các hạt ra hơn 0,8 mét."),"Bộ lọc thải các hạt ra hơn 0,8 mét."); // no invented correction
+});
+test("observed optics and encrypted backup omissions are flagged, not mistaken for semantic approval",()=>{
+ const optics="The infrared spectrometer measures wavelengths, not the mass of the rocks.";
+ assert.match(modelSemanticWarning(optics,"đo mét kính, không phải khối lượng của đá.")??"",/spectrometer/);
+ assert.match(modelSemanticWarning(optics,"Máy quang phổ hồng ngoại đo, không phải khối lượng của đá.")??"",/wavelength/);
+ assert.equal(modelSemanticWarning(optics,"Máy quang phổ hồng ngoại đo bước sóng, chứ không đo khối lượng của đá."),undefined);
+ assert.equal(modelSemanticWarning("The spectrometers use a prism.","Các phổ kế sử dụng lăng kính."),undefined);
+ assert.match(modelSemanticWarning("The backup is encrypted even when the network is disconnected.","Hỗ trợ hỗ trợ ngay cả khi mạng bị ngắt.")??"",/encrypted backup/);
+ assert.equal(modelSemanticWarning("Encrypt the backup before moving it.","Mã hóa bản sao lưu trước khi di chuyển nó."),undefined);
+ assert.equal(modelSemanticWarning("The wedding backup plan is ready.","Phương án dự phòng cho đám cưới đã sẵn sàng."),undefined);
 });
