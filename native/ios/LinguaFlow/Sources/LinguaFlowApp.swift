@@ -433,10 +433,14 @@ struct StudyView: View {
                 } else {
                     ScrollView { VStack(alignment: .leading, spacing: 20) {
                         Text("Học bằng video của bạn").font(.largeTitle.bold())
-                        Text("Chọn video hoặc audio bạn có quyền sử dụng và nhập phụ đề Anh, hoặc thử tạo phụ đề tại chỗ cho clip ngắn. Thêm phụ đề Việt cùng mốc nếu có; trên thiết bị hỗ trợ, bạn có thể thử dịch tại chỗ. Tệp được lưu trên thiết bị.")
                         starterButton
                         Text("Bài mẫu có sẵn trong ứng dụng, không cần mạng. Phụ đề Anh–Việt được soạn sẵn.")
                             .font(.footnote).foregroundStyle(.secondary)
+                        if model.importing {
+                            ProgressView("Đang mở hoặc xử lý bài học…")
+                                .accessibilityIdentifier("local-import-progress")
+                        }
+                        Text("Chọn video hoặc audio bạn có quyền sử dụng và nhập phụ đề Anh, hoặc thử tạo phụ đề tại chỗ cho clip ngắn. Thêm phụ đề Việt cùng mốc nếu có; trên thiết bị hỗ trợ, bạn có thể thử dịch tại chỗ. Tệp được lưu trên thiết bị.")
                         Button("Học bằng link YouTube") { model.pauseAndPersist(); showYouTube = true }.buttonStyle(.bordered)
                         importControls
                     }.padding() }.accessibilityIdentifier("local-import-scroll")

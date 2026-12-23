@@ -214,12 +214,16 @@ final class OfflineStarterUITests: XCTestCase {
         app.launch()
         let start = app.buttons["open-starter-lesson"]
         XCTAssertTrue(start.waitForExistence(timeout: 15))
+        XCTAssertTrue(start.isHittable, "Starter must be reachable on first launch without scrolling")
         start.tap()
-        let seek = app.buttons["seek-cue-1"]
-        XCTAssertTrue(seek.waitForExistence(timeout: 15))
+        // Wait for the lesson itself, not for an offscreen LazyVStack row.
+        // A slow simulator import or an actual alert is distinguishable from a missing row.
         let scroll = app.scrollViews["lesson-transcript"]
+        let opened = scroll.waitForExistence(timeout: 30)
+        XCTAssertTrue(opened, "Starter did not open. UI: " + app.debugDescription)
+        let seek = app.buttons["seek-cue-1"]
         for _ in 0..<4 where !seek.isHittable { scroll.swipeUp() }
-        XCTAssertTrue(seek.isHittable)
+        XCTAssertTrue(seek.exists && seek.isHittable, "Second starter caption must be reachable. UI: " + app.debugDescription)
         let detail = app.buttons["detail-cue-1"]
         XCTAssertTrue(detail.waitForExistence(timeout: 5))
         XCTAssertTrue(detail.isHittable)
@@ -303,9 +307,9 @@ final class OfflineStarterUITests: XCTestCase {
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [landscapeReady], timeout: 12), .completed,
                        "App frame and toolbar must settle in landscape before capture")
-        XCTAssertTrue(seek.waitForExistence(timeout: 8))
+        XCTAssertTrue(scroll.waitForExistence(timeout: 8))
         for _ in 0..<4 where !seek.isHittable { scroll.swipeUp() }
-        XCTAssertTrue(seek.isHittable)
+        XCTAssertTrue(seek.exists && seek.isHittable, "Second starter caption must be reachable after rotation")
         XCTAssertTrue(detail.waitForExistence(timeout: 5))
         XCTAssertTrue(detail.isHittable)
         XCTAssertTrue(app.frame.insetBy(dx: -1, dy: -1).contains(detail.frame),
