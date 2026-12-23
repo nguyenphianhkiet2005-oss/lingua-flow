@@ -54,6 +54,20 @@ function studySeek(seconds) {
   if (videoID() === expectedVideo && Number.isFinite(seconds) && seconds >= 0)
     player.seekTo(seconds, true);
 }
+// Explicit learner controls only. seekTo by itself retains a paused state,
+// so starting a repeat must explicitly play. A paused study action must not
+// start playback, including when the video was previously ended or cued.
+function studyHold(seconds) {
+  if (videoID() !== expectedVideo || !Number.isFinite(seconds) || seconds < 0 || seconds > 86400) return;
+  player.pauseVideo();
+  player.seekTo(seconds, true);
+  player.pauseVideo();
+}
+function studyRepeat(seconds) {
+  if (videoID() !== expectedVideo || !Number.isFinite(seconds) || seconds < 0 || seconds > 86400) return;
+  player.seekTo(seconds, true);
+  player.playVideo();
+}
 function studyPause() { if (player?.pauseVideo) player.pauseVideo(); }
 function studyRate(rate) {
   if (videoID() === expectedVideo && player.getAvailablePlaybackRates()?.includes(rate))

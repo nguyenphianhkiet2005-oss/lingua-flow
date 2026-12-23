@@ -18,6 +18,7 @@ const player = {
   getPlayerState: () => 1,
   seekTo: (...args) => calls.push(["seek", ...args]),
   pauseVideo: () => calls.push(["pause"]),
+  playVideo: () => calls.push(["play"]),
   getAvailablePlaybackRates: () => [1, 1.25],
   setPlaybackRate: (...args) => calls.push(["rate", ...args]),
 };
@@ -44,11 +45,22 @@ context.studyRate(1.25);
 context.studyRate(0.75);
 context.studySeek(-1);
 assert.deepEqual(calls, [["seek",12,true],["rate",1.25]]);
+context.studyHold(10.02);
+assert.deepEqual(calls.slice(2), [["pause"],["seek",10.02,true],["pause"]]);
+context.studyRepeat(10);
+assert.deepEqual(calls.slice(5), [["seek",10,true],["play"]]);
+for (const invalid of [-1, NaN, Infinity, 86401]) {
+  context.studyHold(invalid);
+  context.studyRepeat(invalid);
+}
+assert.equal(calls.length, 7);
 changed = true;
 timer();
 context.studySeek(15);
 assert.equal(events.at(-1).event, "differentVideo");
-assert.equal(calls.length, 2);
+context.studyHold(15);
+context.studyRepeat(15);
+assert.equal(calls.length, 7);
 context.studyPause();
 assert.deepEqual(calls.at(-1), ["pause"]);
 config.events.onError({data:153});

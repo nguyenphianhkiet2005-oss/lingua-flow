@@ -2,6 +2,13 @@
 
 Updated: 2026-12-22
 
+## Native YouTube deliberate study and repeat bridge (23 December 2026 Eastern; candidate)
+
+- Main `db758c71f516c59bfd9d5fa5bf613eb55ba80e38` both Vercel contexts green. Exact `f32e5694e1a3c1083073fe4e5475daf115e9646c` [CI 51246852085](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51246852085): portable passed, iPad unsigned builds + 3 host + 1 fresh starter + 4 seeded UI tests passed; iPhone still in progress at 05:25 UTC. Inspected [iPad screenshot artifact 17629141586](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51246852085/artifacts/17629141586): actual portrait 2064x2752 lesson/review and normalized landscape 2752x2064, upright, dark appearance, bilingual row and review visible. Candidate evidence only; portrait short transcript leaves unused space. iPad device translation reports **unsupported** EN–VI; no model output, do not claim automatic translation.
+- Existing YouTube bridge used seek alone for repeat. Official IFrame reference (https://developers.google.com/youtube/iframe_api_reference, checked Dec 23) documents that seeking while paused remains paused. Add explicit learner-triggered repeat play and paused sentence study using documented controls only, repeat after ended when applicable, and guard samples/actions from an old/different video. No audio extraction or autoplay on initial load. YouTube seeks can land near keyframes, not guaranteed exact paused time.
+- Local Node official iframe bridge contract passed with mocked pause/seek/play order, wrong-video protection and invalid positions. No live/authenticated playback or device claim. New exact-head native checks required. Current simulator matrix is sequential; workflow branch concurrency queues new CI rather than overlapping previous run. Keep native branch checkpoint; if prior exact head is green, integrate those verified files with main without overwriting web changes, then continue this candidate.
+- Next: verify live permitted link and translation source/model when available; prior iPad evidence does not substitute for whole native validation. No expenditure, signing or listing.
+
 ## Native reachable sentence playback actions (22 December 2026 Eastern; candidate)
 
 - Main remains `db758c71f516c59bfd9d5fa5bf613eb55ba80e38`, both Vercel contexts green. Branch diverged 3 ahead/3 behind; retain main changes when integrating, no force update.
