@@ -3,6 +3,7 @@ import AVKit
 import UniformTypeIdentifiers
 import Translation
 import UIKit
+import Speech
 
 @main
 struct LinguaFlowApp: App {
@@ -156,7 +157,7 @@ final class StudyModel: ObservableObject {
         refreshLibrary()
     }
 
-    func importLesson(media: URL, title: String, english: [Cue], vietnamese: [Cue]) async throws {
+    func importLesson(media: URL, title: String, english: [Cue], vietnamese: [Cue], englishSource: String? = nil) async throws {
         guard !importing else { return }
         importing = true
         defer { importing = false }
@@ -173,11 +174,46 @@ final class StudyModel: ObservableObject {
         let dest = root.appendingPathComponent(name)
         try FileManager.default.copyItem(at: media, to: dest)
         let result = Lesson(mediaName: name, title: title,
-                            english: english, vietnamese: vietnamese)
+                            english: english, vietnamese: vietnamese, englishSource: englishSource)
         do { let data = try JSONEncoder().encode(result); try data.write(to: archive(result), options: .atomic); try data.write(to: record, options: .atomic) }
         catch { try? FileManager.default.removeItem(at: archive(result)); try? FileManager.default.removeItem(at: dest); throw error }
         open(result)
         refreshLibrary()
+    }
+
+    // Explicitly invoked for a learner-owned local file, never a stream.
+    func generateEnglish(media: URL) async throws -> [Cue] {
+        guard !importing else { throw SpeechCaptionError.unavailable }
+        importing = true
+        defer { importing = false }
+        let asset = AVURLAsset(url: media)
+        let duration = (try await asset.load(.duration)).seconds
+        guard duration.isFinite, duration > 0, duration <= 60 else { throw SpeechCaptionError.invalidDuration }
+        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US")),
+              recognizer.supportsOnDeviceRecognition else { throw SpeechCaptionError.unavailable }
+        let authorization: SFSpeechRecognizerAuthorizationStatus = await withCheckedContinuation { continuation in
+            SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
+        }
+        guard authorization == .authorized else { throw SpeechCaptionError.denied }
+        guard recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else { throw SpeechCaptionError.unavailable }
+        // Export only the selected local file's audio to a disposable app-owned URL.
+        let audio = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
+        defer { try? FileManager.default.removeItem(at: audio) }
+        guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A) else {
+            throw SpeechCaptionError.unavailable
+        }
+        exporter.outputURL = audio
+        exporter.outputFileType = .m4a
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            exporter.exportAsynchronously { continuation.resume() }
+        }
+        guard exporter.status == .completed else { throw exporter.error ?? SpeechCaptionError.unavailable }
+        let request = SFSpeechURLRecognitionRequest(url: audio)
+        request.requiresOnDeviceRecognition = true
+        request.shouldReportPartialResults = false
+        guard recognizer.supportsOnDeviceRecognition else { throw SpeechCaptionError.unavailable }
+        let words = try await LocalSpeechOperation().recognize(recognizer: recognizer, request: request)
+        return try SpeechCaptions.cues(words, mediaDuration: duration)
     }
 
     // The existing current-record pointer resolves the archive on relaunch.
@@ -273,6 +309,43 @@ final class StudyModel: ObservableObject {
     }
 }
 
+// Resolve completion only once; errors and timeout cannot publish partial cues.
+@MainActor
+private final class LocalSpeechOperation {
+    private var continuation: CheckedContinuation<[RecognizedWord], Error>?
+    private var recognition: SFSpeechRecognitionTask?
+    private var timeout: Task<Void, Never>?
+    func recognize(recognizer: SFSpeechRecognizer, request: SFSpeechURLRecognitionRequest) async throws -> [RecognizedWord] {
+        try await withCheckedThrowingContinuation { continuation in
+            self.continuation = continuation
+            recognition = recognizer.recognitionTask(with: request) { result, error in
+                Task { @MainActor in
+                    if let error { self.finish(.failure(error)) }
+                    else if let result, result.isFinal {
+                        let words = result.bestTranscription.segments.map {
+                            RecognizedWord(text: $0.substring, start: $0.timestamp, duration: $0.duration)
+                        }
+                        self.finish(.success(words))
+                    }
+                }
+            }
+            timeout = Task {
+                try? await Task.sleep(nanoseconds: 90_000_000_000)
+                if !Task.isCancelled { self.finish(.failure(SpeechCaptionError.timedOut)) }
+            }
+        }
+    }
+    private func finish(_ result: Result<[RecognizedWord], Error>) {
+        guard let continuation else { return }
+        self.continuation = nil
+        timeout?.cancel()
+        timeout = nil
+        recognition?.cancel()
+        recognition = nil
+        continuation.resume(with: result)
+    }
+}
+
 struct StudyView: View {
     @StateObject private var model = StudyModel()
     @Environment(\.scenePhase) private var phase
@@ -281,6 +354,7 @@ struct StudyView: View {
     @State private var media: URL?
     @State private var mediaTitle = ""
     @State private var english: [Cue] = []
+    @State private var generatedEnglish = false
     @State private var vietnamese: [Cue] = []
     @State private var attachToMedia: String?
     @State private var selected: Cue?
@@ -306,7 +380,7 @@ struct StudyView: View {
                 } else {
                     ScrollView { VStack(alignment: .leading, spacing: 20) {
                         Text("Học bằng video của bạn").font(.largeTitle.bold())
-                        Text("Chọn video hoặc audio bạn có quyền sử dụng và phụ đề tiếng Anh. Thêm phụ đề Việt cùng mốc nếu có; trên thiết bị hỗ trợ, bạn có thể thử dịch tại chỗ. Tệp được lưu trên thiết bị.")
+                        Text("Chọn video hoặc audio bạn có quyền sử dụng và nhập phụ đề Anh, hoặc thử tạo phụ đề tại chỗ cho clip ngắn. Thêm phụ đề Việt cùng mốc nếu có; trên thiết bị hỗ trợ, bạn có thể thử dịch tại chỗ. Tệp được lưu trên thiết bị.")
                         starterButton
                         Text("Bài mẫu có sẵn trong ứng dụng, không cần mạng. Phụ đề Anh–Việt được soạn sẵn.")
                             .font(.footnote).foregroundStyle(.secondary)
@@ -317,6 +391,9 @@ struct StudyView: View {
             }
             .padding(.horizontal, 12)
             .navigationTitle("LinguaFlow")
+            .overlay(alignment: .bottom) {
+                if model.importing && model.lesson != nil { ProgressView("Đang xử lý tệp…").padding().background(.regularMaterial, in: Capsule()) }
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -348,12 +425,13 @@ struct StudyView: View {
                         try FileManager.default.copyItem(at: url, to: temp)
                         if let old = media { try? FileManager.default.removeItem(at: old) }
                         media = temp
+                        english = []; vietnamese = []; generatedEnglish = false
                         mediaTitle = url.deletingPathExtension().lastPathComponent
                     } else {
                         let allowed = url.startAccessingSecurityScopedResource()
                         defer { if allowed { url.stopAccessingSecurityScopedResource() } }
                         let cues = try CaptionParser.parse(Data(contentsOf: url))
-                        if kind == 1 { english = cues }
+                        if kind == 1 { english = cues; vietnamese = []; generatedEnglish = false }
                         else if kind == 2 { vietnamese = cues }
                         else if let mediaName = attachToMedia {
                             try model.addProvidedTranslation(mediaName: mediaName, cues: cues)
@@ -467,13 +545,26 @@ struct StudyView: View {
         Group {
             Button(media == nil ? "1. Chọn video / audio" : "✓ Video / audio") { kind = 0; picking = true }
             Button(english.isEmpty ? "2. Chọn phụ đề tiếng Anh" : "✓ Phụ đề Anh") { kind = 1; picking = true }
+            if media != nil && english.isEmpty {
+                Button("Tạo phụ đề Anh tại chỗ (≤ 60 giây)") {
+                    guard let media else { return }
+                    Task {
+                        do {
+                            english = try await model.generateEnglish(media: media)
+                            generatedEnglish = true
+                        } catch { model.error = error.localizedDescription }
+                    }
+                }.accessibilityIdentifier("generate-local-english")
+                Text("Chỉ dùng tệp bạn được phép xử lý. Nhận dạng có thể sai; không gửi audio đi.")
+                    .font(.footnote)
+            }
             Button(vietnamese.isEmpty ? "3. Thêm phụ đề Việt (không bắt buộc)" : "✓ Phụ đề Việt") { kind = 2; picking = true }
             Button("Mở bài học") {
                 guard let media else { return }
                 Task {
                     do {
-                        try await model.importLesson(media: media, title: mediaTitle, english: english, vietnamese: vietnamese)
-                        try? FileManager.default.removeItem(at: media); self.media = nil; english = []; vietnamese = []
+                        try await model.importLesson(media: media, title: mediaTitle, english: english, vietnamese: vietnamese, englishSource: generatedEnglish ? "apple-on-device-speech" : nil)
+                        try? FileManager.default.removeItem(at: media); self.media = nil; english = []; vietnamese = []; generatedEnglish = false
                     } catch { model.error = error.localizedDescription }
                 }
             }.disabled(media == nil || english.isEmpty || model.importing)
@@ -489,6 +580,7 @@ struct StudyView: View {
                 .frame(height: max(1, videoHeight))
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel("Video học")
+            if lesson.englishSource == "apple-on-device-speech" { Text("Phụ đề Anh tự nhận dạng — có thể sai").font(.caption).foregroundStyle(.secondary) }
             if let cue = lesson.english.first(where: { $0.id == model.active }) {
                 // Keep a long or large-type caption from taking the entire transcript viewport.
                 ScrollView {
@@ -629,6 +721,9 @@ struct AppInformationView: View {
                 Section("Dữ liệu bài học") {
                     Text("Bạn chọn video, audio và phụ đề từ Tệp. LinguaFlow lưu bản sao và tiến độ trong vùng dữ liệu của ứng dụng trên thiết bị. Không cần tài khoản.")
                     Text("LinguaFlow không có máy chủ nhận nội dung bài học và không cài SDK quảng cáo hoặc phân tích riêng. Khi mở video YouTube, player chính thức kết nối với Google, có thể hiển thị quảng cáo và xử lý dữ liệu theo chính sách của Google. Tệp và bản sao lưu hệ thống tuân theo chính sách nhà cung cấp.")
+                }
+                Section("Nhận dạng giọng nói tại chỗ") {
+                    Text("Chỉ khi bạn chủ động yêu cầu và cấp quyền, LinguaFlow dùng nhận dạng tiếng Anh tại chỗ cho tệp tối đa 60 giây. Không dùng microphone, không gửi audio lên dịch vụ nhận dạng qua mạng. Nếu không hỗ trợ, hãy nhập SRT/VTT.")
                 }
                 Section("Dịch trên thiết bị") {
                     Text("Nếu bạn chủ động yêu cầu dịch và hệ thống hỗ trợ cặp ngôn ngữ, iOS có thể yêu cầu tải gói ngôn ngữ. Kết quả dịch tự động có thể sai và cần đối chiếu với câu gốc.")
@@ -795,3 +890,4 @@ struct SavedWordRow: View {
         }
     }
 }
+

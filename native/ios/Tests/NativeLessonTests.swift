@@ -1,6 +1,7 @@
 import XCTest
 import AVFoundation
 import Translation
+import Speech
 @testable import LinguaFlow
 
 final class NativeLessonTests: XCTestCase {
@@ -138,6 +139,33 @@ final class NativeLessonTests: XCTestCase {
     }
 
     @MainActor
+    func testLocalSpeechCapabilityAndGeneratedCaptionProvenance() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let media = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "original", withExtension: "wav", subdirectory: "GeneratedFixture"))
+        let model = StudyModel(root: root)
+        let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
+        // No request for simulator permissions in unattended CI. Actual output
+        // is evaluated only on a previously authorized, locally capable system.
+        if recognizer?.supportsOnDeviceRecognition == true, recognizer?.isAvailable == true,
+           SFSpeechRecognizer.authorizationStatus() == .authorized {
+            let actual = try await model.generateEnglish(media: media)
+            print("NATIVE_ASR_ACTUAL", actual.map { "\($0.start)-\($0.end) \($0.text)" })
+            XCTAssertFalse(actual.isEmpty)
+        } else {
+            print("NATIVE_ASR_NOT_VERIFIED local=\(recognizer?.supportsOnDeviceRecognition ?? false) auth=\(SFSpeechRecognizer.authorizationStatus().rawValue)")
+        }
+        let fixture = try SpeechCaptions.cues([RecognizedWord(text: "Do not disconnect.", start: 0.1, duration: 1)], mediaDuration: 3)
+        try await model.importLesson(media: media, title: "Generated provenance fixture", english: fixture,
+                                     vietnamese: [], englishSource: "apple-on-device-speech")
+        let restored = StudyModel(root: root)
+        XCTAssertEqual(restored.lesson?.english, fixture)
+        XCTAssertEqual(restored.lesson?.englishSource, "apple-on-device-speech")
+        XCTAssertTrue(restored.lesson?.vietnamese.isEmpty == true)
+        XCTAssertFalse(restored.importing)
+    }
+
+    @MainActor
     func testEnglishOnlyLessonCanGainTranslationWithoutLosingProgress() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -220,3 +248,4 @@ final class NativeLessonTests: XCTestCase {
         throw NSError(domain: "NativeLessonTests", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
     }
 }
+

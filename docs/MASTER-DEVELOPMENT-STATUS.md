@@ -3,6 +3,12 @@
 **Updated:** 2026-12-22 (mobile storage candidate; verification pending)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Authorized local speech recognition candidate (2026-12-23 Eastern)
+
+- Main `28aee8cc38dff7ba2830faf1dd31a73088a15859` contains verified native share-text parsing and both Vercel contexts now report success. Prior native branch tip was fully merged; resume the same branch from latest main, keeping desktop unchanged.
+- New candidate: explicit on-device English ASR for learner-selected local audio/video up to 60 seconds; export selected file audio to a temporary M4A, require device support and Speech Recognition authorization, require on-device recognition with no cloud fallback, accept only final timestamped segments, reject invalid timing, and provide SRT/VTT fallback. Store English source provenance and label generated captions as potentially inaccurate. Selecting different media clears previous draft captions to prevent accidental cross-video pairing. No YouTube audio extraction, microphone permission, or new service.
+- Regression: portable authored segment grouping/invalid timing/duration tests; hosted original speech test records actual output only when already authorized and locally supported (otherwise logs not verified); separately exercises generated-source metadata and reload using authored fixture. Source integrity checks locally passed; Swift/Xcode is absent here. Exact-head CI required before merging; real ASR output, EN–VI generation, physical devices and App Store submission still unverified. Apple documentation: https://developer.apple.com/documentation/speech/sfspeechrecognitionrequest/requiresondevicerecognition and https://developer.apple.com/documentation/Speech/SFSpeechRecognizer/supportsOnDeviceRecognition. Privacy draft updated; owner audit required.
+
 ## Verified native shared-link parsing integrated (2026-12-23 Eastern)
 
 - Exact `b5bfaa46aeb99e118a5b6981c0dbe29f8bf2f2f2` [CI 51286450434](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51286450434) completed successfully for portable contracts, iPhone and iPad; unsigned universal device release builds, simulator builds and real-media learning-flow steps succeeded. The three tested native source/test files are integrated with the verified branch as a merge parent. Prior main `bd51eef9ba56c9ec9758092c2ddc23ccf174cd15` had both Vercel contexts green; this merge needs its own deployment verification.

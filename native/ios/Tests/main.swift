@@ -218,3 +218,23 @@ do {
         catch YouTubeImportError.invalidLink { }
     }
 } catch { fatalError("Shared link validation failed: \(error)") }
+
+
+// Authored timestamp fixtures exercise grouping and rejection, not ASR accuracy.
+let recognized = try SpeechCaptions.cues([
+    RecognizedWord(text: "Do", start: 0.2, duration: 0.2),
+    RecognizedWord(text: "not", start: 0.4, duration: 0.2),
+    RecognizedWord(text: "restart.", start: 0.6, duration: 0.5),
+    RecognizedWord(text: "Wait", start: 2.0, duration: 0.4),
+    RecognizedWord(text: "here.", start: 2.4, duration: 0.4)
+], mediaDuration: 3)
+precondition(recognized.count == 2 && recognized[0].text == "Do not restart." && recognized[1].start == 2)
+for invalid in [RecognizedWord(text: "bad", start: .nan, duration: 1),
+                RecognizedWord(text: "bad", start: 1, duration: 0),
+                RecognizedWord(text: "bad", start: 2, duration: 2)] {
+    do { _ = try SpeechCaptions.cues([invalid], mediaDuration: 3); fatalError("Invalid speech timestamp accepted") }
+    catch SpeechCaptionError.invalidTiming {}
+}
+do { _ = try SpeechCaptions.cues([RecognizedWord(text: "Hi", start: 0, duration: 1)], mediaDuration: 61); fatalError("Oversize speech accepted") }
+catch SpeechCaptionError.invalidDuration {}
+print("Speech final-segment grouping / timing rejection passed (authored segments only)")
