@@ -388,7 +388,7 @@ struct StudyView: View {
                             .font(.footnote).foregroundStyle(.secondary)
                         Button("Học bằng link YouTube") { model.pauseAndPersist(); showYouTube = true }.buttonStyle(.bordered)
                         importControls
-                    }.padding() }
+                    }.padding() }.accessibilityIdentifier("local-import-scroll")
                 }
             }
             .padding(.horizontal, 12)
@@ -561,7 +561,11 @@ struct StudyView: View {
 
     var importControls: some View {
         Group {
-            Button(media == nil ? "1. Chọn video / audio" : "✓ Video / audio") { kind = 0; picking = true }
+            Button(media == nil ? "1. Chọn video / audio" : "✓ Đổi video / audio") { kind = 0; picking = true }
+            if media != nil {
+                Text(mediaTitle).font(.subheadline).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("selected-local-media")
+            }
             Button(english.isEmpty ? "2. Chọn phụ đề tiếng Anh" : "✓ Phụ đề Anh") { kind = 1; picking = true }
             if media != nil && english.isEmpty {
                 Button("Tạo phụ đề Anh tại chỗ (≤ 60 giây)") {

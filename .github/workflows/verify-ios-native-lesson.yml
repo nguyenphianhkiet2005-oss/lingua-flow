@@ -75,6 +75,7 @@ jobs:
         run: |
           xcodebuild -project native/ios/LinguaFlow.xcodeproj -scheme LinguaFlow -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/linguaflow-ios CODE_SIGNING_ALLOWED=NO build
           test -d /tmp/linguaflow-ios/Build/Products/Debug-iphonesimulator/LinguaFlow.app
+          python3 -c 'from pathlib import Path; assert b"--lf-ui-asr-original" in Path("/tmp/linguaflow-ios/Build/Products/Debug-iphonesimulator/LinguaFlow.app/LinguaFlow").read_bytes(), "Debug speech fixture selector missing"'
       - name: Unsigned universal device release build and bundle inspection
         run: |
           xcodebuild -project native/ios/LinguaFlow.xcodeproj -scheme LinguaFlow -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/linguaflow-release CODE_SIGNING_ALLOWED=NO build
@@ -102,6 +103,9 @@ jobs:
                   # Normal consent UI only: direct simctl speech permission grant
                   # was refused. Never edit TCC or bypass the permission system.
                   subprocess.run(command+['-only-testing:NativeLessonTests','test'],check=True)
+                  # Host tests run in an app process; start the consent probe from a clean sandbox.
+                  subprocess.run(['xcrun','simctl','uninstall',udid,'org.linguaflow.candidate'],check=True)
+                  subprocess.run(['xcrun','simctl','install',udid,app],check=True)
                   subprocess.run(command+['-only-testing:NativeLessonUITests/SpeechConsentUITests','test'],check=True)
                   # Only this disposable CI test app is reset; the following
                   # original starter evidence must be a fresh install.

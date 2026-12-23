@@ -42,6 +42,9 @@ pbx = (ios / "LinguaFlow.xcodeproj" / "project.pbxproj").read_text()
 assert pbx.count("ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;") == 2
 assert pbx.count("INFOPLIST_KEY_NSSpeechRecognitionUsageDescription =") == 2
 assert "NSMicrophoneUsageDescription" not in pbx
+assert pbx.count('SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DEBUG";') == 1
+assert re.search(r"A00000000000000000000070 = .*?name = Debug;.*?SWIFT_ACTIVE_COMPILATION_CONDITIONS", pbx)
+assert not re.search(r"[^\n]*name = Release;[^\n]*SWIFT_ACTIVE_COMPILATION_CONDITIONS[^\n]*DEBUG", pbx)
 for item in ("Assets.xcassets", "PrivacyInfo.xcprivacy"):
     ref = re.search(r"([A-F0-9]{24}) = \{isa = PBXFileReference;[^\n]*path = " + re.escape(item) + r";", pbx)
     assert ref, item
@@ -70,6 +73,8 @@ if len(sys.argv) == 2:
     assert plistlib.loads((bundle / "PrivacyInfo.xcprivacy").read_bytes()) == manifest
     plist = plistlib.loads((bundle / "Info.plist").read_bytes())
     assert plist["CFBundleIdentifier"] == "org.linguaflow.candidate"
+    executable = (bundle / plist["CFBundleExecutable"]).read_bytes()
+    assert b"--lf-ui-asr-original" not in executable, "Debug-only launch selector leaked into Release"
     assert plist["CFBundleSupportedPlatforms"] == ["iPhoneOS"]
     assert set(plist["UIDeviceFamily"]) == {1, 2}
     assert plist.get("CFBundleIcons"), "Compiled application icon missing"

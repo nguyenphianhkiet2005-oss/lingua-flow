@@ -338,10 +338,15 @@ final class SpeechConsentUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         app.launchArguments = ["--lf-ui-asr-original"]
         app.launch()
+        let scroll = app.scrollViews["local-import-scroll"]
+        XCTAssertTrue(scroll.waitForExistence(timeout: 15), "Expected fresh local-import page")
+        let selected = app.staticTexts["selected-local-media"]
+        for _ in 0..<5 where !selected.isHittable { scroll.swipeUp() }
+        XCTAssertTrue(selected.exists, "Debug original media was not staged. UI: " + app.debugDescription)
+        XCTAssertEqual(selected.label, "Original clip recognition test")
         let generate = app.buttons["generate-local-english"]
-        XCTAssertTrue(generate.waitForExistence(timeout: 15), "Original clip draft must exist without prepared captions")
-        for _ in 0..<5 where !generate.isHittable { app.swipeUp() }
-        XCTAssertTrue(generate.isHittable)
+        for _ in 0..<5 where !generate.isHittable { scroll.swipeUp() }
+        XCTAssertTrue(generate.isHittable, "Original clip draft must expose actual recognition button")
         let open = app.buttons["open-imported-lesson"]
         XCTAssertFalse(open.isEnabled, "No prepared English captions may be attached to the probe")
         generate.tap()
@@ -374,14 +379,14 @@ final class SpeechConsentUITests: XCTestCase {
             return
         }
         XCTAssertTrue(open.isEnabled, "Speech result or explicit error required")
-        for _ in 0..<5 where !open.isHittable { app.swipeUp() }
+        for _ in 0..<5 where !open.isHittable { scroll.swipeUp() }
         XCTAssertTrue(open.isHittable)
         open.tap()
         let provenance = app.staticTexts["asr-source-label"]
         XCTAssertTrue(provenance.waitForExistence(timeout: 20))
         let detail = app.buttons["detail-cue-0"]
-        let scroll = app.scrollViews["lesson-transcript"]
-        for _ in 0..<6 where !detail.isHittable { scroll.swipeUp() }
+        let transcript = app.scrollViews["lesson-transcript"]
+        for _ in 0..<6 where !detail.isHittable { transcript.swipeUp() }
         XCTAssertTrue(detail.isHittable)
         detail.tap()
         let actual = app.staticTexts["detail-source"].label

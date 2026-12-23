@@ -2,6 +2,14 @@
 
 Updated: 2026-12-22
 
+## Restore reachable native speech consent probe (2026-12-23 Eastern)
+
+- Main `cec93bc59541dcfdeb8403f921222e9becb12472` contains the earlier native regression-tested ASR candidate; both Vercel contexts now green. No web change in this follow-up.
+- Exact `09d4d5436f458770ca8d780a43197e358626ce3c` [CI 51355534364](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51355534364): portable passed; iPad canceled; iPhone failed before reaching consent, at “Original clip draft must exist without prepared captions”. Inspection found the hand-authored Xcode project had no explicit DEBUG compilation condition, so the test-only clip staging hook could be excluded even in Debug. Explicitly enable DEBUG solely for the app's Debug target; assert the selector is in the Debug binary and absent in the Release binary.
+- Add a visible selected local-media name and a clearer change-media button, with an identified import scroll container. UI test checks the actual staged filename and reaches the recognition button through the scroll container before requesting normal consent. Reset only the disposable CI sandbox after host tests; no simulator permission override.
+- Local checks passed: YAML and embedded Python syntax, positive/negative build-condition assertions (missing Debug and erroneous Release DEBUG both rejected). Full Xcode and real speech require CI.
+- Next exact-head simulator run must prove consent UI, actual source text if available (or explicit no-result/manual caption fallback), and existing starter/learning regressions. No verified machine ASR or EN–VI translation yet, no live arbitrary YouTube caption retrieval, no physical device or signed App Store build.
+
 ## Native speech consent via actual simulator UI (2026-12-23 Eastern)
 
 - Exact `a0f512a0474bc7c9e91eacf2f17c83849e76e712` [CI 51343372795](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51343372795) portable and iPad succeeded (4 host, 1 fresh starter, 4 seeded UI plus unsigned builds). The simulator rejected simctl speech-recognition grant: NSPOSIXErrorDomain code 1, Operation not permitted. Auth remains 0 and local capability true; no real ASR result. EN–VI system translation reports unsupported. iPhone still in progress; previous `d1c5afe` iPhone failed in SDK/portable setup without retrievable log, so do not treat either as fully verified.
