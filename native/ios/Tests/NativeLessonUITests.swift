@@ -328,3 +328,78 @@ final class OfflineStarterUITests: XCTestCase {
         return button.exists && button.isHittable && app.frame.insetBy(dx: -1, dy: -1).contains(button.frame)
     }
 }
+
+final class SpeechConsentUITests: XCTestCase {
+    @MainActor
+    func testOriginalClipThroughExplicitSpeechConsent() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCUIDevice.shared.orientation = .portrait
+        app.launchArguments = ["--lf-ui-asr-original"]
+        app.launch()
+        let generate = app.buttons["generate-local-english"]
+        XCTAssertTrue(generate.waitForExistence(timeout: 15), "Original clip draft must exist without prepared captions")
+        for _ in 0..<5 where !generate.isHittable { app.swipeUp() }
+        XCTAssertTrue(generate.isHittable)
+        let open = app.buttons["open-imported-lesson"]
+        XCTAssertFalse(open.isEnabled, "No prepared English captions may be attached to the probe")
+        generate.tap()
+        // Use the normal system consent dialog only. Never modify TCC or
+        // preauthorize a real user's device; CI operates a disposable simulator.
+        let permission = springboard.alerts.firstMatch
+        if permission.waitForExistence(timeout: 20) {
+            let prompt = permission.label + " " + permission.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
+            let normalized = prompt.lowercased()
+            XCTAssertTrue(normalized.contains("speech") || normalized.contains("giọng nói") || normalized.contains("nhận dạng"), prompt)
+            let allow = permission.buttons.matching(NSPredicate(format: "label == %@ OR label == %@ OR label == %@", "Allow", "OK", "Cho phép")).firstMatch
+            XCTAssertTrue(allow.exists, "Speech authorization prompt has no identified consent action")
+            allow.tap()
+            print("NATIVE_ASR_UI_CONSENT accepted normal system prompt")
+        } else {
+            print("NATIVE_ASR_UI_CONSENT no system prompt observed")
+        }
+        let error = app.alerts["LinguaFlow"]
+        let deadline = Date().addingTimeInterval(110)
+        while Date() < deadline && !error.exists && !open.isEnabled {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        }
+        if error.exists {
+            let message = error.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
+            print("NATIVE_ASR_UI_NOT_VERIFIED", message)
+            error.buttons["OK"].tap()
+            XCTAssertTrue(generate.exists)
+            XCTAssertFalse(open.isEnabled, "Failed ASR must not fabricate a lesson")
+            XCTAssertTrue(app.buttons["2. Chọn phụ đề tiếng Anh"].exists)
+            return
+        }
+        XCTAssertTrue(open.isEnabled, "Speech result or explicit error required")
+        for _ in 0..<5 where !open.isHittable { app.swipeUp() }
+        XCTAssertTrue(open.isHittable)
+        open.tap()
+        let provenance = app.staticTexts["asr-source-label"]
+        XCTAssertTrue(provenance.waitForExistence(timeout: 20))
+        let detail = app.buttons["detail-cue-0"]
+        let scroll = app.scrollViews["lesson-transcript"]
+        for _ in 0..<6 where !detail.isHittable { scroll.swipeUp() }
+        XCTAssertTrue(detail.isHittable)
+        detail.tap()
+        let actual = app.staticTexts["detail-source"].label
+        print("NATIVE_ASR_UI_ACTUAL first cue", actual)
+        XCTAssertFalse(actual.isEmpty)
+        XCTAssertFalse(app.staticTexts["detail-translation"].exists, "No Vietnamese translation was generated")
+        let study = app.buttons["detail-study"]
+        XCTAssertTrue(study.isHittable)
+        study.tap()
+        let active = app.staticTexts["active-caption"]
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", actual), object: active)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 10), .completed)
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(provenance.waitForExistence(timeout: 15))
+        let restored = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", actual), object: active)
+        XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 10), .completed)
+        print("NATIVE_ASR_UI_LEARNING_FLOW source-only actual caption and reload")
+    }
+}

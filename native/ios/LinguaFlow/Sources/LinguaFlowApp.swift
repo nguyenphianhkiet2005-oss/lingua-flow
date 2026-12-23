@@ -515,6 +515,22 @@ struct StudyView: View {
                 Button("OK", role: .cancel) { model.error = nil }
             } message: { Text(model.error ?? "") }
             .onChange(of: phase) { _, value in if value != .active { model.pauseAndPersist() } }
+            #if DEBUG
+            // UI automation selects the original bundled media as if it came
+            // from Files, without supplying captions or granting permissions.
+            // No launch argument or fixture selector is compiled into Release.
+            .onAppear {
+                guard ProcessInfo.processInfo.arguments.contains("--lf-ui-asr-original"),
+                      model.lesson == nil, media == nil,
+                      let original = Bundle.main.url(forResource: "builtin-least-privilege-v1", withExtension: "mp4") else { return }
+                do {
+                    let draft = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp4")
+                    try FileManager.default.copyItem(at: original, to: draft)
+                    media = draft
+                    mediaTitle = "Original clip recognition test"
+                } catch { model.error = error.localizedDescription }
+            }
+            #endif
         }
     }
 
@@ -569,7 +585,7 @@ struct StudyView: View {
                         try? FileManager.default.removeItem(at: media); self.media = nil; english = []; vietnamese = []; generatedEnglish = false
                     } catch { model.error = error.localizedDescription }
                 }
-            }.disabled(media == nil || english.isEmpty || model.importing)
+            }.accessibilityIdentifier("open-imported-lesson").disabled(media == nil || english.isEmpty || model.importing)
             if model.importing { ProgressView("Đang kiểm tra tệp…") }
         }
         .buttonStyle(.borderedProminent)
@@ -582,7 +598,7 @@ struct StudyView: View {
                 .frame(height: max(1, videoHeight))
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel("Video học")
-            if lesson.englishSource == "apple-on-device-speech" { Text("Phụ đề Anh tự nhận dạng — có thể sai").font(.caption).foregroundStyle(.secondary) }
+            if lesson.englishSource == "apple-on-device-speech" { Text("Phụ đề Anh tự nhận dạng — có thể sai").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("asr-source-label") }
             if let cue = lesson.english.first(where: { $0.id == model.active }) {
                 // Keep a long or large-type caption from taking the entire transcript viewport.
                 ScrollView {

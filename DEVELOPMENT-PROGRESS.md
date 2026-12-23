@@ -2,6 +2,12 @@
 
 Updated: 2026-12-22
 
+## Native speech consent via actual simulator UI (2026-12-23 Eastern)
+
+- Exact `a0f512a0474bc7c9e91eacf2f17c83849e76e712` [CI 51343372795](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51343372795) portable and iPad succeeded (4 host, 1 fresh starter, 4 seeded UI plus unsigned builds). The simulator rejected simctl speech-recognition grant: NSPOSIXErrorDomain code 1, Operation not permitted. Auth remains 0 and local capability true; no real ASR result. EN–VI system translation reports unsupported. iPhone still in progress; previous `d1c5afe` iPhone failed in SDK/portable setup without retrievable log, so do not treat either as fully verified.
+- Replace direct simulator permission mutation with a dedicated native UI regression. Debug-only launch argument stages the original rights-cleared bundled clip without any captions, then actual learner button requests system Speech Authorization. Accept only the identified speech consent prompt using ordinary UI; no TCC edits, bypass, microphone or cloud fallback. If the recognizer fails, assert no fake lesson and manual SRT fallback; if it succeeds, exercise source-only actual caption, paused seek and relaunch. Reset only the disposable CI app before fresh starter regression. No debug selector in Release.
+- Serialized CI; preserve main and existing web. Neither a passing error-path test nor an authored sample proves automatic ASR/translation. No physical-device, signing or App Store claim.
+
 ## Authorized original-audio probe — serialized CI candidate (2026-12-23 Eastern)
 
 - Exact `d1c5afeabca28f7454030455c8668a0081dfdc3f` [CI 51331767404](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51331767404) portable and iPad succeeded: unsigned device/simulator builds including speech-purpose bundle inspection, 4 host tests, 1 starter and 4 learning UI tests. Log: `NATIVE_ASR_NOT_VERIFIED local=true auth=0`, so there is no actual recognition output yet; iPhone still running. Main `28aee8cc38dff7ba2830faf1dd31a73088a15859` both Vercel contexts green.
