@@ -111,6 +111,9 @@ jobs:
                   except subprocess.CalledProcessError as error:
                       print('NATIVE_SCREENSHOT_EXPORT_FAILED', family, str(error), flush=True)
                       failures.append(family + ' screenshot export')
+                      # Keep only original named screenshots from the successful
+                      # UI run for visual diagnosis; do not promote them.
+                      subprocess.run(['python3','native/ios/Tests/export-starter-screenshots.py','--quarantine',attachments,'/tmp/lf-starter-screenshot-diagnostics',family],check=False)
                   # Reset only this disposable simulator's test app before legacy seeded UI tests.
                   subprocess.run(['xcrun','simctl','uninstall',udid,'org.linguaflow.candidate'],check=True)
                   subprocess.run(['xcrun','simctl','install',udid,app],check=True)
@@ -136,5 +139,13 @@ jobs:
         with:
           name: native-starter-screenshots-${{ github.sha }}-${{ matrix.family }}
           path: /tmp/lf-starter-screenshots/*.png
+          if-no-files-found: ignore
+          retention-days: 3
+      - name: Retain unverified screenshot diagnostics if export rejected
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: unverified-native-screenshot-diagnostics-${{ github.sha }}-${{ matrix.family }}
+          path: /tmp/lf-starter-screenshot-diagnostics/*.png
           if-no-files-found: ignore
           retention-days: 3

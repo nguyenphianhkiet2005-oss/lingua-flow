@@ -237,7 +237,16 @@ final class StudyModel: ObservableObject {
         jump(to: cue.start, autoplay: true)
     }
 
-    private func jump(to seconds: Double, autoplay: Bool) {
+    // Read a sentence without racing the next caption or resuming playback.
+    // Seek just inside the cue so time-base rounding cannot select the prior
+    // cue at a shared boundary; preserve the exact actual paused position.
+    func study(_ cue: Cue) {
+        guard lesson?.english.contains(cue) == true else { return }
+        loop = nil
+        jump(to: cue.start + min(0.02, (cue.end - cue.start) / 2), autoplay: false, persistOnArrival: true)
+    }
+
+    private func jump(to seconds: Double, autoplay: Bool, persistOnArrival: Bool = false) {
         seekGeneration += 1
         let generation = seekGeneration
         seeking = true
@@ -250,6 +259,7 @@ final class StudyModel: ObservableObject {
                 guard finished else { return }
                 self.tick(self.player.currentTime().seconds)
                 if self.playAfterSeek { self.player.rate = self.rate }
+                else if persistOnArrival { self.pauseAndPersist() }
             }
         }
     }
@@ -356,7 +366,17 @@ struct StudyView: View {
                 AppInformationView()
             }
             .sheet(item: $selected) { cue in
-                ScrollView {
+                VStack(spacing: 0) {
+                    // Playback actions remain reachable even on a floating iPad
+                    // sheet, with long captions or while the editor is scrolled.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) { sentencePlaybackActions(cue) }
+                        VStack(spacing: 4) { sentencePlaybackActions(cue) }
+                    }
+                    .padding(.horizontal)
+                    .padding(.top, 12)
+                    Divider()
+                    ScrollView {
                   VStack(alignment: .leading, spacing: 16) {
                     Text(cue.text).font(.title2.bold()).accessibilityIdentifier("detail-source")
                     if let lesson = model.lesson {
@@ -370,8 +390,6 @@ struct StudyView: View {
                     }
                     Button(model.lesson?.saved.contains(cue.id) == true ? "Bỏ lưu câu" : "Lưu câu") { model.save(cue) }
                         .accessibilityIdentifier("detail-save").frame(minHeight: 44)
-                    Button("Lặp câu") { model.seek(cue, repeatCue: true); selected = nil }
-                        .accessibilityIdentifier("detail-repeat").frame(minHeight: 44)
                     if let lesson = model.lesson {
                         CueWordPanel(cue: cue, notes: lesson.wordNotes ?? []) { term, expected, meaning in
                             try model.setWordNote(mediaName: lesson.mediaName, cue: cue, term: term, expected: expected, meaning: meaning)
@@ -379,6 +397,7 @@ struct StudyView: View {
                     }
                     Button("Đóng") { selected = nil }.frame(minHeight: 44)
                   }.frame(maxWidth: .infinity, alignment: .leading).padding()
+                    }.accessibilityIdentifier("detail-scroll")
                 }.presentationDetents([.medium, .large])
             }
             .sheet(isPresented: $review) {
@@ -415,6 +434,17 @@ struct StudyView: View {
             } message: { Text(model.error ?? "") }
             .onChange(of: phase) { _, value in if value != .active { model.pauseAndPersist() } }
         }
+    }
+
+    @ViewBuilder
+    private func sentencePlaybackActions(_ cue: Cue) -> some View {
+        Button("Dừng tại câu này") { model.study(cue); selected = nil }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("detail-study").frame(minHeight: 44)
+            .accessibilityHint("Dừng video ở đầu câu để đọc phụ đề Anh–Việt theo nhịp của bạn.")
+        Button("Lặp câu") { model.seek(cue, repeatCue: true); selected = nil }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("detail-repeat").frame(minHeight: 44)
     }
 
     var starterButton: some View {

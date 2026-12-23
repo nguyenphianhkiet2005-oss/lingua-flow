@@ -25,20 +25,37 @@ final class NativeLessonTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(duration, 15)
         XCTAssertLessThanOrEqual(duration, 25)
         let cue = starter.english[1]
+        model.study(cue)
+        try await waitUntil("paused second cue follows real media") {
+            !model.seeking && model.active == cue.id && model.player.rate == 0
+        }
+        let studyPosition = model.player.currentTime().seconds
+        XCTAssertEqual(studyPosition, cue.start, accuracy: 0.12)
+        try await Task.sleep(nanoseconds: 600_000_000)
+        XCTAssertEqual(model.player.currentTime().seconds, studyPosition, accuracy: 0.05)
+        XCTAssertEqual(model.lesson?.translationText(for: cue), starter.vietnamese[1].text)
+        XCTAssertNil(model.loop)
         model.rate = 1.5
         model.seek(cue, repeatCue: true)
         try await waitUntil("second authored cue follows video") { model.active == cue.id && model.player.currentTime().seconds > cue.start + 0.1 && model.player.rate > 0 }
         try await waitUntil("second cue reaches end") { model.player.currentTime().seconds >= cue.end - 0.5 }
         try await waitUntil("second cue repeats") { model.player.currentTime().seconds < cue.start + 0.8 && model.player.rate > 0 }
         try model.setWordNote(mediaName: starter.mediaName, cue: cue, term: "access", expected: nil, meaning: "quyền truy cập")
-        model.pauseAndPersist()
+        model.study(cue)
+        try await waitUntil("study cancels active looping playback") {
+            !model.seeking && model.active == cue.id && model.player.rate == 0 && model.loop == nil
+        }
         let reopened = StudyModel(root: root)
         try await reopened.openStarterLesson()
         XCTAssertEqual(reopened.library.count, 1)
         XCTAssertEqual(reopened.lesson?.wordNote(cue: cue, term: "access")?.meaning, "quyền truy cập")
         XCTAssertEqual(reopened.lesson?.mediaName, starter.mediaName)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path).filter { $0.hasSuffix(".json") }.count, 2)
-        try await waitUntil("bundled video restored") { reopened.player.currentItem?.status == .readyToPlay && !reopened.seeking }
+        try await waitUntil("bundled video restored") {
+            reopened.player.currentItem?.status == .readyToPlay && !reopened.seeking &&
+                reopened.active == cue.id && reopened.player.rate == 0
+        }
+        XCTAssertEqual(reopened.player.currentTime().seconds, cue.start, accuracy: 0.12)
         print("NATIVE_OFFLINE_STARTER actual duration=\(duration) saved word and stable library verified")
     }
 
