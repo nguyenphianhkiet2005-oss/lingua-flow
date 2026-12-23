@@ -376,8 +376,15 @@ final class SpeechConsentUITests: XCTestCase {
         }
         let error = app.alerts["LinguaFlow"]
         let deadline = Date().addingTimeInterval(110)
+        // Recognition has a bounded 60-second timeout (authorization has its own
+        // bound). Do not continuously request accessibility snapshots while
+        // the speech service is busy: on the iPad simulator those queries timed
+        // out after normal consent, before the result could be inspected.
+        // The app process runs independently; terminal error/result assertions
+        // below remain mandatory. Give the real recognition attempt time to settle.
+        RunLoop.current.run(until: Date().addingTimeInterval(70))
         while Date() < deadline && !error.exists && !open.isEnabled {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+            RunLoop.current.run(until: Date().addingTimeInterval(5))
         }
         if error.exists {
             let message = error.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")

@@ -2,6 +2,12 @@
 
 Updated: 2026-12-22
 
+## Pace actual speech-consent UI probe after iPad Accessibility query timeout (2026-12-23 Eastern)
+
+- Exact `c3cefc751cdc657001a71db10ef141d18c22a3b8` [CI 51452773117](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51452773117): portable passed; iPad Debug/unsigned Release and all host, offline starter and seeded learning UI stages passed. Normal speech permission prompt accepted; repeated Accessibility snapshots then timed out before a terminal result was read. No recognized speech output. iPhone job still running at inspection.
+- Downloaded actual iPad starter artifact 17716444182; all three PNGs upright, portrait video now above full-width transcript and landscape side-by-side. Remaining blank space under the three short rows is not sideways content; review sheet shows saved word without entered definition. Both lesson captures still show slide 01 for second cue; investigate frame timing before submission. Keep screenshot issue #2 open.
+- Speech UI probe now allows the bounded recognition attempt to settle for 70 seconds without hammering Accessibility, then checks at 5-second spacing until the unchanged 110-second observation deadline. Terminal result or explicit recoverable error assertions, source labeling, actual consent, and Release negative fixture check retained. Exact-head native rerun required; no ASR or EN–VI success claimed. No web changes, signing, upload, cost or hardware verification.
+
 ## Isolate simulator stages after Accessibility startup failure (2026-12-23 Eastern)
 
 - Exact `0408f7141acd234bcf743799d83f4be4fe5edd40` [CI 51441804558](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51441804558): portable and iPhone passed, including Debug selector, unsigned Release negative check, host, first-launch offline starter in both orientations, saved-word reopen and seeded UI. Normal system speech consent accepted; recognition timed out and fallback remained available (no transcribed output). iPad built Debug/Release and passed host, but XCTest failed before executing speech UI: "Timed out while loading Accessibility." Remaining iPad starter and seeded checks were never reached. No successful ASR/automatic EN–VI claim.
