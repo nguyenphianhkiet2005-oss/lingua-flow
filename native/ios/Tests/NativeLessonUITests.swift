@@ -211,10 +211,6 @@ final class OfflineStarterUITests: XCTestCase {
         let activeTranslation = app.staticTexts["active-translation"]
         XCTAssertTrue(activeTranslation.waitForExistence(timeout: 5))
         XCTAssertEqual(activeTranslation.label, "Nếu một người chỉ đọc báo cáo, hãy cấp quyền đọc, không cấp quyền quản trị.")
-        let lessonAttachment = XCTAttachment(screenshot: app.screenshot())
-        lessonAttachment.name = "Original offline starter bilingual lesson"
-        lessonAttachment.lifetime = .keepAlways
-        add(lessonAttachment)
         let detail = app.buttons["detail-cue-1"]
         XCTAssertTrue(detail.waitForExistence(timeout: 5))
         detail.tap()
@@ -224,6 +220,18 @@ final class OfflineStarterUITests: XCTestCase {
         repeatButton.tap()
         let stop = app.buttons["stop-repeat"]
         XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        // A normal repeat loop prevents the short starter from ending during
+        // screenshot acquisition. The screen (not a potentially rotated app
+        // snapshot) includes the actual visible content and status bar.
+        let portraitCaption = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "If someone only reads reports, give them read access, not admin access."), object: active)
+        XCTAssertEqual(XCTWaiter.wait(for: [portraitCaption], timeout: 8), .completed)
+        XCTAssertEqual(activeTranslation.label, "Nếu một người chỉ đọc báo cáo, hãy cấp quyền đọc, không cấp quyền quản trị.")
+        XCTAssertGreaterThan(app.frame.height, app.frame.width)
+        XCTAssertTrue(reviewButtonIsReachable(app))
+        let lessonAttachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        lessonAttachment.name = "Original offline starter bilingual lesson"
+        lessonAttachment.lifetime = .keepAlways
+        add(lessonAttachment)
         stop.tap()
         for _ in 0..<3 where !detail.isHittable { scroll.swipeUp() }
         detail.tap()
@@ -252,23 +260,43 @@ final class OfflineStarterUITests: XCTestCase {
         XCTAssertTrue(review.waitForExistence(timeout: 5))
         review.tap()
         XCTAssertTrue(app.staticTexts["review-word-someone"].waitForExistence(timeout: 5))
-        let attachment = XCTAttachment(screenshot: app.screenshot())
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = "Original offline starter word review"
         attachment.lifetime = .keepAlways
         add(attachment)
         app.buttons["Đóng"].tap()
         XCUIDevice.shared.orientation = .landscapeLeft
+        let landscapeReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            app.frame.width > app.frame.height && self.reviewButtonIsReachable(app)
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [landscapeReady], timeout: 12), .completed,
+                       "App frame and toolbar must settle in landscape before capture")
         XCTAssertTrue(seek.waitForExistence(timeout: 8))
         for _ in 0..<4 where !seek.isHittable { scroll.swipeUp() }
         XCTAssertTrue(seek.isHittable)
         seek.tap()
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        XCTAssertTrue(detail.isHittable)
+        XCTAssertTrue(app.frame.insetBy(dx: -1, dy: -1).contains(detail.frame),
+                      "The transcript detail control must fit within the rotated app frame")
+        detail.tap()
+        if !repeatButton.isHittable { app.swipeUp() }
+        repeatButton.tap()
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
         let landscapeCaption = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "If someone only reads reports, give them read access, not admin access."), object: active)
         XCTAssertEqual(XCTWaiter.wait(for: [landscapeCaption], timeout: 8), .completed)
         XCTAssertEqual(activeTranslation.label, "Nếu một người chỉ đọc báo cáo, hãy cấp quyền đọc, không cấp quyền quản trị.")
-        let landscape = XCTAttachment(screenshot: app.screenshot())
+        XCTAssertTrue(reviewButtonIsReachable(app))
+        let landscape = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         landscape.name = "Original offline starter landscape"
         landscape.lifetime = .keepAlways
         add(landscape)
+        stop.tap()
         print("NATIVE_OFFLINE_STARTER_UI fresh start, bilingual caption portrait and landscape, loop, word review and one library row")
+    }
+
+    private func reviewButtonIsReachable(_ app: XCUIApplication) -> Bool {
+        let button = app.buttons["open-review"]
+        return button.exists && button.isHittable && app.frame.insetBy(dx: -1, dy: -1).contains(button.frame)
     }
 }

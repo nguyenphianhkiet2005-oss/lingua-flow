@@ -20,6 +20,47 @@ NAMES = {
 PNG = b"\x89PNG\r\n\x1a\n"
 
 
+def validate_png_orientation(path):
+    # Screenshot exports can have landscape-sized IHDR but a rotated eXIf
+    # payload. Such a file can show clipped/sideways content on Store previews.
+    # Reject rather than rotate/crop an image and conceal a simulator problem.
+    with path.open("rb") as handle:
+        if handle.read(8) != PNG:
+            raise ValueError("Expected screenshot PNG")
+        while True:
+            header = handle.read(8)
+            if len(header) != 8:
+                raise ValueError("Truncated PNG")
+            length, kind = struct.unpack(">I4s", header)
+            if length > 8 * 1024 * 1024:
+                raise ValueError("Oversized PNG chunk")
+            data = handle.read(length)
+            crc = handle.read(4)
+            if len(data) != length or len(crc) != 4:
+                raise ValueError("Truncated PNG chunk")
+            if kind == b"eXIf":
+                if len(data) < 8 or data[:2] not in (b"II", b"MM"):
+                    raise ValueError("Malformed screenshot EXIF")
+                endian = "<" if data[:2] == b"II" else ">"
+                magic, offset = struct.unpack_from(endian + "HI", data, 2)
+                if magic != 42 or offset + 2 > len(data):
+                    raise ValueError("Malformed screenshot EXIF directory")
+                count = struct.unpack_from(endian + "H", data, offset)[0]
+                if offset + 2 + count * 12 > len(data):
+                    raise ValueError("Truncated screenshot EXIF directory")
+                for i in range(count):
+                    pos = offset + 2 + i * 12
+                    tag, typ, n = struct.unpack_from(endian + "HHI", data, pos)
+                    if tag == 274:
+                        if typ != 3 or n != 1:
+                            raise ValueError("Malformed screenshot EXIF orientation")
+                        orientation = struct.unpack_from(endian + "H", data, pos + 8)[0]
+                        if orientation != 1:
+                            raise ValueError(f"Rotated screenshot EXIF orientation {orientation}; retake on simulator")
+            if kind == b"IEND":
+                return
+
+
 def export(source, destination, family):
     source, destination = Path(source), Path(destination)
     if family not in ("iPhone", "iPad"):
@@ -50,6 +91,7 @@ def export(source, destination, family):
                 width, height = struct.unpack(">II", header[16:24])
                 if min(width, height) < 320 or (height <= width if portrait else width <= height):
                     raise ValueError(f"Unexpected screenshot geometry: {width}x{height}")
+                validate_png_orientation(item)
                 selected[slug] = (item, width, height)
     if len(selected) != len(NAMES):
         raise ValueError(f"Expected all three starter screenshots, found {sorted(selected)}")
@@ -61,10 +103,13 @@ def export(source, destination, family):
 
 
 def self_test():
-    def png(width, height):
+    def png(width, height, orientation=None):
         def chunk(kind, data):
             return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
         return (PNG + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+                + (chunk(b"eXIf", b"II" + struct.pack("<HIH", 42, 8, 1)
+                             + struct.pack("<HHIHHI", 274, 3, 1, orientation, 0, 0))
+                   if orientation is not None else b"")
                 + chunk(b"IDAT", zlib.compress((b"\0" * (width * 3 + 1)) * height))
                 + chunk(b"IEND", b""))
 
@@ -87,6 +132,18 @@ def self_test():
         export(source, target, "iPhone")
         assert sorted(p.name for p in target.iterdir()) == [
             "iPhone-lesson-landscape.png", "iPhone-lesson-portrait.png", "iPhone-review-portrait.png"]
+        # Geometry alone is insufficient: a landscape PNG with EXIF 8
+        # passed the former exporter, even though its content is sideways.
+        (source / "2.png").write_bytes(png(800, 400, 8))
+        try:
+            export(source, Path(temp) / "rotated", "iPad")
+        except ValueError as exc:
+            assert "orientation 8" in str(exc)
+            assert not (Path(temp) / "rotated").exists()
+        else:
+            raise AssertionError("Rotated EXIF accepted")
+        (source / "2.png").write_bytes(png(800, 400, 1))
+        export(source, Path(temp) / "identity", "iPad")
         # No output from an incomplete, failed, duplicate or unsafe manifest.
         for bad_entry in (dict(entries[0], exportedFileName="../bad.png"),
                           dict(entries[0], isAssociatedWithFailure=True),
