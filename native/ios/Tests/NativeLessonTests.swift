@@ -5,6 +5,44 @@ import Translation
 
 final class NativeLessonTests: XCTestCase {
     @MainActor
+    func testBundledStarterPlaysAndReopensWithoutDuplicate() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = StudyModel(root: root)
+        XCTAssertNil(model.lesson)
+        try await model.openStarterLesson()
+        let starter = try XCTUnwrap(model.lesson)
+        XCTAssertEqual(starter.mediaName, StudyModel.starterMediaName)
+        XCTAssertEqual(starter.translationSource, "bundled-authored")
+        XCTAssertEqual(starter.english.count, 3)
+        XCTAssertEqual(starter.vietnamese.count, 3)
+        XCTAssertEqual(starter.english[1].text, "If someone only reads reports, give them read access, not admin access.")
+        XCTAssertEqual(starter.translationText(for: starter.english[1]), "Nếu một người chỉ đọc báo cáo, hãy cấp quyền đọc, không cấp quyền quản trị.")
+        XCTAssertEqual(model.library.count, 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent(starter.mediaName).path))
+        try await waitUntil("bundled video ready") { model.player.currentItem?.status == .readyToPlay && !model.seeking }
+        let duration = try XCTUnwrap(model.player.currentItem).duration.seconds
+        XCTAssertGreaterThanOrEqual(duration, 15)
+        XCTAssertLessThanOrEqual(duration, 25)
+        let cue = starter.english[1]
+        model.rate = 1.5
+        model.seek(cue, repeatCue: true)
+        try await waitUntil("second authored cue follows video") { model.active == cue.id && model.player.currentTime().seconds > cue.start + 0.1 && model.player.rate > 0 }
+        try await waitUntil("second cue reaches end") { model.player.currentTime().seconds >= cue.end - 0.5 }
+        try await waitUntil("second cue repeats") { model.player.currentTime().seconds < cue.start + 0.8 && model.player.rate > 0 }
+        try model.setWordNote(mediaName: starter.mediaName, cue: cue, term: "access", expected: nil, meaning: "quyền truy cập")
+        model.pauseAndPersist()
+        let reopened = StudyModel(root: root)
+        try await reopened.openStarterLesson()
+        XCTAssertEqual(reopened.library.count, 1)
+        XCTAssertEqual(reopened.lesson?.wordNote(cue: cue, term: "access")?.meaning, "quyền truy cập")
+        XCTAssertEqual(reopened.lesson?.mediaName, starter.mediaName)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path).filter { $0.hasSuffix(".json") }.count, 2)
+        try await waitUntil("bundled video restored") { reopened.player.currentItem?.status == .readyToPlay && !reopened.seeking }
+        print("NATIVE_OFFLINE_STARTER actual duration=\(duration) saved word and stable library verified")
+    }
+
+    @MainActor
     func testOriginalSpeechImportPlaybackRepeatRestoreAndLibrary() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -59,8 +97,22 @@ final class NativeLessonTests: XCTestCase {
             XCTFail("Invalid media accepted")
         } catch ImportError.invalidMedia {}
         XCTAssertEqual(reopened.lesson?.mediaName, first.mediaName)
-        try await reopened.importLesson(media: media, title: "Another lesson", english: en, vietnamese: vi)
+        // Actual generated speech, different legal caption format: VTT header,
+        // editor NOTE containing an arrow, whitespace separators and voice tag.
+        let sourceSRT = try String(contentsOf: enFile, encoding: .utf8)
+        let sourceVTT = "WEBVTT - Original speech\n\nNOTE timing comment\n00:00.000 --> 00:01.000\nNot a cue\n\n" +
+            sourceSRT.replacingOccurrences(of: ",", with: ".")
+                .replacingOccurrences(of: en[0].text, with: "<v Narrator><i>" + en[0].text + "</i></v>")
+                .replacingOccurrences(of: "\n\n", with: "\n \t\n")
+        let vttCues = try CaptionParser.parse(Data(sourceVTT.utf8))
+        XCTAssertEqual(vttCues, en)
+        try await reopened.importLesson(media: media, title: "Another lesson", english: vttCues, vietnamese: vi)
         XCTAssertEqual(reopened.library.count, 2)
+        try await waitUntil("VTT media ready") { reopened.player.currentItem?.status == .readyToPlay && !reopened.seeking }
+        reopened.seek(vttCues[1])
+        try await waitUntil("VTT second cue follows actual media") { reopened.active == vttCues[1].id && reopened.player.rate > 0 }
+        XCTAssertEqual(reopened.lesson?.translationText(for: vttCues[1]), vi[1].text)
+        reopened.pauseAndPersist()
         XCTAssertTrue(reopened.lesson?.saved.isEmpty == true)
         let archived = try XCTUnwrap(reopened.library.first { $0.mediaName == first.mediaName })
         reopened.switchLesson(archived)

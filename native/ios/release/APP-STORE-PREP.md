@@ -13,6 +13,12 @@ Candidate only. Not an App Store Connect record, signed archive, or promise of a
 - Support: project issue tracker exists; owner confirmation/contact required. Final privacy policy URL needs public accessible owner-reviewed document. [Privacy statement candidate](PRIVACY.md) is not final.
 - Pricing, territory, age-rating questions, content rights, privacy labels and legal agreements: owner review required; no values guessed or submitted.
 
+## Reviewer flow candidate — original local starter
+
+Once exact-head tests pass, launch a fresh app without an account; tap “Mở bài mẫu: Đặc quyền tối thiểu”. Play the bundled original 15-second educational clip, select sentence 2, inspect its authored Vietnamese line, repeat, open word selection, save a word and reopen the app. Tap Ôn tập and find the saved word; the library contains one sample. No Files permission or network call required for this path. CI now requests three named original-starter UI screenshots per family (lesson/review portrait and lesson landscape), with geometry validation and a three-day artifact only after successful starter testing. Inspect actual screenshots first; these are simulator candidate evidence, not final Store assets. Screenshots must be captured from the verified final binary. Do not claim automatic translation for this lesson, live arbitrary YouTube captions, or an airplane-mode/hardware result where only simulator tests exist.
+
+Content provenance: original English/Vietnamese educational text and original FFmpeg-drawn cards; English generated locally with Flite kal16 (CMU/CSTR), DejaVu Sans font rendered in video, no third-party footage/music and no bundled speech engine or font file. Generation script `native/ios/Tests/generate-starter.py` and SHA/measurements in development report. Upstream references: https://github.com/festvox/flite and https://dejavu-fonts.github.io/ . Owner review of rights and public policy remains a submission gate.
+
 ## Release gates
 
 1. Pass actual native user learning flow, source/translation quality, error handling, persistence, accessibility, supported screen sizes and real-device checks when available. Preserve desktop.

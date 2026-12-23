@@ -159,3 +159,52 @@ do {
     fatalError("Saved a word to an inactive video")
 } catch ImportError.staleTranslation {}
 print("Contextual word notebook: tokenization, stale/cross-cue rejection, save/remove, legacy-compatible reload passed")
+
+
+// Original authored EN/VI examples: whitespace-only separators, BOM, VTT
+// metadata/comments and styling, mixed SRT/VTT, and nontrivial vocabulary.
+// These are caption import reference strings, not model translation results.
+let publisherVTT = """
+WEBVTT - authorized local lesson
+
+NOTE editor comment with misleading timing
+00:01.000 --> 00:02.000
+This is not a cue.
+
+STYLE
+::cue { color: white; }
+
+first-cue
+00:00.000 --> 00:03.000 align:start position:10%
+<v Narrator><i>Do not reset the switch before 7:05.</i></v>
+
+second-cue
+00:04.000 --> 00:07.500
+<c.technical>The fiber is 2.5 meters long &amp; the loss is &lt; 3 dB.</c>
+"""
+let windowsVTT = "\u{FEFF}" + publisherVTT.replacingOccurrences(of: "\n\n", with: "\n \t\n").replacingOccurrences(of: "\n", with: "\r\n")
+let published = try CaptionParser.parse(Data(windowsVTT.utf8))
+let translatedSRT = try CaptionParser.parse(Data("1\n00:00:00,000 --> 00:00:03,000\nĐừng đặt lại bộ chuyển mạch trước 7 giờ 05.\n \t\n2\n00:00:04,000 --> 00:00:07,500\nSợi quang dài 2,5 mét và suy hao dưới 3 dB.\n".utf8))
+precondition(published.map(\.text) == ["Do not reset the switch before 7:05.", "The fiber is 2.5 meters long & the loss is < 3 dB."])
+precondition(published.map(\.id) == ["0", "1"] && CaptionParser.aligned(published, translatedSRT))
+var publisherLesson = YouTubeLesson(videoID: "M7lc1UVf-VE")
+try publisherLesson.attach(published, vietnamese: false, duration: 8)
+try publisherLesson.attach(translatedSRT, vietnamese: true, duration: 8)
+publisherLesson.saved.insert("1")
+publisherLesson.position = 4.1
+let publisherReload = try JSONDecoder().decode(YouTubeLesson.self, from: JSONEncoder().encode(publisherLesson))
+precondition(publisherReload.active(at: publisherReload.position) == published[1])
+precondition(publisherReload.translationText(for: published[1]) == translatedSRT[1].text && publisherReload.saved == ["1"])
+for malformed in [
+    "1\n00:00:00,000 --> 00:00:01,000\nFirst\n2\n00:00:01,000 --> 00:00:02,000\nSecond",
+    "1\n00:00:00,000 --> 00:00:01,000\nFirst\n\nBad cue\nunparseable",
+    "1\n00::01,000 --> 00:00:02,000\nBad time",
+    "WEBVTT\nX-TIMESTAMP-MAP=LOCAL:00:00:00.000,MPEGTS:900000\n\n00:00.000 --> 00:01.000\nWrong timeline",
+    "WEBVTT\n\n00:00.000 --> 00:01.000\n<i></i>"
+] {
+    do { _ = try CaptionParser.parse(Data(malformed.utf8)); fatalError("Accepted incomplete or malformed caption file") }
+    catch ImportError.invalidCaption {}
+}
+let technicalArrow = try CaptionParser.parse(Data("1\n00:00:00,000 --> 00:00:01,000\nSwitch A --> Switch B".utf8))
+precondition(technicalArrow[0].text == "Switch A --> Switch B")
+print("Caption file import: VTT header/comments/style, spaced CRLF blocks, markup, mixed bilingual pairing, restore and malformed rejection passed")

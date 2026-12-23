@@ -1,0 +1,11 @@
+1
+00:00:00,000 --> 00:00:02,742
+Chỉ cấp cho mỗi tài khoản những quyền cần thiết.
+
+2
+00:00:04,083 --> 00:00:09,255
+Nếu một người chỉ đọc báo cáo, hãy cấp quyền đọc, không cấp quyền quản trị.
+
+3
+00:00:10,583 --> 00:00:13,646
+Thu hồi quyền truy cập tạm thời khi công việc hoàn tất.
