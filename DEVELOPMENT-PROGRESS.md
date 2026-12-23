@@ -2,6 +2,12 @@
 
 Updated: 2026-12-22
 
+## Authorized original-audio probe — serialized CI candidate (2026-12-23 Eastern)
+
+- Exact `d1c5afeabca28f7454030455c8668a0081dfdc3f` [CI 51331767404](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51331767404) portable and iPad succeeded: unsigned device/simulator builds including speech-purpose bundle inspection, 4 host tests, 1 starter and 4 learning UI tests. Log: `NATIVE_ASR_NOT_VERIFIED local=true auth=0`, so there is no actual recognition output yet; iPhone still running. Main `28aee8cc38dff7ba2830faf1dd31a73088a15859` both Vercel contexts green.
+- To unblock the real authorized-original-audio probe, queue one follow-up on the same serialized workflow (`cancel-in-progress: false`). Grant speech-recognition permission via simctl only to the disposable CI app for original synthetic speech, record command result, reset after host tests; never change device/user permission or production authorization. If the simulator still cannot provide local recognition, report NOT_VERIFIED. If it can, compare actual output to negation, sensor and two-meter content; import actual timestamped source (not fixture), seek a cue, save it, reopen and verify exact source/provenance and no fabricated Vietnamese captions.
+- Native ASR quality and actual device behavior require evidence, EN–VI translation still unverified. No paid integration, unauthorized extraction or release claims.
+
 ## Native speech candidate — CI recovery (2026-12-23 Eastern)
 
 - Exact `6c26cfcd43b1aa3f934fb400116902313e498fbf` [CI 51320761545](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51320761545) compiled and executed portable Swift including speech segment grouping/rejection, JS bridge contract and source resources; the terminal `git diff --check` failed on extra EOF blank lines in three native files, so simulator jobs were skipped. Removed only the flagged whitespace; preserve the functional ASR candidate.

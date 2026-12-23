@@ -145,20 +145,39 @@ final class NativeLessonTests: XCTestCase {
         let media = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "original", withExtension: "wav", subdirectory: "GeneratedFixture"))
         let model = StudyModel(root: root)
         let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
-        // No request for simulator permissions in unattended CI. Actual output
-        // is evaluated only on a previously authorized, locally capable system.
+        // CI grants Speech Recognition only in the disposable simulator for
+        // the original fixture. The actual production API still checks local
+        // capability and authorization; no cloud recognition fallback.
         if recognizer?.supportsOnDeviceRecognition == true, recognizer?.isAvailable == true,
            SFSpeechRecognizer.authorizationStatus() == .authorized {
-            let actual = try await model.generateEnglish(media: media)
+            let actualRoot = root.appendingPathComponent("actual-recognition", isDirectory: true)
+            let actualModel = StudyModel(root: actualRoot)
+            let actual = try await actualModel.generateEnglish(media: media)
             print("NATIVE_ASR_ACTUAL", actual.map { "\($0.start)-\($0.end) \($0.text)" })
             XCTAssertFalse(actual.isEmpty)
             let recognized = actual.map(\.text).joined(separator: " ").lowercased()
             // This synthetic speech includes a negation and a measured quantity;
             // do not count a nonempty but unrelated transcript as success.
-            XCTAssertTrue(recognized.contains("not"), recognized)
+            XCTAssertTrue(recognized.contains("not") || recognized.contains("don't") || recognized.contains("don’t"), recognized)
             XCTAssertTrue(recognized.contains("sensor"), recognized)
             XCTAssertTrue(recognized.contains("meter") || recognized.contains("metre"), recognized)
             XCTAssertTrue(recognized.contains("two") || recognized.contains("2"), recognized)
+            // Exercise the actual generated source through AVPlayer and storage;
+            // never substitute prepared captions for the recognizer's result.
+            try await actualModel.importLesson(media: media, title: "Recognized original speech",
+                                               english: actual, vietnamese: [], englishSource: "apple-on-device-speech")
+            let cue = try XCTUnwrap(actual.last)
+            actualModel.study(cue)
+            try await waitUntil("recognized cue follows playback") {
+                !actualModel.seeking && actualModel.active == cue.id && actualModel.player.rate == 0
+            }
+            actualModel.save(cue)
+            let actualReopened = StudyModel(root: actualRoot)
+            XCTAssertEqual(actualReopened.lesson?.english, actual)
+            XCTAssertEqual(actualReopened.lesson?.englishSource, "apple-on-device-speech")
+            XCTAssertEqual(actualReopened.lesson?.saved, Set([cue.id]))
+            XCTAssertTrue(actualReopened.lesson?.vietnamese.isEmpty == true)
+            print("NATIVE_ASR_LEARNING_FLOW verified actual generated captions and reload (source only)")
         } else {
             print("NATIVE_ASR_NOT_VERIFIED local=\(recognizer?.supportsOnDeviceRecognition ?? false) auth=\(SFSpeechRecognizer.authorizationStatus().rawValue)")
         }

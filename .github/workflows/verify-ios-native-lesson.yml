@@ -99,7 +99,16 @@ jobs:
                   subprocess.run(['xcrun','simctl','launch',udid,'org.linguaflow.candidate'],check=True)
                   subprocess.run(['xcrun','simctl','terminate',udid,'org.linguaflow.candidate'],check=True)
                   command = ['xcodebuild','-project','native/ios/LinguaFlow.xcodeproj','-scheme','LinguaFlow','-configuration','Debug','-destination','platform=iOS Simulator,id='+udid,'-derivedDataPath','/tmp/linguaflow-ios','-parallel-testing-enabled','NO','CODE_SIGNING_ALLOWED=NO']
-                  subprocess.run(command+['-only-testing:NativeLessonTests','test'],check=True)
+                  # Authorize only the ephemeral CI app, only for the rights-cleared
+                  # original synthetic audio fixture. No microphone, no user data,
+                  # and the production app still requires explicit device permission.
+                  grant = subprocess.run(['xcrun','simctl','privacy',udid,'grant','speech-recognition','org.linguaflow.candidate'],capture_output=True,text=True)
+                  print('NATIVE_ASR_SIMULATOR_PERMISSION',family,grant.returncode,grant.stdout.strip(),grant.stderr.strip(),flush=True)
+                  try:
+                      subprocess.run(command+['-only-testing:NativeLessonTests','test'],check=True)
+                  finally:
+                      if grant.returncode == 0:
+                          subprocess.run(['xcrun','simctl','privacy',udid,'reset','speech-recognition','org.linguaflow.candidate'],check=True)
                   appearance = 'light' if family == 'iPhone' else 'dark'
                   subprocess.run(['xcrun','simctl','ui',udid,'appearance',appearance],check=True)
                   result = '/tmp/lf-starter-' + family + '.xcresult'
