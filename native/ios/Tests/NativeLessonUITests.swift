@@ -4,7 +4,14 @@ import XCTest
 private func revealDetail(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
     let sheet = app.scrollViews["detail-scroll"]
     XCTAssertTrue(sheet.waitForExistence(timeout: 5), file: file, line: line)
-    for _ in 0..<5 where !element.isHittable { sheet.swipeUp() }
+    for _ in 0..<6 where !element.isHittable {
+        // A floating sheet may retain its previous scroll offset on reopen.
+        if element.exists && element.frame.midY < sheet.frame.midY {
+            sheet.swipeDown()
+        } else {
+            sheet.swipeUp()
+        }
+    }
     XCTAssertTrue(element.isHittable, "Detail control must be reachable inside its sheet", file: file, line: line)
 }
 

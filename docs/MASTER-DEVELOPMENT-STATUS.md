@@ -3,6 +3,10 @@
 **Updated:** 2026-12-22 (native starter candidate; verification pending)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Native word panel reachability on reopened sheets (2026-12-23 Eastern; candidate)
+
+Main 5f240799 both Vercel contexts success. Exact 4c1f881 [CI 51256094796](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51256094796): portable and iPhone all passed; iPad host passed but reopened detail word action unreachable after five upward swipes. Move primary word learning before secondary translation editing; make regression scroll toward the actual element rather than always upward, retain pinned playback checks. Simulator recheck pending; no live YouTube or translation claim.
+
 ## Native YouTube deliberate study and repeat bridge (23 December 2026 Eastern; candidate)
 
 - Main `db758c71f516c59bfd9d5fa5bf613eb55ba80e38` both Vercel contexts green. Exact `f32e5694e1a3c1083073fe4e5475daf115e9646c` [CI 51246852085](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51246852085): portable passed, iPad unsigned builds + 3 host + 1 fresh starter + 4 seeded UI tests passed; iPhone still in progress at 05:25 UTC. Inspected [iPad screenshot artifact 17629141586](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51246852085/artifacts/17629141586): actual portrait 2064x2752 lesson/review and normalized landscape 2752x2064, upright, dark appearance, bilingual row and review visible. Candidate evidence only; portrait short transcript leaves unused space. iPad device translation reports **unsupported** EN–VI; no model output, do not claim automatic translation.

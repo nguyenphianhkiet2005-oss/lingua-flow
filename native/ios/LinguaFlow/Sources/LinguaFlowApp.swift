@@ -384,17 +384,19 @@ struct StudyView: View {
                             Text(translation).font(.title3).accessibilityIdentifier("detail-translation")
                         }
                         Text(lesson.translationLabel(for: cue)).font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let lesson = model.lesson {
+                        CueWordPanel(cue: cue, notes: lesson.wordNotes ?? []) { term, expected, meaning in
+                            try model.setWordNote(mediaName: lesson.mediaName, cue: cue, term: term, expected: expected, meaning: meaning)
+                        }.id(lesson.mediaName + ":" + cue.id)
+                    }
+                    if let lesson = model.lesson {
                         CueTranslationEditor(current: lesson.translationText(for: cue)) { expected, text in
                             try model.editTranslation(mediaName: lesson.mediaName, cue: cue, expected: expected, text: text)
                         }.id(lesson.mediaName + ":" + cue.id)
                     }
                     Button(model.lesson?.saved.contains(cue.id) == true ? "Bỏ lưu câu" : "Lưu câu") { model.save(cue) }
                         .accessibilityIdentifier("detail-save").frame(minHeight: 44)
-                    if let lesson = model.lesson {
-                        CueWordPanel(cue: cue, notes: lesson.wordNotes ?? []) { term, expected, meaning in
-                            try model.setWordNote(mediaName: lesson.mediaName, cue: cue, term: term, expected: expected, meaning: meaning)
-                        }.id(lesson.mediaName + ":" + cue.id)
-                    }
                     Button("Đóng") { selected = nil }.frame(minHeight: 44)
                   }.frame(maxWidth: .infinity, alignment: .leading).padding()
                     }.accessibilityIdentifier("detail-scroll")
