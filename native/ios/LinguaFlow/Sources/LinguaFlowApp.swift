@@ -183,6 +183,8 @@ final class StudyModel: ObservableObject {
 
     // Explicitly invoked for a learner-owned local file, never a stream.
     func generateEnglish(media: URL) async throws -> [Cue] {
+        // Reject network URLs before constructing AVURLAsset or requesting permission.
+        guard media.isFileURL, FileManager.default.isReadableFile(atPath: media.path) else { throw ImportError.invalidMedia }
         guard !importing else { throw SpeechCaptionError.unavailable }
         importing = true
         defer { importing = false }
@@ -890,4 +892,3 @@ struct SavedWordRow: View {
         }
     }
 }
-

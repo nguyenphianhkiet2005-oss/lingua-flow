@@ -3,6 +3,12 @@
 **Updated:** 2026-12-22 (mobile storage candidate; verification pending)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Native speech candidate — CI recovery (2026-12-23 Eastern)
+
+- Exact `6c26cfcd43b1aa3f934fb400116902313e498fbf` [CI 51320761545](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51320761545) compiled and executed portable Swift including speech segment grouping/rejection, JS bridge contract and source resources; the terminal `git diff --check` failed on extra EOF blank lines in three native files, so simulator jobs were skipped. Removed only the flagged whitespace; preserve the functional ASR candidate.
+- Also enforce local readable file URLs at the ASR service boundary before constructing AVURLAsset, add host regression for remote URL rejection and preservation of the prior lesson after reload, and check speech-purpose string/no microphone permission in project and release bundle. If actual system recognition is authorized and locally supported, the original speech probe now requires negation, sensor and two-meter content, rather than accepting any nonempty transcript. This is still unverified on hardware; no arbitrary YouTube ASR or EN–VI model claim.
+- Re-run the serialized iPhone/iPad candidate workflow. Main `28aee8cc38dff7ba2830faf1dd31a73088a15859` remains untouched and both Vercel contexts are green.
+
 ## Authorized local speech recognition candidate (2026-12-23 Eastern)
 
 - Main `28aee8cc38dff7ba2830faf1dd31a73088a15859` contains verified native share-text parsing and both Vercel contexts now report success. Prior native branch tip was fully merged; resume the same branch from latest main, keeping desktop unchanged.

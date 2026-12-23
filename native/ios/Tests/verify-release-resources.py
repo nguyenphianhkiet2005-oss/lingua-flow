@@ -40,6 +40,8 @@ assert manifest == {
 }
 pbx = (ios / "LinguaFlow.xcodeproj" / "project.pbxproj").read_text()
 assert pbx.count("ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;") == 2
+assert pbx.count("INFOPLIST_KEY_NSSpeechRecognitionUsageDescription =") == 2
+assert "NSMicrophoneUsageDescription" not in pbx
 for item in ("Assets.xcassets", "PrivacyInfo.xcprivacy"):
     ref = re.search(r"([A-F0-9]{24}) = \{isa = PBXFileReference;[^\n]*path = " + re.escape(item) + r";", pbx)
     assert ref, item
@@ -71,6 +73,8 @@ if len(sys.argv) == 2:
     assert plist["CFBundleSupportedPlatforms"] == ["iPhoneOS"]
     assert set(plist["UIDeviceFamily"]) == {1, 2}
     assert plist.get("CFBundleIcons"), "Compiled application icon missing"
+    assert plist.get("NSSpeechRecognitionUsageDescription"), "Speech purpose string missing"
+    assert "NSMicrophoneUsageDescription" not in plist, "Local file ASR must not request microphone permission"
     print("NATIVE_RELEASE_BUNDLE unsigned universal device build contains compiled assets and privacy manifest")
 elif len(sys.argv) != 1:
     raise SystemExit("usage: verify-release-resources.py [Release-iphoneos/LinguaFlow.app]")

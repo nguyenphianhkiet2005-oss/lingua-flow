@@ -152,6 +152,13 @@ final class NativeLessonTests: XCTestCase {
             let actual = try await model.generateEnglish(media: media)
             print("NATIVE_ASR_ACTUAL", actual.map { "\($0.start)-\($0.end) \($0.text)" })
             XCTAssertFalse(actual.isEmpty)
+            let recognized = actual.map(\.text).joined(separator: " ").lowercased()
+            // This synthetic speech includes a negation and a measured quantity;
+            // do not count a nonempty but unrelated transcript as success.
+            XCTAssertTrue(recognized.contains("not"), recognized)
+            XCTAssertTrue(recognized.contains("sensor"), recognized)
+            XCTAssertTrue(recognized.contains("meter") || recognized.contains("metre"), recognized)
+            XCTAssertTrue(recognized.contains("two") || recognized.contains("2"), recognized)
         } else {
             print("NATIVE_ASR_NOT_VERIFIED local=\(recognizer?.supportsOnDeviceRecognition ?? false) auth=\(SFSpeechRecognizer.authorizationStatus().rawValue)")
         }
@@ -163,6 +170,18 @@ final class NativeLessonTests: XCTestCase {
         XCTAssertEqual(restored.lesson?.englishSource, "apple-on-device-speech")
         XCTAssertTrue(restored.lesson?.vietnamese.isEmpty == true)
         XCTAssertFalse(restored.importing)
+        let saved = try XCTUnwrap(restored.lesson)
+        // No network call or speech authorization is needed for this failure.
+        do {
+            _ = try await restored.generateEnglish(media: URL(string: "https://example.invalid/clip.mp4")!)
+            XCTFail("Remote media must be rejected before ASR")
+        } catch ImportError.invalidMedia {}
+        XCTAssertFalse(restored.importing)
+        XCTAssertEqual(restored.lesson?.mediaName, saved.mediaName)
+        XCTAssertEqual(restored.lesson?.english, saved.english)
+        XCTAssertEqual(restored.library.count, 1)
+        let reopened = StudyModel(root: root)
+        XCTAssertEqual(reopened.lesson?.english, saved.english)
     }
 
     @MainActor
@@ -248,4 +267,3 @@ final class NativeLessonTests: XCTestCase {
         throw NSError(domain: "NativeLessonTests", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
     }
 }
-
