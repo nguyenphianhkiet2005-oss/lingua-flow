@@ -3,6 +3,12 @@
 **Updated:** 2026-12-22 (mobile storage candidate; verification pending)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Portrait tablet learning layout from actual screenshot evidence (2026-12-23 Eastern)
+
+- Exact `55a249e1756d2f8340cf71c53533a392b9722624` [CI 51418400681](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51418400681): portable and iPad passed (5 host, one normal speech consent UI, one starter UI, four seeded UI tests). Debug selector and Release absence confirmed. iPad accepted the actual system permission prompt, but recognition returned kAFAssistantErrorDomain 1107; manual fallback/retry remained enabled. This is a verified recovery, not successful ASR. iPhone still running; system EN–VI translation not supported on iPad simulator.
+- Downloaded and inspected fresh iPad screenshot artifact 17700609457. Landscape was upright this time; portrait displayed two narrow side-by-side columns concentrated in the top third, leaving substantial blank space. [Issue #2](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/issues/2) remains open; do not submit these images. Change the native layout to use side-by-side only in truly wide windows, stacking larger video/captions over full-width transcript in portrait. Add real UI frame assertions for portrait caption/transcript arrangement and wide iPad landscape arrangement in the existing fresh starter test.
+- The previous CI remains serialized (no cancel or duplicate worker); this follow-up is queued behind it. New layout needs exact-head simulator testing, inspection of fresh screenshots, and hardware verification. No web change, cost, signing or upload. 
+
 ## Release speech-import lock when system authorization stalls (2026-12-23 Eastern)
 
 - Exact `7b6d19e033111a881c5e463410c86f9a928bc758` [CI 51393893674](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51393893674): portable passed; iPhone confirmed selector in Debug dylib and absent in unsigned Release, four host tests passed. The real UI reached the recognition button but observed no system consent prompt and neither a result nor an explicit error by timeout. iPad failed without retrievable step/log data (404 BlobNotFound). Apple EN–VI system translation remained unsupported and ASR host authorization was 0.

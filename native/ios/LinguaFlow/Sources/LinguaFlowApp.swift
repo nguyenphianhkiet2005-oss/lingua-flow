@@ -416,7 +416,9 @@ struct StudyView: View {
         NavigationStack {
             GeometryReader { geometry in
                 if let lesson = model.lesson {
-                    if geometry.size.width >= 700 {
+                    // Portrait tablets benefit from a larger inline video and readable full-width captions.
+                    // Reserve side-by-side study for genuinely wide windows.
+                    if geometry.size.width >= 700 && geometry.size.width > geometry.size.height {
                         HStack(alignment: .top) {
                             playerPanel(lesson, videoHeight: min(geometry.size.width * 0.48 * 9 / 16, geometry.size.height * 0.52))
                                 .frame(width: geometry.size.width * 0.48)

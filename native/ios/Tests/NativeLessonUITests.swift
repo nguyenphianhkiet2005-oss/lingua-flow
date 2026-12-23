@@ -256,6 +256,8 @@ final class OfflineStarterUITests: XCTestCase {
         XCTAssertFalse(stop.exists)
         XCTAssertEqual(activeTranslation.label, "Nếu một người chỉ đọc báo cáo, hãy cấp quyền đọc, không cấp quyền quản trị.")
         XCTAssertGreaterThan(app.frame.height, app.frame.width)
+        XCTAssertLessThanOrEqual(activeTranslation.frame.maxY, scroll.frame.minY + 2,
+                                  "Portrait captions must sit above the full-width transcript")
         XCTAssertTrue(reviewButtonIsReachable(app))
         let lessonAttachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         lessonAttachment.name = "Original offline starter bilingual lesson"
@@ -316,6 +318,10 @@ final class OfflineStarterUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [landscapeCaption], timeout: 8), .completed)
         XCTAssertEqual(activeTranslation.label, "Nếu một người chỉ đọc báo cáo, hãy cấp quyền đọc, không cấp quyền quản trị.")
         XCTAssertTrue(reviewButtonIsReachable(app))
+        if app.frame.width >= 1000 {
+            XCTAssertLessThan(active.frame.midX, scroll.frame.midX,
+                              "Wide tablet landscape must retain side-by-side study")
+        }
         let landscape = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         landscape.name = "Original offline starter landscape"
         landscape.lifetime = .keepAlways
