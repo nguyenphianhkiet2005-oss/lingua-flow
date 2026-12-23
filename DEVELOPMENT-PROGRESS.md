@@ -2,6 +2,14 @@
 
 Updated: 2026-12-22
 
+## Native reachable sentence playback actions (22 December 2026 Eastern; candidate)
+
+- Main remains `db758c71f516c59bfd9d5fa5bf613eb55ba80e38`, both Vercel contexts green. Branch diverged 3 ahead/3 behind; retain main changes when integrating, no force update.
+- Exact `9ab57016c97fa259deb8d40755b5a2b632292823` [CI 51237613002](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51237613002): portable passed; iPhone unsigned simulator/device Release and host 3 + fresh UI 1 + seeded UI 4 all passed, screenshot exporter accepted artifact [17626615199](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51237613002/artifacts/17626615199) (visual inspection still required). iPad unsigned builds and host 3 passed, but fresh UI failed at line 214: the second sentence's new paused-study button was not hittable even after swiping the application (floating sheet). No iPad screenshot or seeded UI verification at this SHA.
+- Fix the user-facing layout: pin paused study and repeat above the independently scrolling sentence detail, with a vertical fallback when horizontal space is limited. The learner no longer needs to find playback actions below the translation editor. Keep word/translation controls scrollable; no playback behavior changes, no desktop changes.
+- UI regression requires both playback buttons immediately hittable, without scrolling the sheet, and still reachable when the word panel is open. Scroll other controls inside the sheet itself rather than swiping the background. Local official iframe bridge contract (mock) and screenshot exporter self-test (synthetic PNG) pass. Swift/Xcode unavailable locally; exact-head simulator CI pending. No device/store/live translation claim.
+- Next: verify both families at new head, inspect screenshot assets separately, then merge tested native changes while retaining main. No new expenditure or signing.
+
 ## Native deliberate paused sentence study (22 December 2026 Eastern; candidate)
 
 - Checked main `db758c71f516c59bfd9d5fa5bf613eb55ba80e38`: both Vercel contexts green; desktop unchanged. Existing native starter and importer proven on both simulator families in CI 51197678433.

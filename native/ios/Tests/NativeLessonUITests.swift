@@ -1,5 +1,13 @@
 import XCTest
 
+// Scroll the sheet itself, never its background (regular-width iPad sheets do not cover the screen).
+private func revealDetail(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    let sheet = app.scrollViews["detail-scroll"]
+    XCTAssertTrue(sheet.waitForExistence(timeout: 5), file: file, line: line)
+    for _ in 0..<5 where !element.isHittable { sheet.swipeUp() }
+    XCTAssertTrue(element.isHittable, "Detail control must be reachable inside its sheet", file: file, line: line)
+}
+
 final class NativeLessonUITests: XCTestCase {
     // CI seeds an authored speech lesson in a fresh simulator's own app sandbox.
     // This is a real native UI regression of reopen, seek, sheet, save, repeat and review.
@@ -34,10 +42,11 @@ final class NativeLessonUITests: XCTestCase {
         let save = app.buttons["detail-save"]
         XCTAssertTrue(save.waitForExistence(timeout: 5))
         XCTAssertEqual(save.label, "Lưu câu")
+        revealDetail(save, in: app)
         save.tap()
         XCTAssertEqual(save.label, "Bỏ lưu câu")
         let repeatButton = app.buttons["detail-repeat"]
-        if !repeatButton.isHittable { app.swipeUp() }
+        XCTAssertTrue(repeatButton.isHittable, "Repeat must be immediately reachable")
         repeatButton.tap()
         let stop = app.buttons["stop-repeat"]
         XCTAssertTrue(stop.waitForExistence(timeout: 5))
@@ -126,21 +135,21 @@ final class NativeLessonUITests: XCTestCase {
         detail.tap()
         let editor = app.buttons["cue-translation-edit"]
         XCTAssertTrue(editor.waitForExistence(timeout: 5))
-        if !editor.isHittable { app.swipeUp() }
+        revealDetail(editor, in: app)
         editor.tap()
         let field = app.descendants(matching: .any)["cue-translation-input"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText(" (2 m)")
         let save = app.buttons["cue-translation-save"]
-        if !save.isHittable { app.swipeUp() }
+        revealDetail(save, in: app)
         XCTAssertTrue(save.isHittable)
         save.tap()
         let translation = app.staticTexts["detail-translation"]
         XCTAssertTrue(translation.waitForExistence(timeout: 5))
         XCTAssertTrue(translation.label.contains("2 m"))
         let saveCue = app.buttons["detail-save"]
-        if !saveCue.isHittable { app.swipeUp() }
+        revealDetail(saveCue, in: app)
         if saveCue.label == "Lưu câu" { saveCue.tap() }
         app.terminate()
         app.launch()
@@ -164,16 +173,16 @@ final class NativeLessonUITests: XCTestCase {
         detail.tap()
         let open = app.buttons["cue-word-open"]
         XCTAssertTrue(open.waitForExistence(timeout: 5))
-        if !open.isHittable { app.swipeUp() }
+        revealDetail(open, in: app)
         open.tap()
         let word = app.buttons["cue-word-cable"]
-        if !word.isHittable { app.swipeUp() }
+        revealDetail(word, in: app)
         XCTAssertTrue(word.waitForExistence(timeout: 5))
         word.tap()
         // Save an unresolved word without fabricating a translation or invoking
         // the system dictionary, whose data varies by simulator/device.
         let save = app.buttons["cue-word-save"]
-        if !save.isHittable { app.swipeUp() }
+        revealDetail(save, in: app)
         XCTAssertTrue(save.waitForExistence(timeout: 5))
         save.tap()
         XCTAssertEqual(save.label, "Cập nhật từ")
@@ -210,8 +219,8 @@ final class OfflineStarterUITests: XCTestCase {
         detail.tap()
         XCTAssertEqual(app.staticTexts["detail-translation"].label, "Nếu một người chỉ đọc báo cáo, hãy cấp quyền đọc, không cấp quyền quản trị.")
         let study = app.buttons["detail-study"]
-        if !study.isHittable { app.swipeUp() }
-        XCTAssertTrue(study.isHittable)
+        XCTAssertTrue(study.waitForExistence(timeout: 5))
+        XCTAssertTrue(study.isHittable, "Paused study must be immediately reachable without scrolling the sheet")
         study.tap()
         let active = app.staticTexts["active-caption"]
         let caption = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "If someone only reads reports, give them read access, not admin access."), object: active)
@@ -223,7 +232,7 @@ final class OfflineStarterUITests: XCTestCase {
         XCTAssertTrue(detail.isHittable)
         detail.tap()
         let repeatButton = app.buttons["detail-repeat"]
-        if !repeatButton.isHittable { app.swipeUp() }
+        XCTAssertTrue(repeatButton.isHittable, "Repeat must be immediately reachable")
         repeatButton.tap()
         let stop = app.buttons["stop-repeat"]
         XCTAssertTrue(stop.waitForExistence(timeout: 5))
@@ -232,8 +241,8 @@ final class OfflineStarterUITests: XCTestCase {
         for _ in 0..<3 where !detail.isHittable { scroll.swipeUp() }
         XCTAssertTrue(detail.isHittable)
         detail.tap()
-        if !study.isHittable { app.swipeUp() }
-        XCTAssertTrue(study.isHittable)
+        XCTAssertTrue(study.waitForExistence(timeout: 5))
+        XCTAssertTrue(study.isHittable, "Paused study must be immediately reachable without scrolling the sheet")
         study.tap()
         let portraitCaption = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "If someone only reads reports, give them read access, not admin access."), object: active)
         XCTAssertEqual(XCTWaiter.wait(for: [portraitCaption], timeout: 8), .completed)
@@ -248,14 +257,16 @@ final class OfflineStarterUITests: XCTestCase {
         for _ in 0..<3 where !detail.isHittable { scroll.swipeUp() }
         detail.tap()
         let words = app.buttons["cue-word-open"]
-        if !words.isHittable { app.swipeUp() }
+        revealDetail(words, in: app)
         words.tap()
+        XCTAssertTrue(study.isHittable, "Paused study remains reachable after scrolling to the word panel")
+        XCTAssertTrue(repeatButton.isHittable, "Repeat remains reachable after scrolling to the word panel")
         let word = app.buttons["cue-word-someone"]
-        if !word.isHittable { app.swipeUp() }
+        revealDetail(word, in: app)
         XCTAssertTrue(word.waitForExistence(timeout: 5))
         word.tap()
         let save = app.buttons["cue-word-save"]
-        if !save.isHittable { app.swipeUp() }
+        revealDetail(save, in: app)
         XCTAssertTrue(save.waitForExistence(timeout: 5))
         save.tap()
         XCTAssertEqual(save.label, "Cập nhật từ")
@@ -291,8 +302,8 @@ final class OfflineStarterUITests: XCTestCase {
         XCTAssertTrue(app.frame.insetBy(dx: -1, dy: -1).contains(detail.frame),
                       "The transcript detail control must fit within the rotated app frame")
         detail.tap()
-        if !study.isHittable { app.swipeUp() }
-        XCTAssertTrue(study.isHittable)
+        XCTAssertTrue(study.waitForExistence(timeout: 5))
+        XCTAssertTrue(study.isHittable, "Paused study must be immediately reachable without scrolling the sheet")
         study.tap()
         let landscapeCaption = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "If someone only reads reports, give them read access, not admin access."), object: active)
         XCTAssertEqual(XCTWaiter.wait(for: [landscapeCaption], timeout: 8), .completed)

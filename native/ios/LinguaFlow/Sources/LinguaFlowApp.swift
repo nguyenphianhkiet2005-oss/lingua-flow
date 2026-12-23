@@ -366,7 +366,17 @@ struct StudyView: View {
                 AppInformationView()
             }
             .sheet(item: $selected) { cue in
-                ScrollView {
+                VStack(spacing: 0) {
+                    // Playback actions remain reachable even on a floating iPad
+                    // sheet, with long captions or while the editor is scrolled.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) { sentencePlaybackActions(cue) }
+                        VStack(spacing: 4) { sentencePlaybackActions(cue) }
+                    }
+                    .padding(.horizontal)
+                    .padding(.top, 12)
+                    Divider()
+                    ScrollView {
                   VStack(alignment: .leading, spacing: 16) {
                     Text(cue.text).font(.title2.bold()).accessibilityIdentifier("detail-source")
                     if let lesson = model.lesson {
@@ -380,11 +390,6 @@ struct StudyView: View {
                     }
                     Button(model.lesson?.saved.contains(cue.id) == true ? "Bỏ lưu câu" : "Lưu câu") { model.save(cue) }
                         .accessibilityIdentifier("detail-save").frame(minHeight: 44)
-                    Button("Lặp câu") { model.seek(cue, repeatCue: true); selected = nil }
-                        .accessibilityIdentifier("detail-repeat").frame(minHeight: 44)
-                    Button("Dừng tại câu này") { model.study(cue); selected = nil }
-                        .accessibilityIdentifier("detail-study").frame(minHeight: 44)
-                        .accessibilityHint("Dừng video ở đầu câu để đọc phụ đề Anh–Việt theo nhịp của bạn.")
                     if let lesson = model.lesson {
                         CueWordPanel(cue: cue, notes: lesson.wordNotes ?? []) { term, expected, meaning in
                             try model.setWordNote(mediaName: lesson.mediaName, cue: cue, term: term, expected: expected, meaning: meaning)
@@ -392,6 +397,7 @@ struct StudyView: View {
                     }
                     Button("Đóng") { selected = nil }.frame(minHeight: 44)
                   }.frame(maxWidth: .infinity, alignment: .leading).padding()
+                    }.accessibilityIdentifier("detail-scroll")
                 }.presentationDetents([.medium, .large])
             }
             .sheet(isPresented: $review) {
@@ -428,6 +434,17 @@ struct StudyView: View {
             } message: { Text(model.error ?? "") }
             .onChange(of: phase) { _, value in if value != .active { model.pauseAndPersist() } }
         }
+    }
+
+    @ViewBuilder
+    private func sentencePlaybackActions(_ cue: Cue) -> some View {
+        Button("Dừng tại câu này") { model.study(cue); selected = nil }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("detail-study").frame(minHeight: 44)
+            .accessibilityHint("Dừng video ở đầu câu để đọc phụ đề Anh–Việt theo nhịp của bạn.")
+        Button("Lặp câu") { model.seek(cue, repeatCue: true); selected = nil }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("detail-repeat").frame(minHeight: 44)
     }
 
     var starterButton: some View {
