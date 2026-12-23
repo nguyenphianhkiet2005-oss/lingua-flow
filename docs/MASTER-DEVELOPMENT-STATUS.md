@@ -3,6 +3,12 @@
 **Updated:** 2026-12-22 (mobile storage candidate; verification pending)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Isolate simulator stages after Accessibility startup failure (2026-12-23 Eastern)
+
+- Exact `0408f7141acd234bcf743799d83f4be4fe5edd40` [CI 51441804558](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51441804558): portable and iPhone passed, including Debug selector, unsigned Release negative check, host, first-launch offline starter in both orientations, saved-word reopen and seeded UI. Normal system speech consent accepted; recognition timed out and fallback remained available (no transcribed output). iPad built Debug/Release and passed host, but XCTest failed before executing speech UI: "Timed out while loading Accessibility." Remaining iPad starter and seeded checks were never reached. No successful ASR/automatic EN–VI claim.
+- The simulator runner now executes fresh offline starter and screenshot evidence before seeded learning and the consent probe; independent stages preserve all failures, attempt a normal simulator reboot after a failed stage before continuing, and report skipped checks if recovery fails. No retry of failed assertions, no permission override, no evidence promotion from a failed starter. Three portable orchestration tests exercise failure isolation, failed recovery and all-pass flow.
+- Next exact-head CI: both families, inspect fresh screenshot evidence (issue #2), and verify hardware. Main remains unchanged; Vercel statuses for `cec93bc` both success. No new external service, paid enrollment, signing or upload.
+
 ## First-launch starter reachability and portable gate (2026-12-23 Eastern)
 
 - Exact `68eeb6f6c551b05e8215565b69bba997534ed43a` CI 51430542118 stopped at two trailing spaces in the progress docs; removed those spaces, native matrix was skipped. Earlier `55a249e` iPhone run 51418400681 built Debug and unsigned Release, passed host checks and actual system consent/recovery (ASR 1107, no recognized output), then failed starter UI at line 219 waiting for the second lazy transcript row immediately after tap. iPad passed. A UI import error versus an offscreen row was not distinguishable from that assertion.

@@ -27,6 +27,7 @@ jobs:
           python3 native/ios/Tests/verify-release-resources.py
           python3 native/ios/Tests/export-starter-screenshots.py --self-test
           python3 native/ios/Tests/verify-speech-selector.py --self-test
+          python3 native/ios/Tests/run-simulator-checks.py --self-test
           git diff --check HEAD^ HEAD
   unsigned-simulator:
     needs: portable-contracts
@@ -85,67 +86,7 @@ jobs:
       - name: Real AVPlayer learning flow on selected simulator
         run: |
           xcrun simctl list devices available -j > /tmp/lf-devices.json
-          python3 - <<'PY'
-          import json, os, subprocess
-          devices = json.load(open('/tmp/lf-devices.json'))['devices']
-          app = '/tmp/linguaflow-ios/Build/Products/Debug-iphonesimulator/LinguaFlow.app'
-          failures = []
-          for family in (os.environ['LF_FAMILY'],):
-              udid = None
-              try:
-                  device = next(d for runtime, items in reversed(list(devices.items())) if 'iOS' in runtime for d in items if d['name'].startswith(family) and d.get('isAvailable'))
-                  udid = device['udid']
-                  print('SIMULATOR SMOKE',device['name'],udid,flush=True)
-                  subprocess.run(['xcrun','simctl','boot',udid],check=True)
-                  subprocess.run(['xcrun','simctl','bootstatus',udid,'-b'],check=True)
-                  subprocess.run(['xcrun','simctl','install',udid,app],check=True)
-                  subprocess.run(['xcrun','simctl','launch',udid,'org.linguaflow.candidate'],check=True)
-                  subprocess.run(['xcrun','simctl','terminate',udid,'org.linguaflow.candidate'],check=True)
-                  command = ['xcodebuild','-project','native/ios/LinguaFlow.xcodeproj','-scheme','LinguaFlow','-configuration','Debug','-destination','platform=iOS Simulator,id='+udid,'-derivedDataPath','/tmp/linguaflow-ios','-parallel-testing-enabled','NO','CODE_SIGNING_ALLOWED=NO']
-                  # Normal consent UI only: direct simctl speech permission grant
-                  # was refused. Never edit TCC or bypass the permission system.
-                  subprocess.run(command+['-only-testing:NativeLessonTests','test'],check=True)
-                  # Host tests run in an app process; start the consent probe from a clean sandbox.
-                  subprocess.run(['xcrun','simctl','uninstall',udid,'org.linguaflow.candidate'],check=True)
-                  subprocess.run(['xcrun','simctl','install',udid,app],check=True)
-                  subprocess.run(command+['-only-testing:NativeLessonUITests/SpeechConsentUITests','test'],check=True)
-                  # Only this disposable CI test app is reset; the following
-                  # original starter evidence must be a fresh install.
-                  subprocess.run(['xcrun','simctl','uninstall',udid,'org.linguaflow.candidate'],check=True)
-                  subprocess.run(['xcrun','simctl','install',udid,app],check=True)
-                  appearance = 'light' if family == 'iPhone' else 'dark'
-                  subprocess.run(['xcrun','simctl','ui',udid,'appearance',appearance],check=True)
-                  result = '/tmp/lf-starter-' + family + '.xcresult'
-                  attachments = '/tmp/lf-starter-attachments-' + family
-                  subprocess.run(command+['-resultBundlePath',result,'-only-testing:NativeLessonUITests/OfflineStarterUITests','test'],check=True)
-                  try:
-                      subprocess.run(['xcrun','xcresulttool','export','attachments','--path',result,'--output-path',attachments],check=True)
-                      subprocess.run(['python3','native/ios/Tests/export-starter-screenshots.py',attachments,'/tmp/lf-starter-screenshots',family],check=True)
-                  except subprocess.CalledProcessError as error:
-                      print('NATIVE_SCREENSHOT_EXPORT_FAILED', family, str(error), flush=True)
-                      failures.append(family + ' screenshot export')
-                      # Keep only original named screenshots from the successful
-                      # UI run for visual diagnosis; do not promote them.
-                      subprocess.run(['python3','native/ios/Tests/export-starter-screenshots.py','--quarantine',attachments,'/tmp/lf-starter-screenshot-diagnostics',family],check=False)
-                  # Reset only this disposable simulator's test app before legacy seeded UI tests.
-                  subprocess.run(['xcrun','simctl','uninstall',udid,'org.linguaflow.candidate'],check=True)
-                  subprocess.run(['xcrun','simctl','install',udid,app],check=True)
-                  # The isolated unit tests use their own temporary roots. Only a fresh, empty
-                  # simulator app sandbox can be seeded for a real UI regression.
-                  subprocess.run(['python3','native/ios/Tests/seed-ui-lesson.py',udid],check=True)
-                  appearance = 'light' if family == 'iPhone' else 'dark'
-                  subprocess.run(['xcrun','simctl','ui',udid,'appearance',appearance],check=True)
-                  print('NATIVE_UI_APPEARANCE',family,appearance,flush=True)
-                  subprocess.run(command+['-only-testing:NativeLessonUITests/NativeLessonUITests','test'],check=True)
-              except (subprocess.CalledProcessError, StopIteration) as error:
-                  print('NATIVE_FAMILY_FAILED', family, str(error), flush=True)
-                  failures.append(family)
-              finally:
-                  if udid:
-                      subprocess.run(['xcrun','simctl','shutdown',udid],check=False)
-          if failures:
-              raise SystemExit('Native simulator failures: '+', '.join(failures))
-          PY
+          python3 native/ios/Tests/run-simulator-checks.py
       - name: Retain original starter screenshot candidates only
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@v4

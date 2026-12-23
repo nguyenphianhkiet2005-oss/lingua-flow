@@ -1,0 +1,172 @@
+"""Run independent, disposable simulator checks without hiding failures.
+
+A consent/Accessibility failure must not discard the offline learner evidence.
+No permission grants, retry-to-green, or reuse of learner data.
+"""
+import json
+import os
+import subprocess
+import sys
+import unittest
+
+
+def run_stages(stages, recover, run_log=print):
+    """Keep every failure; recover the disposable simulator before the next stage."""
+    failures = []
+    for index, (name, action) in enumerate(stages):
+        try:
+            action()
+        except subprocess.CalledProcessError as error:
+            run_log(f"NATIVE_STAGE_FAILED {name}: {error}")
+            failures.append(name)
+            if index + 1 < len(stages):
+                try:
+                    recover()
+                except subprocess.CalledProcessError as recovery_error:
+                    run_log(f"NATIVE_SIMULATOR_RECOVERY_FAILED: {recovery_error}")
+                    failures.append("simulator recovery")
+                    failures.extend(f"{remaining} (not run)" for remaining, _ in stages[index + 1:])
+                    break
+        else:
+            run_log(f"NATIVE_STAGE_PASSED {name}")
+    return failures
+
+
+def main():
+    family = os.environ["LF_FAMILY"]
+    with open("/tmp/lf-devices.json") as handle:
+        devices = json.load(handle)["devices"]
+    device = next(d for runtime, items in reversed(list(devices.items()))
+                  if "iOS" in runtime for d in items
+                  if d["name"].startswith(family) and d.get("isAvailable"))
+    udid = device["udid"]
+    app = "/tmp/linguaflow-ios/Build/Products/Debug-iphonesimulator/LinguaFlow.app"
+    bundle = "org.linguaflow.candidate"
+    appearance = "light" if family == "iPhone" else "dark"
+    result = "/tmp/lf-starter-" + family + ".xcresult"
+    attachments = "/tmp/lf-starter-attachments-" + family
+
+    def run(*args, check=True):
+        return subprocess.run(args, check=check)
+
+    def sim(*args, check=True):
+        return run("xcrun", "simctl", args[0], udid, *args[1:], check=check)
+
+    def boot():
+        sim("boot")
+        sim("bootstatus", "-b")
+
+    def recover():
+        sim("shutdown")
+        boot()
+
+    def fresh():
+        # Only the disposable simulator's CI app is removed.
+        sim("uninstall", bundle)
+        sim("install", app)
+
+    command = ["xcodebuild", "-project", "native/ios/LinguaFlow.xcodeproj",
+               "-scheme", "LinguaFlow", "-configuration", "Debug",
+               "-destination", "platform=iOS Simulator,id=" + udid,
+               "-derivedDataPath", "/tmp/linguaflow-ios", "-parallel-testing-enabled",
+               "NO", "CODE_SIGNING_ALLOWED=NO"]
+
+    def host():
+        run(*command, "-only-testing:NativeLessonTests", "test")
+
+    def starter():
+        fresh()
+        sim("ui", "appearance", appearance)
+        run(*command, "-resultBundlePath", result,
+            "-only-testing:NativeLessonUITests/OfflineStarterUITests", "test")
+
+    # Export only after a passing starter test. Failure remains a gate.
+    def screenshots():
+        try:
+            run("xcrun", "xcresulttool", "export", "attachments", "--path",
+                result, "--output-path", attachments)
+            run("python3", "native/ios/Tests/export-starter-screenshots.py",
+                attachments, "/tmp/lf-starter-screenshots", family)
+        except subprocess.CalledProcessError:
+            run("python3", "native/ios/Tests/export-starter-screenshots.py",
+                "--quarantine", attachments, "/tmp/lf-starter-screenshot-diagnostics",
+                family, check=False)
+            raise
+
+    def starter_with_evidence():
+        starter()
+        screenshots()
+
+    def seeded():
+        fresh()
+        run("python3", "native/ios/Tests/seed-ui-lesson.py", udid)
+        sim("ui", "appearance", appearance)
+        print("NATIVE_UI_APPEARANCE", family, appearance, flush=True)
+        run(*command, "-only-testing:NativeLessonUITests/NativeLessonUITests", "test")
+
+    def consent():
+        fresh()
+        # Normal system permission UI only; never edit TCC or grant permission.
+        run(*command, "-only-testing:NativeLessonUITests/SpeechConsentUITests", "test")
+
+    print("SIMULATOR SMOKE", device["name"], udid, flush=True)
+    try:
+        boot()
+        sim("install", app)
+        sim("launch", bundle)
+        sim("terminate", bundle)
+        failures = run_stages([
+            ("host", host),
+            ("fresh offline starter and screenshot export", starter_with_evidence),
+            ("seeded learning UI", seeded),
+            ("normal speech consent UI", consent),
+        ], recover, lambda message: print(message, flush=True))
+        if failures:
+            raise SystemExit("Native simulator failures: " + ", ".join(failures))
+    finally:
+        sim("shutdown", check=False)
+
+
+class StageTests(unittest.TestCase):
+    def test_failure_does_not_skip_other_checks_or_pass(self):
+        events = []
+
+        def fail():
+            events.append("failed stage")
+            raise subprocess.CalledProcessError(65, ["xcodebuild"])
+
+        failures = run_stages([
+            ("starter", fail),
+            ("seeded", lambda: events.append("seeded")),
+            ("consent", fail),
+        ], lambda: events.append("recover"), lambda _: None)
+        self.assertEqual(events, ["failed stage", "recover", "seeded", "failed stage"])
+        self.assertEqual(failures, ["starter", "consent"])
+
+    def test_recovery_failure_marks_remaining_checks_not_run(self):
+        def fail():
+            raise subprocess.CalledProcessError(65, ["xcodebuild"])
+
+        failures = run_stages([
+            ("host", fail), ("starter", lambda: self.fail("must not run")),
+            ("consent", lambda: self.fail("must not run")),
+        ], fail, lambda _: None)
+        self.assertEqual(failures, ["host", "simulator recovery",
+                                    "starter (not run)", "consent (not run)"])
+
+    def test_success_does_not_recover(self):
+        events = []
+        self.assertEqual(run_stages([
+            ("starter", lambda: events.append("starter")),
+            ("consent", lambda: events.append("consent")),
+        ], lambda: self.fail("unexpected recovery"), lambda _: None), [])
+        self.assertEqual(events, ["starter", "consent"])
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--self-test"]:
+        unittest.main(argv=[sys.argv[0]])
+    elif not sys.argv[1:]:
+        main()
+    else:
+        raise SystemExit("usage: run-simulator-checks.py [--self-test]")
