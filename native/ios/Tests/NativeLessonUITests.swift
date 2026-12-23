@@ -204,27 +204,40 @@ final class OfflineStarterUITests: XCTestCase {
         let scroll = app.scrollViews["lesson-transcript"]
         for _ in 0..<4 where !seek.isHittable { scroll.swipeUp() }
         XCTAssertTrue(seek.isHittable)
-        seek.tap()
+        let detail = app.buttons["detail-cue-1"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        XCTAssertTrue(detail.isHittable)
+        detail.tap()
+        XCTAssertEqual(app.staticTexts["detail-translation"].label, "Nếu một người chỉ đọc báo cáo, hãy cấp quyền đọc, không cấp quyền quản trị.")
+        let study = app.buttons["detail-study"]
+        if !study.isHittable { app.swipeUp() }
+        XCTAssertTrue(study.isHittable)
+        study.tap()
         let active = app.staticTexts["active-caption"]
         let caption = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "If someone only reads reports, give them read access, not admin access."), object: active)
         XCTAssertEqual(XCTWaiter.wait(for: [caption], timeout: 8), .completed)
         let activeTranslation = app.staticTexts["active-translation"]
         XCTAssertTrue(activeTranslation.waitForExistence(timeout: 5))
         XCTAssertEqual(activeTranslation.label, "Nếu một người chỉ đọc báo cáo, hãy cấp quyền đọc, không cấp quyền quản trị.")
-        let detail = app.buttons["detail-cue-1"]
-        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !detail.isHittable { scroll.swipeUp() }
+        XCTAssertTrue(detail.isHittable)
         detail.tap()
-        XCTAssertEqual(app.staticTexts["detail-translation"].label, "Nếu một người chỉ đọc báo cáo, hãy cấp quyền đọc, không cấp quyền quản trị.")
         let repeatButton = app.buttons["detail-repeat"]
         if !repeatButton.isHittable { app.swipeUp() }
         repeatButton.tap()
         let stop = app.buttons["stop-repeat"]
         XCTAssertTrue(stop.waitForExistence(timeout: 5))
-        // A normal repeat loop prevents the short starter from ending during
-        // screenshot acquisition. The screen (not a potentially rotated app
-        // snapshot) includes the actual visible content and status bar.
+        // The learner can switch from repeat to deliberate paused study.
+        // This also keeps the two real captions stable during screen capture.
+        for _ in 0..<3 where !detail.isHittable { scroll.swipeUp() }
+        XCTAssertTrue(detail.isHittable)
+        detail.tap()
+        if !study.isHittable { app.swipeUp() }
+        XCTAssertTrue(study.isHittable)
+        study.tap()
         let portraitCaption = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "If someone only reads reports, give them read access, not admin access."), object: active)
         XCTAssertEqual(XCTWaiter.wait(for: [portraitCaption], timeout: 8), .completed)
+        XCTAssertFalse(stop.exists)
         XCTAssertEqual(activeTranslation.label, "Nếu một người chỉ đọc báo cáo, hãy cấp quyền đọc, không cấp quyền quản trị.")
         XCTAssertGreaterThan(app.frame.height, app.frame.width)
         XCTAssertTrue(reviewButtonIsReachable(app))
@@ -232,7 +245,6 @@ final class OfflineStarterUITests: XCTestCase {
         lessonAttachment.name = "Original offline starter bilingual lesson"
         lessonAttachment.lifetime = .keepAlways
         add(lessonAttachment)
-        stop.tap()
         for _ in 0..<3 where !detail.isHittable { scroll.swipeUp() }
         detail.tap()
         let words = app.buttons["cue-word-open"]
@@ -274,15 +286,14 @@ final class OfflineStarterUITests: XCTestCase {
         XCTAssertTrue(seek.waitForExistence(timeout: 8))
         for _ in 0..<4 where !seek.isHittable { scroll.swipeUp() }
         XCTAssertTrue(seek.isHittable)
-        seek.tap()
         XCTAssertTrue(detail.waitForExistence(timeout: 5))
         XCTAssertTrue(detail.isHittable)
         XCTAssertTrue(app.frame.insetBy(dx: -1, dy: -1).contains(detail.frame),
                       "The transcript detail control must fit within the rotated app frame")
         detail.tap()
-        if !repeatButton.isHittable { app.swipeUp() }
-        repeatButton.tap()
-        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        if !study.isHittable { app.swipeUp() }
+        XCTAssertTrue(study.isHittable)
+        study.tap()
         let landscapeCaption = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "If someone only reads reports, give them read access, not admin access."), object: active)
         XCTAssertEqual(XCTWaiter.wait(for: [landscapeCaption], timeout: 8), .completed)
         XCTAssertEqual(activeTranslation.label, "Nếu một người chỉ đọc báo cáo, hãy cấp quyền đọc, không cấp quyền quản trị.")
@@ -291,7 +302,6 @@ final class OfflineStarterUITests: XCTestCase {
         landscape.name = "Original offline starter landscape"
         landscape.lifetime = .keepAlways
         add(landscape)
-        stop.tap()
         print("NATIVE_OFFLINE_STARTER_UI fresh start, bilingual caption portrait and landscape, loop, word review and one library row")
     }
 

@@ -237,7 +237,16 @@ final class StudyModel: ObservableObject {
         jump(to: cue.start, autoplay: true)
     }
 
-    private func jump(to seconds: Double, autoplay: Bool) {
+    // Read a sentence without racing the next caption or resuming playback.
+    // Seek just inside the cue so time-base rounding cannot select the prior
+    // cue at a shared boundary; preserve the exact actual paused position.
+    func study(_ cue: Cue) {
+        guard lesson?.english.contains(cue) == true else { return }
+        loop = nil
+        jump(to: cue.start + min(0.02, (cue.end - cue.start) / 2), autoplay: false, persistOnArrival: true)
+    }
+
+    private func jump(to seconds: Double, autoplay: Bool, persistOnArrival: Bool = false) {
         seekGeneration += 1
         let generation = seekGeneration
         seeking = true
@@ -250,6 +259,7 @@ final class StudyModel: ObservableObject {
                 guard finished else { return }
                 self.tick(self.player.currentTime().seconds)
                 if self.playAfterSeek { self.player.rate = self.rate }
+                else if persistOnArrival { self.pauseAndPersist() }
             }
         }
     }
@@ -372,6 +382,9 @@ struct StudyView: View {
                         .accessibilityIdentifier("detail-save").frame(minHeight: 44)
                     Button("Lặp câu") { model.seek(cue, repeatCue: true); selected = nil }
                         .accessibilityIdentifier("detail-repeat").frame(minHeight: 44)
+                    Button("Dừng tại câu này") { model.study(cue); selected = nil }
+                        .accessibilityIdentifier("detail-study").frame(minHeight: 44)
+                        .accessibilityHint("Dừng video ở đầu câu để đọc phụ đề Anh–Việt theo nhịp của bạn.")
                     if let lesson = model.lesson {
                         CueWordPanel(cue: cue, notes: lesson.wordNotes ?? []) { term, expected, meaning in
                             try model.setWordNote(mediaName: lesson.mediaName, cue: cue, term: term, expected: expected, meaning: meaning)

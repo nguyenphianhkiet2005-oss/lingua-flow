@@ -2,6 +2,14 @@
 
 Updated: 2026-12-22
 
+## Native deliberate paused sentence study (22 December 2026 Eastern; candidate)
+
+- Checked main `db758c71f516c59bfd9d5fa5bf613eb55ba80e38`: both Vercel contexts green; desktop unchanged. Existing native starter and importer proven on both simulator families in CI 51197678433.
+- Exact branch `1f88239874e486fed9d0b439b1aedf2309338689` [CI 51218317789](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51218317789): portable contracts and all three host tests per family passed; both fresh-starter UI runs failed because the autoplay seek let the short lesson run past the bilingual cue before the successive accessibility checks. No accepted screenshot artifacts.
+- Product fix: add a deliberate paused sentence study action from the detail sheet. It cancels repeat, seeks just inside the chosen cue, retains both active captions and persists the actual paused timestamp after seek completion. Ordinary seek/play and repeat remain available. No special case for the starter.
+- Regression: host tests exercise real bundled media paused study, stable time and caption, repeat-to-study, persistence and unique archive; fresh-install UI exercises paused bilingual reading, repeat, word save/relaunch/review and both orientations. Screenshot gates remain strict. Local screenshot-exporter self-test passed; local environment has no Swift/Xcode. New branch exact-head simulator results pending; no device, store, automatic translation or live YouTube claim.
+- Next: verify exact-head iPhone and iPad native CI before merge; separately inspect screenshot orientation evidence and continue authorized content and translation work. No paid service or signing.
+
 ## Native screen screenshot orientation gate (2026-12-22 Eastern; candidate)
 
 - Exact `841310dab3cb2c4cecfed5cb5270f0d0370b5481` [CI 51197678433](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51197678433) completed green on both families (portable, unsigned simulator/device Release, host 3 + fresh UI 1 + seeded UI 4 each). Downloaded actual [iPhone artifact 17610687870](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51197678433/artifacts/17610687870): portrait 1206x2622 shows the intended bilingual cue and saved-word review, but landscape raw 2622x1206 has EXIF 8 and visually cropped/sideways content, just like the iPad app snapshot. Not listing assets.
