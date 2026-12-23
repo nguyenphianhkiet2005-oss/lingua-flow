@@ -189,13 +189,23 @@ final class StudyModel: ObservableObject {
         importing = true
         defer { importing = false }
         let asset = AVURLAsset(url: media)
+        #if DEBUG
+        print("NATIVE_ASR_STAGE local media inspection")
+        #endif
         let duration = (try await asset.load(.duration)).seconds
         guard duration.isFinite, duration > 0, duration <= 60 else { throw SpeechCaptionError.invalidDuration }
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US")),
               recognizer.supportsOnDeviceRecognition else { throw SpeechCaptionError.unavailable }
-        let authorization: SFSpeechRecognizerAuthorizationStatus = await withCheckedContinuation { continuation in
-            SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
-        }
+        #if DEBUG
+        print("NATIVE_ASR_STAGE requesting authorization")
+        #endif
+        let authorization = try await SpeechAuthorizationDeadline().request(
+            current: SFSpeechRecognizer.authorizationStatus(),
+            start: { completion in SFSpeechRecognizer.requestAuthorization(completion) }
+        )
+        #if DEBUG
+        print("NATIVE_ASR_STAGE authorization returned", authorization.rawValue)
+        #endif
         guard authorization == .authorized else { throw SpeechCaptionError.denied }
         guard recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else { throw SpeechCaptionError.unavailable }
         // Export only the selected local file's audio to a disposable app-owned URL.
@@ -206,6 +216,9 @@ final class StudyModel: ObservableObject {
         }
         exporter.outputURL = audio
         exporter.outputFileType = .m4a
+        #if DEBUG
+        print("NATIVE_ASR_STAGE local audio export")
+        #endif
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             exporter.exportAsynchronously { continuation.resume() }
         }
@@ -214,6 +227,9 @@ final class StudyModel: ObservableObject {
         request.requiresOnDeviceRecognition = true
         request.shouldReportPartialResults = false
         guard recognizer.supportsOnDeviceRecognition else { throw SpeechCaptionError.unavailable }
+        #if DEBUG
+        print("NATIVE_ASR_STAGE recognition")
+        #endif
         let words = try await LocalSpeechOperation().recognize(recognizer: recognizer, request: request)
         return try SpeechCaptions.cues(words, mediaDuration: duration)
     }
@@ -311,6 +327,39 @@ final class StudyModel: ObservableObject {
     }
 }
 
+// The system permission callback may never arrive on an unavailable simulator
+// (or while the learner declines to respond). Keep the draft usable and ignore
+// any late completion after a timeout. No permission bypass or network fallback.
+@MainActor
+final class SpeechAuthorizationDeadline {
+    private var continuation: CheckedContinuation<SFSpeechRecognizerAuthorizationStatus, Error>?
+    private var timeout: Task<Void, Never>?
+
+    func request(current: SFSpeechRecognizerAuthorizationStatus,
+                 nanoseconds: UInt64 = 30_000_000_000,
+                 start: (@escaping (SFSpeechRecognizerAuthorizationStatus) -> Void) -> Void) async throws -> SFSpeechRecognizerAuthorizationStatus {
+        guard current == .notDetermined else { return current }
+        return try await withCheckedThrowingContinuation { continuation in
+            self.continuation = continuation
+            timeout = Task {
+                try? await Task.sleep(nanoseconds: nanoseconds)
+                if !Task.isCancelled { self.finish(.failure(SpeechCaptionError.authorizationTimedOut)) }
+            }
+            start { status in
+                Task { @MainActor in self.finish(.success(status)) }
+            }
+        }
+    }
+
+    private func finish(_ result: Result<SFSpeechRecognizerAuthorizationStatus, Error>) {
+        guard let continuation else { return }
+        self.continuation = nil
+        timeout?.cancel()
+        timeout = nil
+        continuation.resume(with: result)
+    }
+}
+
 // Resolve completion only once; errors and timeout cannot publish partial cues.
 @MainActor
 private final class LocalSpeechOperation {
@@ -332,7 +381,7 @@ private final class LocalSpeechOperation {
                 }
             }
             timeout = Task {
-                try? await Task.sleep(nanoseconds: 90_000_000_000)
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
                 if !Task.isCancelled { self.finish(.failure(SpeechCaptionError.timedOut)) }
             }
         }

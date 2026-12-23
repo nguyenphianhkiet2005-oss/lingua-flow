@@ -6,6 +6,29 @@ import Speech
 
 final class NativeLessonTests: XCTestCase {
     @MainActor
+    func testSpeechAuthorizationReturnsOrTimesOutWithoutDoubleResume() async throws {
+        // Existing denial must not request permission again.
+        let denied = try await SpeechAuthorizationDeadline().request(current: .denied) { _ in
+            XCTFail("Known denial must not initiate another system request")
+        }
+        XCTAssertEqual(denied, .denied)
+        let approved = try await SpeechAuthorizationDeadline().request(current: .notDetermined, nanoseconds: 1_000_000_000) { callback in
+            callback(.authorized)
+        }
+        XCTAssertEqual(approved, .authorized)
+        let deadline = SpeechAuthorizationDeadline()
+        var late: ((SFSpeechRecognizerAuthorizationStatus) -> Void)?
+        do {
+            _ = try await deadline.request(current: .notDetermined, nanoseconds: 20_000_000) { callback in late = callback }
+            XCTFail("Missing permission callback must not hang")
+        } catch SpeechCaptionError.authorizationTimedOut {}
+        // A system callback delivered after timeout cannot resurrect the request.
+        late?(.authorized)
+        late?(.denied)
+        await Task.yield()
+    }
+
+    @MainActor
     func testBundledStarterPlaysAndReopensWithoutDuplicate() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

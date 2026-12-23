@@ -374,8 +374,11 @@ final class SpeechConsentUITests: XCTestCase {
             print("NATIVE_ASR_UI_NOT_VERIFIED", message)
             error.buttons["OK"].tap()
             XCTAssertTrue(generate.exists)
+            XCTAssertTrue(generate.isEnabled, "Recognition failure must release the import lock")
             XCTAssertFalse(open.isEnabled, "Failed ASR must not fabricate a lesson")
-            XCTAssertTrue(app.buttons["2. Chọn phụ đề tiếng Anh"].exists)
+            let manual = app.buttons["2. Chọn phụ đề tiếng Anh"]
+            XCTAssertTrue(manual.exists)
+            XCTAssertTrue(manual.isEnabled, "Learner must be able to recover via manual captions")
             return
         }
         XCTAssertTrue(open.isEnabled, "Speech result or explicit error required")
