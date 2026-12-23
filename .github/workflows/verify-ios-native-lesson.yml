@@ -26,6 +26,7 @@ jobs:
           node native/ios/Tests/verify-youtube-player.mjs
           python3 native/ios/Tests/verify-release-resources.py
           python3 native/ios/Tests/export-starter-screenshots.py --self-test
+          python3 native/ios/Tests/verify-speech-selector.py --self-test
           git diff --check HEAD^ HEAD
   unsigned-simulator:
     needs: portable-contracts
@@ -75,11 +76,12 @@ jobs:
         run: |
           xcodebuild -project native/ios/LinguaFlow.xcodeproj -scheme LinguaFlow -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/linguaflow-ios CODE_SIGNING_ALLOWED=NO build
           test -d /tmp/linguaflow-ios/Build/Products/Debug-iphonesimulator/LinguaFlow.app
-          python3 -c 'from pathlib import Path; assert b"--lf-ui-asr-original" in Path("/tmp/linguaflow-ios/Build/Products/Debug-iphonesimulator/LinguaFlow.app/LinguaFlow").read_bytes(), "Debug speech fixture selector missing"'
+          python3 native/ios/Tests/verify-speech-selector.py --debug /tmp/linguaflow-ios/Build/Products/Debug-iphonesimulator/LinguaFlow.app
       - name: Unsigned universal device release build and bundle inspection
         run: |
           xcodebuild -project native/ios/LinguaFlow.xcodeproj -scheme LinguaFlow -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/linguaflow-release CODE_SIGNING_ALLOWED=NO build
           python3 native/ios/Tests/verify-release-resources.py /tmp/linguaflow-release/Build/Products/Release-iphoneos/LinguaFlow.app
+          python3 native/ios/Tests/verify-speech-selector.py --release /tmp/linguaflow-release/Build/Products/Release-iphoneos/LinguaFlow.app
       - name: Real AVPlayer learning flow on selected simulator
         run: |
           xcrun simctl list devices available -j > /tmp/lf-devices.json

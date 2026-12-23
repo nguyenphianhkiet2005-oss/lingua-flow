@@ -2,6 +2,13 @@
 
 Updated: 2026-12-22
 
+## Inspect the actual linked Debug speech probe binary (2026-12-23 Eastern)
+
+- Exact `892b2aaaecc68f3556b0e6946ee71fb94386d315` [CI 51381295388](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51381295388) passed portable contracts and both Debug simulator builds, then failed the selector assertion before Release/consent. Both logs explicitly show Xcode 26.6 linking the universal `LinguaFlow.app/LinguaFlow.debug.dylib` and constructing the stub. [Apple's Xcode layout documentation](https://developer.apple.com/documentation/xcode/understanding-build-product-layout-changes) confirms that the Debug code is in the companion dylib in this configuration.
+- Correct the actual bundle verifier rather than weakening the assertion or disabling Xcode's layout. Read CFBundleExecutable from Info.plist; look for the selector in the companion when present, otherwise the monolithic executable. Do not allow a marker in the stub to mask a missing marker in split Debug code. Retain the prior Release executable negative check, additionally inspect and reject unexpected Debug companions in Release. CI invokes the new verifier for both builds and runs its portable self-test first.
+- Local synthetic bundle tests passed: missing executable, missing selector, monolithic Debug, split Debug, misleading stub, selector leaks in Release executable and companion, unexpected companion, and clean Release. YAML and git diff whitespace checks passed. These are verifier tests, not a real macOS build or speech output.
+- Same serialized branch; next exact-head CI must observe the Debug selector in actual linked code, verify clean Release, execute ordinary system speech consent and full existing learning regression on both simulator families. If real recognition is unavailable, record the actual reason and continue the lawful manual-caption route. No new fee, credentials or web changes. Main `cec93bc` remains stable; real-device ASR, EN–VI translation, signing, App Store upload and arbitrary YouTube caption processing are not verified.
+
 ## Restore reachable native speech consent probe (2026-12-23 Eastern)
 
 - Main `cec93bc59541dcfdeb8403f921222e9becb12472` contains the earlier native regression-tested ASR candidate; both Vercel contexts now green. No web change in this follow-up.
