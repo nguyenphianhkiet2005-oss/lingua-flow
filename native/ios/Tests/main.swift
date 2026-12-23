@@ -208,3 +208,13 @@ for malformed in [
 let technicalArrow = try CaptionParser.parse(Data("1\n00:00:00,000 --> 00:00:01,000\nSwitch A --> Switch B".utf8))
 precondition(technicalArrow[0].text == "Switch A --> Switch B")
 print("Caption file import: VTT header/comments/style, spaced CRLF blocks, markup, mixed bilingual pairing, restore and malformed rejection passed")
+
+// Shared title plus URL, without accepting ambiguous or disguised links.
+do {
+    let id = try YouTubeLink.sharedVideoID("Least privilege\nhttps://youtu.be/M7lc1UVf-VE?si=example")
+    precondition(id == "M7lc1UVf-VE")
+    for bad in ["https://youtu.be/M7lc1UVf-VE https://youtu.be/aaaaaaaaaaa", "Title https://evil.example/?x=https://youtu.be/M7lc1UVf-VE", "Title http://youtu.be/M7lc1UVf-VE"] {
+        do { _ = try YouTubeLink.sharedVideoID(bad); fatalError("Accepted unsafe shared text") }
+        catch YouTubeImportError.invalidLink { }
+    }
+} catch { fatalError("Shared link validation failed: \(error)") }

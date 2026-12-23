@@ -2,6 +2,12 @@
 
 Updated: 2026-12-22
 
+## Verified native shared-link parsing integrated (2026-12-23 Eastern)
+
+- Exact `b5bfaa46aeb99e118a5b6981c0dbe29f8bf2f2f2` [CI 51286450434](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51286450434) completed successfully for portable contracts, iPhone and iPad; unsigned universal device release builds, simulator builds and real-media learning-flow steps succeeded. The three tested native source/test files are integrated with the verified branch as a merge parent. Prior main `bd51eef9ba56c9ec9758092c2ddc23ccf174cd15` had both Vercel contexts green; this merge needs its own deployment verification.
+- Native link input now accepts copied title plus one HTTPS YouTube video URL, retaining strict host and ID validation and rejecting ambiguous multiple URLs. This is not a native Share Sheet extension or proof of live YouTube playback/caption retrieval. Portable parser regression is included; existing simulator study flows passed. No web code changed. No physical-device or signed App Store build verified.
+- Next priority: close the real authorized-media caption/EN–VI generation gap; Apple system translation EN–VI was unsupported on tested simulators. Do not label offline authored captions, mocked IFrame tests or unsigned builds as automatic translation or production release. App Review submission target 29 Dec remains conditional on capability, signing and owner approvals.
+
 ## Verified native repeat controls and reopened word panel integrated (2026-12-23 Eastern)
 
 - Exact `712bdb3ea2777a4e4bbe172ff9838627f078c818` [CI 51276038768](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51276038768) completed success on portable and both native families: unsigned device/simulator builds, 3 real-media host + 1 fresh starter + 4 seeded UI each. Earlier iPad word-action reachability regression now passed on both. Integrate five exact native files with verified merge parent, preserve current web main `5f2407996da3d83b51bc73a8b32d3e49fc2c935c` outside trackers/native. Both prior Vercel contexts green; new main deployment needs separate check.

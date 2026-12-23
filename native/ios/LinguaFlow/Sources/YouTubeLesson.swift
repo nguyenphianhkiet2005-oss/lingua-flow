@@ -20,6 +20,18 @@ enum YouTubeLink {
             (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 45 || $0 == 95
         }
     }
+    // Share/copy from another app may include a title above the URL.
+    // Accept exactly one URL token, then apply the same strict host/ID checks.
+    // Never guess which link the learner intended when several are present.
+    static func sharedVideoID(_ input: String) throws -> String {
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.utf8.count <= 4096 else { throw YouTubeImportError.invalidLink }
+        let tokens = trimmed.split(whereSeparator: { $0.isWhitespace })
+        if tokens.count <= 1 { return try videoID(trimmed) }
+        let links = tokens.filter { $0.lowercased().contains("://") }
+        guard links.count == 1 else { throw YouTubeImportError.invalidLink }
+        return try videoID(String(links[0]))
+    }
     static func videoID(_ input: String) throws -> String {
         guard let url = URLComponents(string: input.trimmingCharacters(in: .whitespacesAndNewlines)),
               url.scheme?.lowercased() == "https", url.user == nil, url.password == nil, url.port == nil,
