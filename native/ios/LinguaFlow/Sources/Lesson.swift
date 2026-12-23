@@ -123,6 +123,7 @@ struct Lesson: Codable, EditableTranslations, WordNotebook {
     var vietnamese: [Cue]
     // Optional for compatibility with previously saved native lessons.
     var translationSource: String? = nil
+    var englishSource: String? = nil
     var translationEdits: [String: String]? = nil
     var wordNotes: [WordNote]? = nil
     var position: Double = 0
@@ -220,5 +221,57 @@ extension WordNotebook {
             next.append(WordNote(cueID: cue.id, term: term, meaning: clean))
         }
         wordNotes = next
+    }
+}
+
+
+// Converts final on-device recognizer segments into bounded study cues. No
+// invented timing, silent fallback, or partial transcript is saved.
+struct RecognizedWord {
+    let text: String
+    let start: Double
+    let duration: Double
+}
+enum SpeechCaptionError: LocalizedError {
+    case unavailable, denied, invalidDuration, invalidTiming, timedOut
+    var errorDescription: String? {
+        switch self {
+        case .unavailable: return "Nhận dạng tiếng Anh tại chỗ chưa khả dụng. Hãy nhập SRT/VTT."
+        case .denied: return "Bạn chưa cấp quyền nhận dạng giọng nói. Có thể nhập SRT/VTT."
+        case .invalidDuration: return "Hãy chọn audio/video có tiếng Anh dài tối đa 60 giây."
+        case .invalidTiming: return "Không nhận được lời nói có mốc thời gian đáng tin cậy. Hãy nhập SRT/VTT."
+        case .timedOut: return "Nhận dạng quá lâu. Hãy thử lại hoặc nhập SRT/VTT."
+        }
+    }
+}
+enum SpeechCaptions {
+    static func cues(_ words: [RecognizedWord], mediaDuration: Double) throws -> [Cue] {
+        guard mediaDuration.isFinite, mediaDuration > 0, mediaDuration <= 60,
+              !words.isEmpty else { throw SpeechCaptionError.invalidDuration }
+        var result: [Cue] = []
+        var group: [String] = []
+        var start = 0.0, end = 0.0
+        func flush() {
+            guard !group.isEmpty else { return }
+            result.append(Cue(id: String(result.count), start: start, end: end, text: group.joined(separator: " ")))
+            group = []
+        }
+        for word in words {
+            let text = word.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let nextEnd = word.start + word.duration
+            guard !text.isEmpty, word.start.isFinite, word.duration.isFinite,
+                  word.start >= 0, word.duration > 0, nextEnd <= mediaDuration + 0.05,
+                  word.start >= end - 0.05 else { throw SpeechCaptionError.invalidTiming }
+            if !group.isEmpty && (word.start - end >= 0.6 || nextEnd - start > 6 || group.count >= 12) {
+                flush()
+            }
+            if group.isEmpty { start = word.start }
+            end = min(nextEnd, mediaDuration)
+            guard end > start else { throw SpeechCaptionError.invalidTiming }
+            group.append(text)
+            if text.last.map({ ".!?".contains($0) }) == true { flush() }
+        }
+        flush()
+        return result
     }
 }
