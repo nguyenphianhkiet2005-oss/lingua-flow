@@ -3,6 +3,12 @@
 **Updated:** 2026-12-22 (mobile storage candidate; verification pending)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Verified native repeat controls and reopened word panel integrated (2026-12-23 Eastern)
+
+- Exact `712bdb3ea2777a4e4bbe172ff9838627f078c818` [CI 51276038768](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51276038768) completed success on portable and both native families: unsigned device/simulator builds, 3 real-media host + 1 fresh starter + 4 seeded UI each. Earlier iPad word-action reachability regression now passed on both. Integrate five exact native files with verified merge parent, preserve current web main `5f2407996da3d83b51bc73a8b32d3e49fc2c935c` outside trackers/native. Both prior Vercel contexts green; new main deployment needs separate check.
+- The official YouTube bridge distinguishes learner-initiated repeat from paused study, guards wrong-video samples, and retains official player controls. Contract tests use a mock IFrame API, not live playback; native UI verifies link entry/reopen source-empty, not automatic captions. Word action prioritized before editing; test target-directed sheet scrolling. Artifacts [iPhone 17643223609](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51276038768/artifacts/17643223609) and [iPad 17640158040](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51276038768/artifacts/17640158040), candidate evidence not final listing. EN–VI system translation reports unsupported; continue authorized source and actual translation work.
+- Newer share-text parsing branch `b5bfaa46aeb99e118a5b6981c0dbe29f8bf2f2f2` [CI 51286450434](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51286450434) portable and iPad passed, iPhone in progress at check. Do not merge it yet. No device/signing/store/Android claim.
+
 ## Verified native paused study and reachable playback controls integrated (2026-12-23 Eastern)
 
 - Exact `f32e5694e1a3c1083073fe4e5475daf115e9646c` [CI 51246852085](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51246852085) passed portable, unsigned simulator/device Release builds, 3 host + 1 fresh starter + 4 seeded UI cases per iPad and iPhone. Integrate its six changed native/workflow files as a verified merge parent; keep main `db758c71f516c59bfd9d5fa5bf613eb55ba80e38` outside these files and trackers intact. Main previously both Vercel contexts success; verify new commit separately.

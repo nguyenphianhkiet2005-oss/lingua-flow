@@ -45,6 +45,14 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
         guard ready, seconds.isFinite, seconds >= 0, seconds <= 86400 else { return }
         webView?.evaluateJavaScript("studySeek(\(seconds))")
     }
+    func hold(_ seconds: Double) {
+        guard ready, seconds.isFinite, seconds >= 0, seconds <= 86400 else { return }
+        webView?.evaluateJavaScript("studyHold(\(seconds))")
+    }
+    func repeatFrom(_ seconds: Double) {
+        guard ready, seconds.isFinite, seconds >= 0, seconds <= 86400 else { return }
+        webView?.evaluateJavaScript("studyRepeat(\(seconds))")
+    }
     func pause() { webView?.evaluateJavaScript("studyPause()") }
     func speed(_ rate: Double) {
         guard [0.75, 1, 1.25, 1.5].contains(rate), ready else { return }
@@ -52,7 +60,7 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.name == "studyPlayer", message.frameInfo.isMainFrame,
+        guard message.name == "studyPlayer", message.frameInfo.isMainFrame, message.webView === webView,
               let body = message.body as? [String: Any], let id = body["videoID"] as? String,
               id == loadedID, let event = body["event"] as? String else { return }
         switch event {
@@ -62,8 +70,10 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
                   let state = body["state"] as? Int, time.isFinite, duration.isFinite,
                   time >= 0, duration > 0, time <= duration + 1 else { return }
             if self.message != nil { self.message = nil }
+            ready = true
             sample = Sample(videoID: id, time: time, duration: duration, state: state)
         case "differentVideo":
+            ready = false
             sample = nil
             self.message = "Video đã đổi trong player. Mở lại bài đúng video để dùng phụ đề."
         case "error":
@@ -150,6 +160,10 @@ struct YouTubeStudyView: View {
             .appendingPathComponent("LinguaFlow/YouTube", isDirectory: true).appendingPathComponent("shelf.json")
     }
     private var lesson: YouTubeLesson? { activeID.flatMap { shelf.lessons[$0] } }
+    private var currentSample: YouTubePlayerController.Sample? {
+        guard let sample = player.sample, sample.videoID == activeID else { return nil }
+        return sample
+    }
     var body: some View {
         NavigationStack {
             GeometryReader { geometry in
@@ -216,7 +230,7 @@ struct YouTubeStudyView: View {
                     let data = try handle.read(upToCount: 2_000_001) ?? Data()
                     let cues = try CaptionParser.parse(data)
                     guard var next = lesson else { return }
-                    try next.attach(cues, vietnamese: target, duration: player.sample?.duration)
+                    try next.attach(cues, vietnamese: target, duration: currentSample?.duration)
                     try save(next)
                 } catch { self.error = error.localizedDescription }
             }
@@ -228,7 +242,11 @@ struct YouTubeStudyView: View {
             .onChange(of: phase) { _, value in if value != .active { flushPosition(); player.pause() } }
             .onChange(of: player.sample) { _, value in
                 guard let value, var next = lesson, value.videoID == next.videoID, [0, 1, 2].contains(value.state) else { return }
-                if let loop, value.state == 1, value.time >= loop.end { player.seek(loop.start); return }
+                if let loop, (value.state == 1 && value.time >= loop.end) ||
+                    (value.state == 0 && value.time >= loop.start) {
+                    player.repeatFrom(loop.start)
+                    return
+                }
                 if abs(next.position - value.time) >= 1 {
                     next.position = value.time
                     do { try save(next) } catch { if self.error == nil { self.error = error.localizedDescription }; player.pause() }
@@ -290,7 +308,7 @@ struct YouTubeStudyView: View {
                 Text(message).font(.footnote)
                 if let url = lesson.watchURL { Link("Mở trên YouTube", destination: url) }
             } else if !player.ready { ProgressView("Đang mở YouTube…") }
-            if let value = player.sample, let cue = lesson.active(at: value.time) {
+            if let value = currentSample, let cue = lesson.active(at: value.time) {
                 Text(cue.text).font(.headline)
                 if let vi = lesson.translationText(for: cue) { Text(vi) }
             }
@@ -333,7 +351,7 @@ struct YouTubeStudyView: View {
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     if !lesson.english.isEmpty {
-                        if let duration = player.sample?.duration, lesson.english.contains(where: { $0.end > duration + 0.25 }) {
+                        if let duration = currentSample?.duration, lesson.english.contains(where: { $0.end > duration + 0.25 }) {
                             Text("Phụ đề có mốc vượt quá thời lượng video. Hãy kiểm tra đúng phiên bản.").foregroundStyle(.orange)
                         }
                         Toggle("Ôn câu và từ đã lưu", isOn: $savedOnly)
@@ -368,6 +386,12 @@ struct YouTubeStudyView: View {
                             }.buttonStyle(.plain)
                             if selection?.id == cue.id {
                                 Text(lesson.translationLabel(for: cue)).font(.caption).foregroundStyle(.secondary)
+                                Button("Dừng tại câu này") {
+                                    loop = nil
+                                    player.hold(cue.start + min(0.02, (cue.end - cue.start) / 2))
+                                }.buttonStyle(.borderedProminent).frame(minHeight: 44).disabled(!player.ready)
+                                    .accessibilityIdentifier("youtube-study-" + cue.id)
+                                    .accessibilityHint("Tạm dừng tại câu; player YouTube có thể tìm tới keyframe gần nhất.")
                                 CueTranslationEditor(current: lesson.translationText(for: cue)) { expected, text in
                                     guard activeID == lesson.videoID else { throw ImportError.staleTranslation }
                                     var next = shelf
@@ -380,7 +404,7 @@ struct YouTubeStudyView: View {
                                         if next.saved.contains(cue.id) { next.saved.remove(cue.id) } else { next.saved.insert(cue.id) }
                                         do { try save(next) } catch { self.error = error.localizedDescription }
                                     }
-                                    Button("Lặp câu") { loop = cue; player.seek(cue.start) }.disabled(!player.ready)
+                                    Button("Lặp câu") { loop = cue; player.repeatFrom(cue.start) }.disabled(!player.ready)
                                 }.buttonStyle(.bordered)
                                 CueWordPanel(cue: cue, notes: lesson.wordNotes ?? []) { term, expected, meaning in
                                     guard activeID == lesson.videoID else { throw ImportError.staleTranslation }
@@ -390,11 +414,11 @@ struct YouTubeStudyView: View {
                                 }.id(lesson.videoID + ":" + cue.id)
                             }
                         }.padding(10)
-                            .background(lesson.active(at: player.sample?.time ?? -1)?.id == cue.id ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+                            .background(lesson.active(at: currentSample?.time ?? -1)?.id == cue.id ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
                             .id(cue.id)
                     }
                 }
-            }.onChange(of: lesson.active(at: player.sample?.time ?? -1)?.id) { _, id in
+            }.onChange(of: lesson.active(at: currentSample?.time ?? -1)?.id) { _, id in
                 if let id, !savedOnly, selection == nil { proxy.scrollTo(id, anchor: .center) }
             }
         }
