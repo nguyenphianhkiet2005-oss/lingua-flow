@@ -3,6 +3,10 @@
 **Updated:** 2026-12-22 (native starter candidate; verification pending)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Native shared-text paste (2026-12-23 Eastern; candidate)
+
+Exact 712bdb3e CI 51276038768 portable and iPad all passed, iPhone still running. Accept copied title plus one HTTPS video URL through the existing strict parser; reject ambiguous multi-URL and disguised or insecure links. No share extension claim. Portable regression added; Swift toolchain not available locally, native branch CI serialized. Existing main 5f240799 verified Vercel. No auto caption or live playback claim.
+
 ## Native word panel reachability on reopened sheets (2026-12-23 Eastern; candidate)
 
 Main 5f240799 both Vercel contexts success. Exact 4c1f881 [CI 51256094796](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51256094796): portable and iPhone all passed; iPad host passed but reopened detail word action unreachable after five upward swipes. Move primary word learning before secondary translation editing; make regression scroll toward the actual element rather than always upward, retain pinned playback checks. Simulator recheck pending; no live YouTube or translation claim.

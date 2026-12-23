@@ -279,7 +279,7 @@ struct YouTubeStudyView: View {
         // Dismiss the keyboard even on validation failure. A new lesson must
         // have the full viewport immediately, not the previous input form inset.
         linkFocused = false
-        do { try open(YouTubeLink.videoID(input)) } catch { self.error = error.localizedDescription }
+        do { try open(YouTubeLink.sharedVideoID(input)) } catch { self.error = error.localizedDescription }
     }
     func open(_ id: String) throws {
         guard !storageFailed else { throw YouTubeImportError.storageUnavailable }
