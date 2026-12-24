@@ -2,6 +2,12 @@
 
 Updated: 2026-12-22
 
+## Gate starter screenshots on actual authored slide content (2026-12-24 Eastern)
+
+- Exact `f59512d894d9052a1b51249746cfa5bfd710cb35` [CI 51526575066](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51526575066): portable passed; iPad Debug/unsigned Release, host (including rapidly superseded seeks), fresh starter UI and screenshot export, seeded UI, normal speech consent/recovery all passed. iPad job failed ONLY during artifact service CreateArtifact timeouts after five attempts. No iPad screenshot downloaded; do not declare the visual gate satisfied. iPhone still running at inspection. No recognized speech output.
+- Added pre-export visual-content gate using macOS Vision OCR for the original authored screenshots (not learner content). Require slide 02 text plus second-cue context, reject prior slide 01 even when geometry and accessibility match. Review screenshot must contain the saved word and context; it does not prove dictionary meaning. Validate staged screenshots before copying, keep quarantine behavior, print semantic pass evidence in CI logs even if artifact service fails. Existing geometry and test assertions remain.
+- Portable exporter self-test passed, including wrong-slide rejection and no candidate output on validation failure. Independently tested the exact real iPhone artifacts using Tesseract: 17741290019 (fc9a3258) all three passed; 17731031471 (af67dc41) both misaligned lesson images rejected and review image passed. Vision compilation/recognition on actual simulator images pending; retain manual visual review and exact-head iPad artifacts. No product/UI or desktop changes, hardware, signing, paid services, or upload to Apple.
+
 ## Discard stale native playback-clock samples (2026-12-24 Eastern)
 
 - Exact `fc9a3258fd68bcc1029500a8094b46fe90543028` [CI 51508890192](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51508890192): portable pass; iPad Debug, unsigned Release, host (actual starter playback/reopen), seeded UI including YouTube link/layout, and normal speech consent/fallback pass. Fresh starter UI timed out specifically at second paused-study action after repeating (line 281), not the first paused action. iPhone still in progress when examined. No ASR output or screenshot promotion.

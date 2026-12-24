@@ -5,6 +5,7 @@ No xcresult bundle, logs, test recordings, or seeded lesson data are uploaded.
 The self-test uses synthetic PNGs solely to validate the exporter.
 """
 import json
+import re
 from pathlib import Path
 import shutil
 import struct
@@ -107,7 +108,30 @@ def normalize_on_mac(source, target):
     subprocess.run(["xcrun", "swift", str(helper), str(source), str(target)], check=True)
 
 
-def export(source, destination, family, normalize=normalize_on_mac):
+def validate_content(slug, text):
+    # Run only on the authored starter screenshots, never user lessons.
+    words = " ".join(re.findall(r"[a-z0-9]+", text.lower()))
+    if slug.startswith("lesson-"):
+        required = ("choose read access", "read reports no admin",
+                    "if someone only reads reports", "not admin access")
+        if "limit permissions" in words:
+            raise ValueError("Unexpected prior/later slide in " + slug)
+    elif slug == "review-portrait":
+        required = ("someone", "if someone only reads reports")
+    else:
+        raise ValueError("Unknown starter screenshot " + slug)
+    if not all(part in words for part in required):
+        raise ValueError("Missing authored slide or learning context in " + slug)
+
+
+def validate_on_mac(path, slug):
+    helper = Path(__file__).with_name("read-screen-text.swift")
+    result = subprocess.check_output(["xcrun", "swift", str(helper), str(path)], text=True)
+    validate_content(slug, result)
+    print(f"STARTER_SCREENSHOT_CONTENT {slug} authored visual check passed", flush=True)
+
+
+def export(source, destination, family, normalize=normalize_on_mac, validate=None):
     selected = collect(source, family)
     destination = Path(destination)
     # EXIF-aware display geometry must match the intended orientation before
@@ -128,6 +152,8 @@ def export(source, destination, family, normalize=normalize_on_mac):
             expected = (height, width, 1) if orientation in (6, 8) else (width, height, 1)
             if png_geometry(out) != expected:
                 raise ValueError("Orientation normalization changed dimensions or retained rotation metadata")
+            if validate is not None:
+                validate(out, slug)
             print(f"STARTER_SCREENSHOT {out.name} {expected[0]}x{expected[1]}")
         destination.mkdir(parents=True, exist_ok=True)
         for out in staged.iterdir():
@@ -174,6 +200,14 @@ def self_test():
         export(source, target, "iPhone")
         assert sorted(p.name for p in target.iterdir()) == [
             "iPhone-lesson-landscape.png", "iPhone-lesson-portrait.png", "iPhone-review-portrait.png"]
+        def reject_visual(path, slug):
+            raise ValueError("Wrong authored slide")
+        try:
+            export(source, Path(temp) / "wrong-content", "iPhone", validate=reject_visual)
+        except ValueError:
+            assert not (Path(temp) / "wrong-content").exists()
+        else:
+            raise AssertionError("Wrong visual content exported as candidate")
         # Geometry alone is insufficient: a landscape PNG with EXIF 8
         # passed the former exporter, even though its content is sideways.
         (source / "2.png").write_bytes(png(800, 400, 8))
@@ -228,7 +262,18 @@ def self_test():
             assert not (Path(temp) / "rejected").exists()
         else:
             raise AssertionError("Missing screenshot accepted")
-    print("Starter screenshot exporter self-test passed (synthetic PNGs only)")
+    correct = "02 / Choose read access\nRead reports | No admin\nIf someone only reads reports, give them read access, not admin access."
+    validate_content("lesson-portrait", correct)
+    validate_content("lesson-landscape", correct + "\nRemove temporary access when the task is done.")
+    validate_content("review-portrait", "someone\nIf someone only reads reports")
+    for bad in ("01 / Limit permissions\nIf someone only reads reports, give them read access, not admin access.", correct + "\n01 / Limit permissions", "03 / Remove temporary access"):
+        try:
+            validate_content("lesson-portrait", bad)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Misaligned starter screenshot accepted")
+    print("Starter screenshot exporter self-test passed (synthetic PNGs and OCR strings only)")
 
 
 if __name__ == "__main__":
@@ -237,6 +282,6 @@ if __name__ == "__main__":
     elif len(sys.argv) == 5 and sys.argv[1] == "--quarantine":
         quarantine(*sys.argv[2:])
     elif len(sys.argv) == 4:
-        export(*sys.argv[1:])
+        export(*sys.argv[1:], validate=validate_on_mac)
     else:
         raise SystemExit("usage: export-starter-screenshots.py ATTACHMENTS OUTPUT iPhone|iPad")
