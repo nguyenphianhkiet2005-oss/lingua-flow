@@ -3,6 +3,11 @@
 **Updated:** 2026-12-22 (mobile storage candidate; verification pending)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## iPad starter visual confirmation and YouTube rotation regression (2026-12-24 Eastern)
+
+- Exact [CI 51545246472](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51545246472) at `bc7ac02b90c808a08ef06cb1a8a49565f07ccdeb`: portable passed; iPad unsigned Debug/Release, host, offline starter and normal speech-consent recovery passed. Vision validated all three original screenshots; downloaded artifact 17754244809 and independently confirmed real second-cue/slide and saved-word context (landscape visually inspected). This is authored content, not ASR/translation proof. iPad seeded UI failed only the YouTube landscape geometry assertion after rotation; logs show individual accessibility queries taking 5–7 seconds and the 15-second multi-query predicate timed out; actual layout failure vs test timing not yet established. Other seeded cases passed. iPhone was still running at inspection.
+- Separately wait for actual landscape orientation then test actual embedded player dimensions and non-overlap with transcript, retain the existing right-column threshold and reachable add-caption control. Allow longer for remote WebKit accessibility snapshots, log measured frames and retain an XCTest screenshot on failure. No weakening of geometric acceptance, no claim of fixed product layout until exact simulator rerun. Portable iframe contract passes (mock player, not live). No physical-device, live arbitrary YouTube, ASR output, signing or Store submission verification.
+
 ## Gate starter screenshots on actual authored slide content (2026-12-24 Eastern)
 
 - Exact `f59512d894d9052a1b51249746cfa5bfd710cb35` [CI 51526575066](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51526575066): portable passed; iPad Debug/unsigned Release, host (including rapidly superseded seeks), fresh starter UI and screenshot export, seeded UI, normal speech consent/recovery all passed. iPad job failed ONLY during artifact service CreateArtifact timeouts after five attempts. No iPad screenshot downloaded; do not declare the visual gate satisfied. iPhone still running at inspection. No recognized speech output.

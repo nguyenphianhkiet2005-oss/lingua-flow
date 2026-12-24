@@ -140,11 +140,33 @@ final class NativeLessonUITests: XCTestCase {
                                     "Portrait captions should use the available width")
         if app.frame.width >= 700 {
             XCUIDevice.shared.orientation = .landscapeLeft
-            let wide = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                app.frame.width > app.frame.height && captionScroll.exists &&
-                    captionScroll.frame.minX >= app.frame.width * 0.4
+            // WebKit accessibility snapshots can each take several seconds on a
+            // loaded simulator. Wait for the rotation separately; then verify
+            // actual non-overlapping player and caption geometry, not a layout flag.
+            let rotated = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                let frame = app.frame
+                return frame.width > frame.height
             }, object: nil)
-            XCTAssertEqual(XCTWaiter.wait(for: [wide], timeout: 15), .completed,
+            XCTAssertEqual(XCTWaiter.wait(for: [rotated], timeout: 45), .completed,
+                           "Tablet must actually rotate to landscape")
+            let wide = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                let window = app.frame
+                guard window.width > window.height, captionScroll.exists, embedded.exists else { return false }
+                let captions = captionScroll.frame
+                let video = embedded.frame
+                print("NATIVE_YOUTUBE_LAYOUT landscape window=\(window) video=\(video) captions=\(captions)")
+                return video.width >= 199 && video.height >= 199 &&
+                    captions.width > 0 && captions.minX >= window.width * 0.4 &&
+                    video.maxX <= captions.minX + 2
+            }, object: nil)
+            let wideResult = XCTWaiter.wait(for: [wide], timeout: 60)
+            if wideResult != .completed {
+                let diagnostic = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                diagnostic.name = "Unverified YouTube landscape layout"
+                diagnostic.lifetime = .keepAlways
+                add(diagnostic)
+            }
+            XCTAssertEqual(wideResult, .completed,
                            "Wide tablet must arrange player and transcript side by side")
             XCTAssertTrue(captionButton.isHittable)
             XCUIDevice.shared.orientation = .portrait
