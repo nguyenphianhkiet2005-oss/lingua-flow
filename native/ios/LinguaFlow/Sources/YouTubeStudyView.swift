@@ -228,10 +228,7 @@ struct YouTubeStudyView: View {
                     let url = try result.get()
                     let access = url.startAccessingSecurityScopedResource()
                     defer { if access { url.stopAccessingSecurityScopedResource() } }
-                    let handle = try FileHandle(forReadingFrom: url)
-                    defer { try? handle.close() }
-                    let data = try handle.read(upToCount: 2_000_001) ?? Data()
-                    let cues = try CaptionParser.parse(data)
+                    let cues = try CaptionParser.readFile(url)
                     guard var next = lesson else { return }
                     try next.attach(cues, vietnamese: target, duration: currentSample?.duration)
                     try save(next)

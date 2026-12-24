@@ -10,6 +10,31 @@ let lesson = Lesson(mediaName:"test.wav",title:"Original test",english:en,vietna
 let restored = try JSONDecoder().decode(Lesson.self, from: JSONEncoder().encode(lesson))
 precondition(restored.position == 3 && restored.saved == ["1"] && restored.vietnamese == vi)
 print("Native caption parser / paired alignment / JSON persistence passed")
+
+let captionFolder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+try FileManager.default.createDirectory(at: captionFolder, withIntermediateDirectories: true)
+defer { try? FileManager.default.removeItem(at: captionFolder) }
+let captionFile = captionFolder.appendingPathComponent("learner.srt")
+let captionPrefix = Data("1\n00:00:00,000 --> 00:00:02,000\nDo not close the valve before 7:30.\n".utf8)
+try captionPrefix.write(to: captionFile)
+let readCues = try CaptionParser.readFile(captionFile)
+precondition(readCues.count == 1 && readCues[0].text == "Do not close the valve before 7:30.")
+// A syntactically valid prefix must not turn a too-large file into a partial lesson.
+var oversizedCaption = captionPrefix
+oversizedCaption.append(Data(repeating: 32, count: CaptionParser.maximumBytes - captionPrefix.count))
+try oversizedCaption.write(to: captionFile)
+let exactLimit = try CaptionParser.readFile(captionFile)
+precondition(exactLimit == readCues)
+oversizedCaption.append(32)
+try oversizedCaption.write(to: captionFile)
+do { _ = try CaptionParser.readFile(captionFile); fatalError("Oversized Files document accepted") }
+catch ImportError.oversized {}
+do { _ = try CaptionParser.readFile(captionFolder); fatalError("Directory accepted as captions") }
+catch ImportError.invalidCaption {}
+do { _ = try CaptionParser.readFile(URL(string: "https://example.invalid/captions.srt")!); fatalError("Network URL accepted as local captions") }
+catch ImportError.invalidCaption {}
+print("Native bounded local caption file read: valid, exact byte limit, oversized valid prefix, directory and remote rejection passed")
+
 let lowFrameRateBoundary = Cue(id: "frame-boundary", start: 4.083, end: 9.255, text: "Read access")
 precondition(lowFrameRateBoundary.pausedStudyPosition >= 4.125326)
 precondition(lowFrameRateBoundary.pausedStudyPosition < lowFrameRateBoundary.end)

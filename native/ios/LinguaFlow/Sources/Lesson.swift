@@ -27,8 +27,28 @@ enum ImportError: LocalizedError {
 }
 
 enum CaptionParser {
+    static let maximumBytes = 2_000_000
+
+    // Call while the document picker's security-scoped access is held.
+    // Do not load an arbitrary Files document into memory before checking size.
+    static func readFile(_ url: URL) throws -> [Cue] {
+        guard url.isFileURL, try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+            throw ImportError.invalidCaption
+        }
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var data = Data()
+        while data.count <= maximumBytes {
+            let remaining = maximumBytes + 1 - data.count
+            guard let chunk = try handle.read(upToCount: min(65_536, remaining)), !chunk.isEmpty else { break }
+            data.append(chunk)
+            if data.count > maximumBytes { throw ImportError.oversized }
+        }
+        return try parse(data)
+    }
+
     static func parse(_ data: Data) throws -> [Cue] {
-        guard data.count <= 2_000_000 else { throw ImportError.oversized }
+        guard data.count <= maximumBytes else { throw ImportError.oversized }
         guard let decoded = String(data: data, encoding: .utf8) else { throw ImportError.invalidCaption }
         // A BOM is allowed at the beginning, not inside learner caption text.
         let input = decoded.hasPrefix("\u{FEFF}") ? String(decoded.dropFirst()) : decoded

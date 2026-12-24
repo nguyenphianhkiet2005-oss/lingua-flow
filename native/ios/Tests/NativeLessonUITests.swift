@@ -475,3 +475,117 @@ final class SpeechConsentUITests: XCTestCase {
         print("NATIVE_ASR_UI_LEARNING_FLOW source-only actual caption and reload")
     }
 }
+
+
+final class FilesImportUITests: XCTestCase {
+    // Only source files were placed in the disposable simulator Documents
+    // folder; no lesson exists. All imports must go through the system picker.
+    @MainActor
+    func testActualFilesImportRejectsOversizeAndRestoresBilingualLesson() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        let scroll = app.scrollViews["local-import-scroll"]
+        XCTAssertTrue(scroll.waitForExistence(timeout: 20))
+        let media = app.buttons["choose-local-media"]
+        let english = app.buttons["choose-local-english"]
+        let vietnamese = app.buttons["choose-local-vietnamese"]
+        let open = app.buttons["open-imported-lesson"]
+        XCTAssertFalse(english.isEnabled, "Choose media first")
+        XCTAssertFalse(vietnamese.isEnabled, "Choose English captions first")
+        reveal(media, in: scroll)
+        media.tap()
+        chooseFile("LF-import-audio", in: app)
+        let selected = app.staticTexts["selected-local-media"]
+        XCTAssertTrue(selected.waitForExistence(timeout: 20))
+        XCTAssertEqual(selected.label, "LF-import-audio")
+        reveal(english, in: scroll)
+        XCTAssertTrue(english.isEnabled)
+        english.tap()
+        chooseFile("LF-import-oversized", in: app)
+        let error = app.alerts["LinguaFlow"]
+        XCTAssertTrue(error.waitForExistence(timeout: 20))
+        XCTAssertTrue(error.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Tệp phụ đề quá lớn")).firstMatch.exists)
+        error.buttons["OK"].tap()
+        XCTAssertFalse(open.isEnabled, "Oversized caption must not create an English draft")
+        XCTAssertEqual(selected.label, "LF-import-audio")
+        reveal(english, in: scroll)
+        english.tap()
+        chooseFile("LF-import-English", in: app)
+        XCTAssertTrue(open.waitForExistence(timeout: 15))
+        XCTAssertTrue(open.isEnabled)
+        reveal(vietnamese, in: scroll)
+        vietnamese.tap()
+        chooseFile("LF-import-Vietnamese", in: app)
+        let selectedVI = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "✓ Phụ đề Việt"), object: vietnamese)
+        XCTAssertEqual(XCTWaiter.wait(for: [selectedVI], timeout: 20), .completed)
+        reveal(open, in: scroll)
+        open.tap()
+        let transcript = app.scrollViews["lesson-transcript"]
+        XCTAssertTrue(transcript.waitForExistence(timeout: 30), app.debugDescription)
+        let detail = app.buttons["detail-cue-1"]
+        reveal(detail, in: transcript)
+        detail.tap()
+        XCTAssertEqual(app.staticTexts["detail-source"].label, "The cable is exactly two meters long.")
+        XCTAssertEqual(app.staticTexts["detail-translation"].label, "Sợi cáp dài đúng hai mét.")
+        let save = app.buttons["detail-save"]
+        revealDetail(save, in: app)
+        save.tap()
+        let study = app.buttons["detail-study"]
+        XCTAssertTrue(study.isHittable)
+        study.tap()
+        let active = app.staticTexts["active-caption"]
+        let caption = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "The cable is exactly two meters long."), object: active)
+        XCTAssertEqual(XCTWaiter.wait(for: [caption], timeout: 15), .completed)
+        XCTAssertEqual(app.staticTexts["active-translation"].label, "Sợi cáp dài đúng hai mét.")
+        app.terminate()
+        app.launch()
+        let review = app.buttons["open-review"]
+        XCTAssertTrue(review.waitForExistence(timeout: 20))
+        review.tap()
+        XCTAssertTrue(app.staticTexts["review-source-1"].waitForExistence(timeout: 10))
+        print("NATIVE_FILES_IMPORT actual picker, bounded invalid retry, authored EN-VI, seek, save and relaunch")
+    }
+
+    @MainActor
+    private func reveal(_ item: XCUIElement, in scroll: XCUIElement,
+                        file: StaticString = #filePath, line: UInt = #line) {
+        for _ in 0..<6 where !item.isHittable {
+            if item.exists && item.frame.midY < scroll.frame.midY { scroll.swipeDown() }
+            else { scroll.swipeUp() }
+        }
+        XCTAssertTrue(item.isHittable, "Expected reachable import control", file: file, line: line)
+    }
+
+    @MainActor
+    private func chooseFile(_ stem: String, in app: XCUIApplication,
+                            file: StaticString = #filePath, line: UInt = #line) {
+        // The picker may remember the last folder; otherwise navigate the
+        // English-language simulator's local Files location. No direct import hook.
+        func visible(_ predicate: NSPredicate) -> XCUIElement? {
+            app.descendants(matching: .any).matching(predicate).allElementsBoundByIndex.first { $0.isHittable }
+        }
+        let target = NSPredicate(format: "label BEGINSWITH %@", stem)
+        let location = NSPredicate(format: "label == %@ OR label == %@", "On My iPhone", "On My iPad")
+        var tappedBrowse = false
+        var tappedLocation = false
+        var tappedFolder = false
+        let deadline = Date().addingTimeInterval(60)
+        while Date() < deadline {
+            if let document = visible(target) { document.tap(); return }
+            let folders = app.cells.matching(NSPredicate(format: "label BEGINSWITH %@", "LinguaFlow")).allElementsBoundByIndex +
+                app.buttons.matching(NSPredicate(format: "label == %@", "LinguaFlow")).allElementsBoundByIndex
+            if !tappedFolder, let folder = folders.first(where: { $0.isHittable }) {
+                folder.tap(); tappedFolder = true
+            } else if !tappedLocation, let local = visible(location) {
+                local.tap(); tappedLocation = true
+            } else if !tappedBrowse, let browse = visible(NSPredicate(format: "label == %@", "Browse")) {
+                browse.tap(); tappedBrowse = true
+            } else {
+                RunLoop.current.run(until: Date().addingTimeInterval(1))
+            }
+        }
+        XCTFail("Could not select actual Files document " + stem + ". UI: " + app.debugDescription, file: file, line: line)
+    }
+}

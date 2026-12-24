@@ -498,9 +498,14 @@ struct StudyView: View {
                     } else {
                         let allowed = url.startAccessingSecurityScopedResource()
                         defer { if allowed { url.stopAccessingSecurityScopedResource() } }
-                        let cues = try CaptionParser.parse(Data(contentsOf: url))
+                        let cues = try CaptionParser.readFile(url)
                         if kind == 1 { english = cues; vietnamese = []; generatedEnglish = false }
-                        else if kind == 2 { vietnamese = cues }
+                        else if kind == 2 {
+                            // Keep the previously selected valid track if the
+                            // replacement is misaligned; learner can retry now.
+                            guard CaptionParser.aligned(english, cues) else { throw ImportError.misaligned }
+                            vietnamese = cues
+                        }
                         else if let mediaName = attachToMedia {
                             try model.addProvidedTranslation(mediaName: mediaName, cues: cues)
                         }
@@ -628,11 +633,13 @@ struct StudyView: View {
     var importControls: some View {
         Group {
             Button(media == nil ? "1. Chọn video / audio" : "✓ Đổi video / audio") { kind = 0; picking = true }
+                .accessibilityIdentifier("choose-local-media")
             if media != nil {
                 Text(mediaTitle).font(.subheadline).foregroundStyle(.secondary)
                     .accessibilityIdentifier("selected-local-media")
             }
             Button(english.isEmpty ? "2. Chọn phụ đề tiếng Anh" : "✓ Phụ đề Anh") { kind = 1; picking = true }
+                .disabled(media == nil).accessibilityIdentifier("choose-local-english")
             if media != nil && english.isEmpty {
                 Button("Tạo phụ đề Anh tại chỗ (≤ 60 giây)") {
                     guard let media else { return }
@@ -647,6 +654,7 @@ struct StudyView: View {
                     .font(.footnote)
             }
             Button(vietnamese.isEmpty ? "3. Thêm phụ đề Việt (không bắt buộc)" : "✓ Phụ đề Việt") { kind = 2; picking = true }
+                .disabled(english.isEmpty).accessibilityIdentifier("choose-local-vietnamese")
             Button("Mở bài học") {
                 guard let media else { return }
                 Task {

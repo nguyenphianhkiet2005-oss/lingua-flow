@@ -80,6 +80,7 @@ if len(sys.argv) == 2:
     assert plist.get("CFBundleIcons"), "Compiled application icon missing"
     assert plist.get("NSSpeechRecognitionUsageDescription"), "Speech purpose string missing"
     assert "NSMicrophoneUsageDescription" not in plist, "Local file ASR must not request microphone permission"
+    assert not plist.get("UIFileSharingEnabled") and not plist.get("LSSupportsOpeningDocumentsInPlace"), "Debug-only Files fixture exposure leaked into Release"
     print("NATIVE_RELEASE_BUNDLE unsigned universal device build contains compiled assets and privacy manifest")
 elif len(sys.argv) != 1:
     raise SystemExit("usage: verify-release-resources.py [Release-iphoneos/LinguaFlow.app]")
