@@ -5,6 +5,10 @@ struct Cue: Codable, Identifiable, Equatable {
     let start: Double
     let end: Double
     let text: String
+
+    // Deliberate paused inspection, not playback/loop start. Leave time for
+    // a video frame after a caption boundary without skipping short cues.
+    var pausedStudyPosition: Double { start + min(0.12, (end - start) / 2) }
 }
 
 enum ImportError: LocalizedError {

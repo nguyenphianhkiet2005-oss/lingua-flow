@@ -292,12 +292,12 @@ final class StudyModel: ObservableObject {
     }
 
     // Read a sentence without racing the next caption or resuming playback.
-    // Seek just inside the cue so time-base rounding cannot select the prior
-    // cue at a shared boundary; preserve the exact actual paused position.
+    // Inspect a frame within the cue rather than pausing on the prior frame
+    // at a boundary. Playback/repeat still begin at the exact cue start.
     func study(_ cue: Cue) {
         guard lesson?.english.contains(cue) == true else { return }
         loop = nil
-        jump(to: cue.start + min(0.02, (cue.end - cue.start) / 2), autoplay: false, persistOnArrival: true)
+        jump(to: cue.pausedStudyPosition, autoplay: false, persistOnArrival: true)
     }
 
     private func jump(to seconds: Double, autoplay: Bool, persistOnArrival: Bool = false) {

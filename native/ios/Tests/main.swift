@@ -10,6 +10,13 @@ let lesson = Lesson(mediaName:"test.wav",title:"Original test",english:en,vietna
 let restored = try JSONDecoder().decode(Lesson.self, from: JSONEncoder().encode(lesson))
 precondition(restored.position == 3 && restored.saved == ["1"] && restored.vietnamese == vi)
 print("Native caption parser / paired alignment / JSON persistence passed")
+let lowFrameRateBoundary = Cue(id: "frame-boundary", start: 4.083, end: 9.255, text: "Read access")
+precondition(lowFrameRateBoundary.pausedStudyPosition >= 4.125326)
+precondition(lowFrameRateBoundary.pausedStudyPosition < lowFrameRateBoundary.end)
+let shortCue = Cue(id: "short", start: 2, end: 2.04, text: "Go")
+precondition(abs(shortCue.pausedStudyPosition - 2.02) < 0.000001)
+precondition(en.allSatisfy { $0.pausedStudyPosition > $0.start && $0.pausedStudyPosition < $0.end })
+print("Paused study target stays within cue and clears observed video-frame boundary")
 
 let translated = try TranslationResult.alignedCues(source: en, responses: [(en[1].id, vi[1].text), (en[0].id, vi[0].text)])
 precondition(translated == vi)

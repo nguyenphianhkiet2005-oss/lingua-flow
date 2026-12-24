@@ -40,7 +40,8 @@ final class NativeLessonUITests: XCTestCase {
         seek.tap()
         let active = app.staticTexts["active-caption"]
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "The cable is exactly two meters long."), object: active)
-        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 8), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 8), .completed,
+                       "Autoplay did not expose the second caption. UI: " + app.debugDescription)
         let detail = app.buttons["detail-cue-1"]
         XCTAssertTrue(detail.waitForExistence(timeout: 5))
         detail.tap()

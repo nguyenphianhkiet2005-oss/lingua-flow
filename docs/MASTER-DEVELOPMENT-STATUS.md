@@ -3,6 +3,12 @@
 **Updated:** 2026-12-22 (mobile storage candidate; verification pending)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Keep paused study inside a presented video frame (2026-12-23 Eastern)
+
+- Exact `c1c73855d396b099b1ae2434bbaec5c9dc3ece8d` [CI 51482195748](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51482195748): portable and iPhone success; iPad Debug/unsigned Release, host, fresh offline starter and YouTube layout/link/source-empty checks passed, but seeded autoplay caption assertion at UI line 43 timed out. Normal speech consent and actionable fallback passed; no recognized speech output. Keep the autoplay assertion intact and collect UI hierarchy if it recurs.
+- Prior iPhone screenshot artifact 17731031471 shows slide 01 with cue 2 in portrait and landscape. Actual committed 12 fps asset frame presentation timestamps reproduce the problem: target 4.103 displays PTS 4.041992 (slide 01), next frame 4.125326 is slide 02; 10.603 likewise precedes slide 03 at 10.625326. FFprobe regression confirmed new paused targets 4.203/10.703 display the intended frames. See [issue #2](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/issues/2).
+- Only deliberate paused inspection now uses a bounded 120 ms offset (half duration for short cues); normal autoplay seek and loop still start at exact cue start. Portable Swift cases for actual boundary, short cues and normal cues, plus failing UI diagnostics. This is not a guarantee for arbitrary low-frame-rate files. Local FFprobe passed; Swift/Xcode unavailable locally. Exact new SHA portable and simulator CI then visual verification required before promoting the screenshots, closing the issue, or merging. No desktop changes, paid services, signing, upload or hardware claim.
+
 ## Adapt native YouTube study layout to portrait tablets (2026-12-23 Eastern)
 
 - Exact `af67dc41e00dc4bead4ba15574fcda9824cf0182` [CI 51472916790](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51472916790): portable passed; matrix still running serially. Earlier `8eb93e4` iPad complete, iPhone host/seeded/normal consent recovery passed but intermittent fresh starter paused-caption wait at UI line 238 failed; current matrix must confirm or reproduce before claiming stable iPhone screenshot/seek. Provider 1107 remains an ASR failure, not recognized speech.
