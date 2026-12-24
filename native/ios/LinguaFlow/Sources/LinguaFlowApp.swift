@@ -47,8 +47,13 @@ final class StudyModel: ObservableObject {
             }
             refreshLibrary()
         } catch { self.error = error.localizedDescription }
-        observer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.2, preferredTimescale: 600), queue: .main) { [weak self] time in
-            Task { @MainActor in self?.tick(time.seconds) }
+        observer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.2, preferredTimescale: 600), queue: .main) { [weak self] _ in
+            // The callback is a wake-up, not a snapshot to apply later.
+            // A queued sample can predate a seek or a player item replacement.
+            Task { @MainActor in
+                guard let self else { return }
+                self.tick(self.player.currentTime().seconds)
+            }
         }
     }
 

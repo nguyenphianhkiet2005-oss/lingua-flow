@@ -3,6 +3,12 @@
 **Updated:** 2026-12-22 (mobile storage candidate; verification pending)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Discard stale native playback-clock samples (2026-12-24 Eastern)
+
+- Exact `fc9a3258fd68bcc1029500a8094b46fe90543028` [CI 51508890192](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51508890192): portable pass; iPad Debug, unsigned Release, host (actual starter playback/reopen), seeded UI including YouTube link/layout, and normal speech consent/fallback pass. Fresh starter UI timed out specifically at second paused-study action after repeating (line 281), not the first paused action. iPhone still in progress when examined. No ASR output or screenshot promotion.
+- Found a plausible independent race: periodic AVPlayer callback captures time, then schedules a MainActor task. If an earlier sample runs after a seek completes, it can overwrite active cue/position using the old time; a pure timing model confirms that stale PTS 3.750, 10.650 or 13.700 would clear or replace cue 2 even when the actual paused clock is 4.203. This does not prove the simulator failure was caused by stale callbacks (Accessibility was also slow).
+- Candidate reads the actual current AVPlayer clock on the MainActor when processing the callback. Host regression rapidly supersedes repeat with different paused cues, verifies exact in-cue seek target and stable caption after 600 ms, persistence/reopen at the same target; UI still requires the caption and reports hierarchy on failure. Swift/Xcode unavailable locally; run full exact-head native CI and inspect screenshot frames before merge. No desktop changes, hardware, signing, paid services or successful ASR claims.
+
 ## Keep paused study inside a presented video frame (2026-12-23 Eastern)
 
 - Exact `c1c73855d396b099b1ae2434bbaec5c9dc3ece8d` [CI 51482195748](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51482195748): portable and iPhone success; iPad Debug/unsigned Release, host, fresh offline starter and YouTube layout/link/source-empty checks passed, but seeded autoplay caption assertion at UI line 43 timed out. Normal speech consent and actionable fallback passed; no recognized speech output. Keep the autoplay assertion intact and collect UI hierarchy if it recurs.

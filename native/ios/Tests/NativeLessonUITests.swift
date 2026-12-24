@@ -278,7 +278,8 @@ final class OfflineStarterUITests: XCTestCase {
         XCTAssertTrue(study.isHittable, "Paused study must be immediately reachable without scrolling the sheet")
         study.tap()
         let portraitCaption = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "If someone only reads reports, give them read access, not admin access."), object: active)
-        XCTAssertEqual(XCTWaiter.wait(for: [portraitCaption], timeout: 8), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [portraitCaption], timeout: 8), .completed,
+                       "Paused study after repeat did not settle. UI: " + app.debugDescription)
         XCTAssertFalse(stop.exists)
         XCTAssertEqual(activeTranslation.label, "Nếu một người chỉ đọc báo cáo, hãy cấp quyền đọc, không cấp quyền quản trị.")
         XCTAssertGreaterThan(app.frame.height, app.frame.width)
