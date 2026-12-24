@@ -118,6 +118,14 @@ final class NativeLessonUITests: XCTestCase {
         let captionButton = app.buttons["youtube-add-english"]
         XCTAssertTrue(captionButton.waitForExistence(timeout: 15))
         XCTAssertTrue(captionButton.isHittable, "Empty-caption recovery must be reachable without the keyboard")
+        let captionScroll = app.scrollViews["youtube-transcript"]
+        XCTAssertTrue(captionScroll.waitForExistence(timeout: 5))
+        let embedded = app.webViews.firstMatch
+        XCTAssertTrue(embedded.waitForExistence(timeout: 10), "The official player region must exist even when network playback is unavailable")
+        XCTAssertGreaterThanOrEqual(embedded.frame.width, 199)
+        XCTAssertGreaterThanOrEqual(embedded.frame.height, 199)
+        XCTAssertLessThanOrEqual(embedded.frame.maxY, captionScroll.frame.minY + 2,
+                                  "Portrait YouTube player must be above full-width captions")
         app.terminate()
         app.launch()
         if library.waitForExistence(timeout: 5) { library.tap() }
@@ -127,7 +135,20 @@ final class NativeLessonUITests: XCTestCase {
         XCTAssertTrue(saved.waitForExistence(timeout: 10))
         saved.tap()
         XCTAssertTrue(captionButton.waitForExistence(timeout: 15))
-        print("NATIVE_YOUTUBE_LINK_FLOW playlist rejected; lesson reopened source-empty; live playback not asserted")
+        XCTAssertGreaterThanOrEqual(captionScroll.frame.width, app.frame.width * 0.85,
+                                    "Portrait captions should use the available width")
+        if app.frame.width >= 700 {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            let wide = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                app.frame.width > app.frame.height && captionScroll.exists &&
+                    captionScroll.frame.minX >= app.frame.width * 0.4
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [wide], timeout: 15), .completed,
+                           "Wide tablet must arrange player and transcript side by side")
+            XCTAssertTrue(captionButton.isHittable)
+            XCUIDevice.shared.orientation = .portrait
+        }
+        print("NATIVE_YOUTUBE_LINK_FLOW playlist rejected; lesson reopened source-empty; adaptive layout checked; live playback not asserted")
     }
 
     @MainActor

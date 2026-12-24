@@ -60,6 +60,18 @@ try restoredShelf.open(ytID)
 precondition(restoredShelf.current == yt && restoredShelf.current?.active(at: yt.position) == en[0])
 precondition(restoredShelf.lessons.count == 2)
 print("YouTube link validation, paired caption attachment, independent storage and restore passed")
+for (width, height) in [(390.0, 844.0), (360.0, 800.0), (768.0, 1024.0), (834.0, 1194.0)] {
+    let layout = YouTubeStudyLayout(width: width, height: height)
+    precondition(!layout.sideBySide && layout.canEmbed && layout.playerWidth == width)
+    precondition(layout.playerHeight <= height * 0.42)
+}
+for (width, height) in [(1024.0, 768.0), (1194.0, 834.0), (844.0, 390.0)] {
+    let layout = YouTubeStudyLayout(width: width, height: height)
+    precondition(layout.sideBySide && layout.canEmbed && layout.playerWidth < width * 0.5)
+}
+precondition(!YouTubeStudyLayout(width: 190, height: 800).canEmbed)
+precondition(!YouTubeStudyLayout(width: 400, height: 180).canEmbed)
+print("YouTube study layout: portrait phone/tablet, wide tablet/phone, minimum embed viewport passed")
 
 // Source-first YouTube translation contract: fresh result, old response, manual
 // race and failed output cannot overwrite captions or current learner progress.

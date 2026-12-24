@@ -2,6 +2,12 @@
 
 Updated: 2026-12-22
 
+## Adapt native YouTube study layout to portrait tablets (2026-12-23 Eastern)
+
+- Exact `af67dc41e00dc4bead4ba15574fcda9824cf0182` [CI 51472916790](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51472916790): portable passed; matrix still running serially. Earlier `8eb93e4` iPad complete, iPhone host/seeded/normal consent recovery passed but intermittent fresh starter paused-caption wait at UI line 238 failed; current matrix must confirm or reproduce before claiming stable iPhone screenshot/seek. Provider 1107 remains an ASR failure, not recognized speech.
+- Inspected native YouTube view: width-only breakpoint split portrait iPads, long active captions could shrink transcript, and small windows could exceed available height. Added reusable layout policy with orientation/width checks, minimum official embed viewport (200×200), bounded player height and scrollable active caption, larger control targets and honest source-only caption state. Wide player pane scrolls independently without covering the official controls. Added portable layout cases (390×844, 360×800, iPad portrait/landscape and small window) and native valid-link/source-empty recovery frame assertions; no live video or auto-caption claims.
+- Next exact-head serialized CI; inspect iPhone starter intermittent seek if reproduced (actual player time, pending seek completion, caption match). Verify live permitted-source playback/captions and real hardware separately. Main/desktop unchanged, no new external service, paid access, signing or upload.
+
 ## Localize actual speech provider failure (2026-12-23 Eastern)
 
 - Exact `8eb93e417258cbbd2c46f8cc2de5dcc7158f26eb` [CI 51463256534](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51463256534): portable and iPad all stages passed, including fresh offline starter, seeded learning UI, actual normal system consent and explicit recoverable error. Provider returned kAFAssistantErrorDomain 1107 rather than recognized speech; raw English technical error was visible. iPhone still running. ASR remains unverified as a successful transcription.

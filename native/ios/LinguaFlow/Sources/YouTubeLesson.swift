@@ -1,5 +1,22 @@
 import Foundation
 
+
+// Keep the official embedded player at least 200 × 200 points; switch a
+// portrait tablet to stacked study instead of treating it as a desktop.
+struct YouTubeStudyLayout {
+    let sideBySide: Bool
+    let playerWidth: Double
+    let playerHeight: Double
+    var canEmbed: Bool { playerWidth >= 200 && playerHeight >= 200 }
+
+    init(width: Double, height: Double) {
+        sideBySide = width >= 700 && width > height
+        playerWidth = max(0, sideBySide ? width * 0.48 : width)
+        let videoBudget = max(0, height * (sideBySide ? 0.65 : 0.42))
+        playerHeight = min(max(0, height), max(200, min(playerWidth * 9 / 16, videoBudget)))
+    }
+}
+
 enum YouTubeImportError: LocalizedError {
     case invalidLink, playlistOnly, captionsAlreadyExist, noEnglish, invalidDuration, storageUnavailable
     var errorDescription: String? {
