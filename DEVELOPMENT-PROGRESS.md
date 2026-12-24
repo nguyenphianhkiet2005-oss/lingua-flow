@@ -2,6 +2,11 @@
 
 Updated: 2026-12-22
 
+## Actual native Files path passed on iPad; starter transition gate follow-up (2026-12-24 Eastern)
+
+- Exact `a4f0f253d307d49c64cff13b0b19e798dd30f79e` [CI 51614116082](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51614116082): portable Swift contracts passed. iPad built Debug and unsigned Release (strict Debug-positive/Release-negative resource checks), passed host, seeded learning UI and normal speech consent recovery; ASR returned unavailable, not a transcript. Crucially the real system Files picker now passed: selected original audio, rejected oversized caption, retried with authored EN/VI, sought, saved and relaunched. No fixture shortcut for the import itself; authored captions are not automatic ASR or translation. iPhone job still running at inspection.
+- iPad offline starter failed after tapping second sentence detail, before repeat: the first sheet had just dismissed while caption state settled, and the repeat check used an immediate accessibility snapshot without awaiting presentation. No confirmed product layout defect yet. Candidate changes only that UI test: wait for prior sheet dismissal, require repeat exists AND hittable within a bounded readiness window (no sheet scroll, no repeat tap retry), assert frame inside app, attach failure screenshot and log UI hierarchy if not reachable. Keep actual tap, stop-repeat state, subsequent bilingual paused study, restore, word review and landscape screenshot gates. Local regression source integrity checks verified action counts and existing acceptance gates retained; no Xcode locally. Need exact CI on both families before merge; if still fails inspect actual UI, do not loosen. No production costs, real-device, signing or release claims.
+
 ## Debug Files fixture exposure repair (2026-12-24 Eastern)
 
 - Exact `16dd50301bf727c4480f42479646af155fa6297a` [CI 51594454891](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51594454891): portable contracts passed; iPad host, offline starter/screenshots, seeded learning UI and normal Speech consent UI passed. Actual ASR timed out and recovered with manual import; not verified. Files stage stopped before picker because its built Debug Info.plist did not provide both required sharing keys. iPhone still running at inspection; no overlapping rerun.

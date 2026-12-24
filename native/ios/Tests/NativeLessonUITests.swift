@@ -277,6 +277,13 @@ final class OfflineStarterUITests: XCTestCase {
         XCTAssertTrue(study.waitForExistence(timeout: 5))
         XCTAssertTrue(study.isHittable, "Paused study must be immediately reachable without scrolling the sheet")
         study.tap()
+        // The player can publish its new caption before a floating iPad sheet
+        // finishes dismissing. Never tap the transcript through a transitioning sheet.
+        let firstDismissed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            !study.exists
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [firstDismissed], timeout: 10), .completed,
+                       "First sentence sheet did not dismiss. UI: " + app.debugDescription)
         let active = app.staticTexts["active-caption"]
         let caption = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "If someone only reads reports, give them read access, not admin access."), object: active)
         XCTAssertEqual(XCTWaiter.wait(for: [caption], timeout: 8), .completed)
@@ -287,10 +294,30 @@ final class OfflineStarterUITests: XCTestCase {
         XCTAssertTrue(detail.isHittable)
         detail.tap()
         let repeatButton = app.buttons["detail-repeat"]
-        XCTAssertTrue(repeatButton.isHittable, "Repeat must be immediately reachable")
+        // Allow the presentation to settle, but never scroll the sheet, tap
+        // again, or accept merely existing/offscreen controls.
+        let repeatReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            repeatButton.exists && repeatButton.isHittable
+        }, object: nil)
+        let ready = XCTWaiter.wait(for: [repeatReady], timeout: 10)
+        if ready != .completed {
+            let diagnostic = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            diagnostic.name = "Unverified sentence sheet repeat failure"
+            diagnostic.lifetime = .keepAlways
+            add(diagnostic)
+        }
+        XCTAssertEqual(ready, .completed,
+                       "Repeat must be reachable without scrolling. UI: " + app.debugDescription)
+        XCTAssertTrue(app.frame.insetBy(dx: -1, dy: -1).contains(repeatButton.frame),
+                      "Repeat must fit within the app frame")
         repeatButton.tap()
         let stop = app.buttons["stop-repeat"]
         XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        let repeatDismissed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            !repeatButton.exists
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [repeatDismissed], timeout: 10), .completed,
+                       "Repeat sheet did not dismiss. UI: " + app.debugDescription)
         // The learner can switch from repeat to deliberate paused study.
         // This also keeps the two real captions stable during screen capture.
         for _ in 0..<3 where !detail.isHittable { scroll.swipeUp() }
