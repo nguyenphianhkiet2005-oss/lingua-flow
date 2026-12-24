@@ -233,7 +233,7 @@ struct RecognizedWord {
     let duration: Double
 }
 enum SpeechCaptionError: LocalizedError {
-    case unavailable, denied, authorizationTimedOut, invalidDuration, invalidTiming, timedOut
+    case unavailable, denied, authorizationTimedOut, invalidDuration, invalidTiming, timedOut, recognitionFailed
     var errorDescription: String? {
         switch self {
         case .unavailable: return "Nhận dạng tiếng Anh tại chỗ chưa khả dụng. Hãy nhập SRT/VTT."
@@ -242,6 +242,7 @@ enum SpeechCaptionError: LocalizedError {
         case .invalidDuration: return "Hãy chọn audio/video có tiếng Anh dài tối đa 60 giây."
         case .invalidTiming: return "Không nhận được lời nói có mốc thời gian đáng tin cậy. Hãy nhập SRT/VTT."
         case .timedOut: return "Nhận dạng quá lâu. Hãy thử lại hoặc nhập SRT/VTT."
+        case .recognitionFailed: return "Không thể nhận dạng tiếng Anh trên thiết bị. Hãy thử lại hoặc nhập phụ đề SRT/VTT."
         }
     }
 }

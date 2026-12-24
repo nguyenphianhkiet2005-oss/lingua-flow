@@ -237,4 +237,5 @@ for invalid in [RecognizedWord(text: "bad", start: .nan, duration: 1),
 }
 do { _ = try SpeechCaptions.cues([RecognizedWord(text: "Hi", start: 0, duration: 1)], mediaDuration: 61); fatalError("Oversize speech accepted") }
 catch SpeechCaptionError.invalidDuration {}
-print("Speech final-segment grouping / timing rejection passed (authored segments only)")
+precondition(SpeechCaptionError.recognitionFailed.localizedDescription == "Không thể nhận dạng tiếng Anh trên thiết bị. Hãy thử lại hoặc nhập phụ đề SRT/VTT.")
+print("Speech final-segment grouping / timing rejection and localized recognition failure passed (authored segments only)")

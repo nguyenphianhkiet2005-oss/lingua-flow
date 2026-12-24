@@ -389,6 +389,8 @@ final class SpeechConsentUITests: XCTestCase {
         if error.exists {
             let message = error.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
             print("NATIVE_ASR_UI_NOT_VERIFIED", message)
+            XCTAssertTrue(message.contains("SRT/VTT"), "Recognition error must give a Vietnamese recovery path")
+            XCTAssertFalse(message.contains("kAFAssistantErrorDomain"), "Do not expose provider internals to learners")
             error.buttons["OK"].tap()
             XCTAssertTrue(generate.exists)
             XCTAssertTrue(generate.isEnabled, "Recognition failure must release the import lock")

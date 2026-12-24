@@ -371,7 +371,13 @@ private final class LocalSpeechOperation {
             self.continuation = continuation
             recognition = recognizer.recognitionTask(with: request) { result, error in
                 Task { @MainActor in
-                    if let error { self.finish(.failure(error)) }
+                    if let error {
+                        #if DEBUG
+                        let diagnostic = error as NSError
+                        print("NATIVE_ASR_PROVIDER_ERROR", diagnostic.domain, diagnostic.code)
+                        #endif
+                        self.finish(.failure(SpeechCaptionError.recognitionFailed))
+                    }
                     else if let result, result.isFinal {
                         let words = result.bestTranscription.segments.map {
                             RecognizedWord(text: $0.substring, start: $0.timestamp, duration: $0.duration)

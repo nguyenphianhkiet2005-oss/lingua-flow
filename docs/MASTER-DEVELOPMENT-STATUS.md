@@ -3,6 +3,12 @@
 **Updated:** 2026-12-22 (mobile storage candidate; verification pending)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Localize actual speech provider failure (2026-12-23 Eastern)
+
+- Exact `8eb93e417258cbbd2c46f8cc2de5dcc7158f26eb` [CI 51463256534](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51463256534): portable and iPad all stages passed, including fresh offline starter, seeded learning UI, actual normal system consent and explicit recoverable error. Provider returned kAFAssistantErrorDomain 1107 rather than recognized speech; raw English technical error was visible. iPhone still running. ASR remains unverified as a successful transcription.
+- Localize provider callback failure into a Vietnamese actionable retry/SRT/VTT error; keep domain/code in Debug diagnostics only, never publish partial captions or use network fallback. Portable regression checks the localized error, and UI recovery assertion now requires the SRT/VTT path and absence of the raw provider domain. No changes to desktop, no cost/signing/upload.
+- Next: exact-head native CI (serialized), then verify speech on hardware and pursue additional lawful caption/translation paths. Do not treat fallback as successful ASR.
+
 ## Pace actual speech-consent UI probe after iPad Accessibility query timeout (2026-12-23 Eastern)
 
 - Exact `c3cefc751cdc657001a71db10ef141d18c22a3b8` [CI 51452773117](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51452773117): portable passed; iPad Debug/unsigned Release and all host, offline starter and seeded learning UI stages passed. Normal speech permission prompt accepted; repeated Accessibility snapshots then timed out before a terminal result was read. No recognized speech output. iPhone job still running at inspection.
