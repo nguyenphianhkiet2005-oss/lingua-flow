@@ -168,14 +168,17 @@ struct YouTubeStudyView: View {
         NavigationStack {
             GeometryReader { geometry in
                 if let lesson {
-                    if geometry.size.width >= 700 {
+                    let layout = YouTubeStudyLayout(width: Double(geometry.size.width), height: Double(geometry.size.height))
+                    if layout.sideBySide {
                         HStack(alignment: .top, spacing: 12) {
-                            playerPanel(lesson, width: geometry.size.width * 0.48)
+                            ScrollView {
+                                playerPanel(lesson, layout: layout)
+                            }.frame(width: CGFloat(layout.playerWidth))
                             captions(lesson)
                         }
                     } else {
                         VStack(spacing: 8) {
-                            playerPanel(lesson, width: geometry.size.width)
+                            playerPanel(lesson, layout: layout)
                             captions(lesson).layoutPriority(1)
                         }
                     }
@@ -298,19 +301,24 @@ struct YouTubeStudyView: View {
         try persist(updated)
     }
 
-    func playerPanel(_ lesson: YouTubeLesson, width: CGFloat) -> some View {
+    func playerPanel(_ lesson: YouTubeLesson, layout: YouTubeStudyLayout) -> some View {
         VStack(spacing: 6) {
-            if width >= 200 {
+            if layout.canEmbed {
                 OfficialYouTubePlayer(controller: player, id: lesson.videoID, position: lesson.position)
-                    .frame(width: width, height: max(200, width * 9 / 16)).id(lesson.videoID)
+                    .frame(width: CGFloat(layout.playerWidth), height: CGFloat(layout.playerHeight)).id(lesson.videoID)
             } else { Text("Mở rộng cửa sổ để phát video.") }
             if let message = player.message {
                 Text(message).font(.footnote)
                 if let url = lesson.watchURL { Link("Mở trên YouTube", destination: url) }
             } else if !player.ready { ProgressView("Đang mở YouTube…") }
             if let value = currentSample, let cue = lesson.active(at: value.time) {
-                Text(cue.text).font(.headline)
-                if let vi = lesson.translationText(for: cue) { Text(vi) }
+                ScrollView {
+                    VStack(spacing: 4) {
+                        Text(cue.text).font(.headline)
+                        if let vi = lesson.translationText(for: cue) { Text(vi).foregroundStyle(.secondary) }
+                        else { Text("Chưa có bản dịch cho câu này.").foregroundStyle(.secondary) }
+                    }.frame(maxWidth: .infinity)
+                }.frame(height: 88)
             }
             HStack {
                 Menu("Tốc độ") {
@@ -318,8 +326,8 @@ struct YouTubeStudyView: View {
                         Button("\(rate, specifier: "%.2g")×") { player.speed(rate) }
                     }
                 }
-                if loop != nil { Button("Tắt lặp") { loop = nil } }
-            }.disabled(!player.ready)
+                if loop != nil { Button("Tắt lặp") { loop = nil }.frame(minHeight: 44) }
+            }.frame(minHeight: 44).disabled(!player.ready)
         }
     }
 
@@ -418,7 +426,8 @@ struct YouTubeStudyView: View {
                             .id(cue.id)
                     }
                 }
-            }.onChange(of: lesson.active(at: currentSample?.time ?? -1)?.id) { _, id in
+            }.accessibilityIdentifier("youtube-transcript")
+                .onChange(of: lesson.active(at: currentSample?.time ?? -1)?.id) { _, id in
                 if let id, !savedOnly, selection == nil { proxy.scrollTo(id, anchor: .center) }
             }
         }

@@ -47,8 +47,13 @@ final class StudyModel: ObservableObject {
             }
             refreshLibrary()
         } catch { self.error = error.localizedDescription }
-        observer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.2, preferredTimescale: 600), queue: .main) { [weak self] time in
-            Task { @MainActor in self?.tick(time.seconds) }
+        observer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.2, preferredTimescale: 600), queue: .main) { [weak self] _ in
+            // The callback is a wake-up, not a snapshot to apply later.
+            // A queued sample can predate a seek or a player item replacement.
+            Task { @MainActor in
+                guard let self else { return }
+                self.tick(self.player.currentTime().seconds)
+            }
         }
     }
 
@@ -189,13 +194,23 @@ final class StudyModel: ObservableObject {
         importing = true
         defer { importing = false }
         let asset = AVURLAsset(url: media)
+        #if DEBUG
+        print("NATIVE_ASR_STAGE local media inspection")
+        #endif
         let duration = (try await asset.load(.duration)).seconds
         guard duration.isFinite, duration > 0, duration <= 60 else { throw SpeechCaptionError.invalidDuration }
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US")),
               recognizer.supportsOnDeviceRecognition else { throw SpeechCaptionError.unavailable }
-        let authorization: SFSpeechRecognizerAuthorizationStatus = await withCheckedContinuation { continuation in
-            SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
-        }
+        #if DEBUG
+        print("NATIVE_ASR_STAGE requesting authorization")
+        #endif
+        let authorization = try await SpeechAuthorizationDeadline().request(
+            current: SFSpeechRecognizer.authorizationStatus(),
+            start: { completion in SFSpeechRecognizer.requestAuthorization(completion) }
+        )
+        #if DEBUG
+        print("NATIVE_ASR_STAGE authorization returned", authorization.rawValue)
+        #endif
         guard authorization == .authorized else { throw SpeechCaptionError.denied }
         guard recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else { throw SpeechCaptionError.unavailable }
         // Export only the selected local file's audio to a disposable app-owned URL.
@@ -206,6 +221,9 @@ final class StudyModel: ObservableObject {
         }
         exporter.outputURL = audio
         exporter.outputFileType = .m4a
+        #if DEBUG
+        print("NATIVE_ASR_STAGE local audio export")
+        #endif
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             exporter.exportAsynchronously { continuation.resume() }
         }
@@ -214,6 +232,9 @@ final class StudyModel: ObservableObject {
         request.requiresOnDeviceRecognition = true
         request.shouldReportPartialResults = false
         guard recognizer.supportsOnDeviceRecognition else { throw SpeechCaptionError.unavailable }
+        #if DEBUG
+        print("NATIVE_ASR_STAGE recognition")
+        #endif
         let words = try await LocalSpeechOperation().recognize(recognizer: recognizer, request: request)
         return try SpeechCaptions.cues(words, mediaDuration: duration)
     }
@@ -276,12 +297,12 @@ final class StudyModel: ObservableObject {
     }
 
     // Read a sentence without racing the next caption or resuming playback.
-    // Seek just inside the cue so time-base rounding cannot select the prior
-    // cue at a shared boundary; preserve the exact actual paused position.
+    // Inspect a frame within the cue rather than pausing on the prior frame
+    // at a boundary. Playback/repeat still begin at the exact cue start.
     func study(_ cue: Cue) {
         guard lesson?.english.contains(cue) == true else { return }
         loop = nil
-        jump(to: cue.start + min(0.02, (cue.end - cue.start) / 2), autoplay: false, persistOnArrival: true)
+        jump(to: cue.pausedStudyPosition, autoplay: false, persistOnArrival: true)
     }
 
     private func jump(to seconds: Double, autoplay: Bool, persistOnArrival: Bool = false) {
@@ -311,6 +332,39 @@ final class StudyModel: ObservableObject {
     }
 }
 
+// The system permission callback may never arrive on an unavailable simulator
+// (or while the learner declines to respond). Keep the draft usable and ignore
+// any late completion after a timeout. No permission bypass or network fallback.
+@MainActor
+final class SpeechAuthorizationDeadline {
+    private var continuation: CheckedContinuation<SFSpeechRecognizerAuthorizationStatus, Error>?
+    private var timeout: Task<Void, Never>?
+
+    func request(current: SFSpeechRecognizerAuthorizationStatus,
+                 nanoseconds: UInt64 = 30_000_000_000,
+                 start: (@escaping (SFSpeechRecognizerAuthorizationStatus) -> Void) -> Void) async throws -> SFSpeechRecognizerAuthorizationStatus {
+        guard current == .notDetermined else { return current }
+        return try await withCheckedThrowingContinuation { continuation in
+            self.continuation = continuation
+            timeout = Task {
+                try? await Task.sleep(nanoseconds: nanoseconds)
+                if !Task.isCancelled { self.finish(.failure(SpeechCaptionError.authorizationTimedOut)) }
+            }
+            start { status in
+                Task { @MainActor in self.finish(.success(status)) }
+            }
+        }
+    }
+
+    private func finish(_ result: Result<SFSpeechRecognizerAuthorizationStatus, Error>) {
+        guard let continuation else { return }
+        self.continuation = nil
+        timeout?.cancel()
+        timeout = nil
+        continuation.resume(with: result)
+    }
+}
+
 // Resolve completion only once; errors and timeout cannot publish partial cues.
 @MainActor
 private final class LocalSpeechOperation {
@@ -322,7 +376,13 @@ private final class LocalSpeechOperation {
             self.continuation = continuation
             recognition = recognizer.recognitionTask(with: request) { result, error in
                 Task { @MainActor in
-                    if let error { self.finish(.failure(error)) }
+                    if let error {
+                        #if DEBUG
+                        let diagnostic = error as NSError
+                        print("NATIVE_ASR_PROVIDER_ERROR", diagnostic.domain, diagnostic.code)
+                        #endif
+                        self.finish(.failure(SpeechCaptionError.recognitionFailed))
+                    }
                     else if let result, result.isFinal {
                         let words = result.bestTranscription.segments.map {
                             RecognizedWord(text: $0.substring, start: $0.timestamp, duration: $0.duration)
@@ -332,7 +392,7 @@ private final class LocalSpeechOperation {
                 }
             }
             timeout = Task {
-                try? await Task.sleep(nanoseconds: 90_000_000_000)
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
                 if !Task.isCancelled { self.finish(.failure(SpeechCaptionError.timedOut)) }
             }
         }
@@ -367,7 +427,9 @@ struct StudyView: View {
         NavigationStack {
             GeometryReader { geometry in
                 if let lesson = model.lesson {
-                    if geometry.size.width >= 700 {
+                    // Portrait tablets benefit from a larger inline video and readable full-width captions.
+                    // Reserve side-by-side study for genuinely wide windows.
+                    if geometry.size.width >= 700 && geometry.size.width > geometry.size.height {
                         HStack(alignment: .top) {
                             playerPanel(lesson, videoHeight: min(geometry.size.width * 0.48 * 9 / 16, geometry.size.height * 0.52))
                                 .frame(width: geometry.size.width * 0.48)
@@ -382,13 +444,17 @@ struct StudyView: View {
                 } else {
                     ScrollView { VStack(alignment: .leading, spacing: 20) {
                         Text("Học bằng video của bạn").font(.largeTitle.bold())
-                        Text("Chọn video hoặc audio bạn có quyền sử dụng và nhập phụ đề Anh, hoặc thử tạo phụ đề tại chỗ cho clip ngắn. Thêm phụ đề Việt cùng mốc nếu có; trên thiết bị hỗ trợ, bạn có thể thử dịch tại chỗ. Tệp được lưu trên thiết bị.")
                         starterButton
                         Text("Bài mẫu có sẵn trong ứng dụng, không cần mạng. Phụ đề Anh–Việt được soạn sẵn.")
                             .font(.footnote).foregroundStyle(.secondary)
+                        if model.importing {
+                            ProgressView("Đang mở hoặc xử lý bài học…")
+                                .accessibilityIdentifier("local-import-progress")
+                        }
+                        Text("Chọn video hoặc audio bạn có quyền sử dụng và nhập phụ đề Anh, hoặc thử tạo phụ đề tại chỗ cho clip ngắn. Thêm phụ đề Việt cùng mốc nếu có; trên thiết bị hỗ trợ, bạn có thể thử dịch tại chỗ. Tệp được lưu trên thiết bị.")
                         Button("Học bằng link YouTube") { model.pauseAndPersist(); showYouTube = true }.buttonStyle(.bordered)
                         importControls
-                    }.padding() }
+                    }.padding() }.accessibilityIdentifier("local-import-scroll")
                 }
             }
             .padding(.horizontal, 12)
@@ -515,6 +581,22 @@ struct StudyView: View {
                 Button("OK", role: .cancel) { model.error = nil }
             } message: { Text(model.error ?? "") }
             .onChange(of: phase) { _, value in if value != .active { model.pauseAndPersist() } }
+            #if DEBUG
+            // UI automation selects the original bundled media as if it came
+            // from Files, without supplying captions or granting permissions.
+            // No launch argument or fixture selector is compiled into Release.
+            .onAppear {
+                guard ProcessInfo.processInfo.arguments.contains("--lf-ui-asr-original"),
+                      model.lesson == nil, media == nil,
+                      let original = Bundle.main.url(forResource: "builtin-least-privilege-v1", withExtension: "mp4") else { return }
+                do {
+                    let draft = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp4")
+                    try FileManager.default.copyItem(at: original, to: draft)
+                    media = draft
+                    mediaTitle = "Original clip recognition test"
+                } catch { model.error = error.localizedDescription }
+            }
+            #endif
         }
     }
 
@@ -545,7 +627,11 @@ struct StudyView: View {
 
     var importControls: some View {
         Group {
-            Button(media == nil ? "1. Chọn video / audio" : "✓ Video / audio") { kind = 0; picking = true }
+            Button(media == nil ? "1. Chọn video / audio" : "✓ Đổi video / audio") { kind = 0; picking = true }
+            if media != nil {
+                Text(mediaTitle).font(.subheadline).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("selected-local-media")
+            }
             Button(english.isEmpty ? "2. Chọn phụ đề tiếng Anh" : "✓ Phụ đề Anh") { kind = 1; picking = true }
             if media != nil && english.isEmpty {
                 Button("Tạo phụ đề Anh tại chỗ (≤ 60 giây)") {
@@ -569,7 +655,7 @@ struct StudyView: View {
                         try? FileManager.default.removeItem(at: media); self.media = nil; english = []; vietnamese = []; generatedEnglish = false
                     } catch { model.error = error.localizedDescription }
                 }
-            }.disabled(media == nil || english.isEmpty || model.importing)
+            }.accessibilityIdentifier("open-imported-lesson").disabled(media == nil || english.isEmpty || model.importing)
             if model.importing { ProgressView("Đang kiểm tra tệp…") }
         }
         .buttonStyle(.borderedProminent)
@@ -582,7 +668,7 @@ struct StudyView: View {
                 .frame(height: max(1, videoHeight))
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel("Video học")
-            if lesson.englishSource == "apple-on-device-speech" { Text("Phụ đề Anh tự nhận dạng — có thể sai").font(.caption).foregroundStyle(.secondary) }
+            if lesson.englishSource == "apple-on-device-speech" { Text("Phụ đề Anh tự nhận dạng — có thể sai").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("asr-source-label") }
             if let cue = lesson.english.first(where: { $0.id == model.active }) {
                 // Keep a long or large-type caption from taking the entire transcript viewport.
                 ScrollView {

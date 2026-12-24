@@ -10,6 +10,13 @@ let lesson = Lesson(mediaName:"test.wav",title:"Original test",english:en,vietna
 let restored = try JSONDecoder().decode(Lesson.self, from: JSONEncoder().encode(lesson))
 precondition(restored.position == 3 && restored.saved == ["1"] && restored.vietnamese == vi)
 print("Native caption parser / paired alignment / JSON persistence passed")
+let lowFrameRateBoundary = Cue(id: "frame-boundary", start: 4.083, end: 9.255, text: "Read access")
+precondition(lowFrameRateBoundary.pausedStudyPosition >= 4.125326)
+precondition(lowFrameRateBoundary.pausedStudyPosition < lowFrameRateBoundary.end)
+let shortCue = Cue(id: "short", start: 2, end: 2.04, text: "Go")
+precondition(abs(shortCue.pausedStudyPosition - 2.02) < 0.000001)
+precondition(en.allSatisfy { $0.pausedStudyPosition > $0.start && $0.pausedStudyPosition < $0.end })
+print("Paused study target stays within cue and clears observed video-frame boundary")
 
 let translated = try TranslationResult.alignedCues(source: en, responses: [(en[1].id, vi[1].text), (en[0].id, vi[0].text)])
 precondition(translated == vi)
@@ -60,6 +67,18 @@ try restoredShelf.open(ytID)
 precondition(restoredShelf.current == yt && restoredShelf.current?.active(at: yt.position) == en[0])
 precondition(restoredShelf.lessons.count == 2)
 print("YouTube link validation, paired caption attachment, independent storage and restore passed")
+for (width, height) in [(390.0, 844.0), (360.0, 800.0), (768.0, 1024.0), (834.0, 1194.0)] {
+    let layout = YouTubeStudyLayout(width: width, height: height)
+    precondition(!layout.sideBySide && layout.canEmbed && layout.playerWidth == width)
+    precondition(layout.playerHeight <= height * 0.42)
+}
+for (width, height) in [(1024.0, 768.0), (1194.0, 834.0), (844.0, 390.0)] {
+    let layout = YouTubeStudyLayout(width: width, height: height)
+    precondition(layout.sideBySide && layout.canEmbed && layout.playerWidth < width * 0.5)
+}
+precondition(!YouTubeStudyLayout(width: 190, height: 800).canEmbed)
+precondition(!YouTubeStudyLayout(width: 400, height: 180).canEmbed)
+print("YouTube study layout: portrait phone/tablet, wide tablet/phone, minimum embed viewport passed")
 
 // Source-first YouTube translation contract: fresh result, old response, manual
 // race and failed output cannot overwrite captions or current learner progress.
@@ -237,4 +256,5 @@ for invalid in [RecognizedWord(text: "bad", start: .nan, duration: 1),
 }
 do { _ = try SpeechCaptions.cues([RecognizedWord(text: "Hi", start: 0, duration: 1)], mediaDuration: 61); fatalError("Oversize speech accepted") }
 catch SpeechCaptionError.invalidDuration {}
-print("Speech final-segment grouping / timing rejection passed (authored segments only)")
+precondition(SpeechCaptionError.recognitionFailed.localizedDescription == "Không thể nhận dạng tiếng Anh trên thiết bị. Hãy thử lại hoặc nhập phụ đề SRT/VTT.")
+print("Speech final-segment grouping / timing rejection and localized recognition failure passed (authored segments only)")

@@ -6,6 +6,29 @@ import Speech
 
 final class NativeLessonTests: XCTestCase {
     @MainActor
+    func testSpeechAuthorizationReturnsOrTimesOutWithoutDoubleResume() async throws {
+        // Existing denial must not request permission again.
+        let denied = try await SpeechAuthorizationDeadline().request(current: .denied) { _ in
+            XCTFail("Known denial must not initiate another system request")
+        }
+        XCTAssertEqual(denied, .denied)
+        let approved = try await SpeechAuthorizationDeadline().request(current: .notDetermined, nanoseconds: 1_000_000_000) { callback in
+            callback(.authorized)
+        }
+        XCTAssertEqual(approved, .authorized)
+        let deadline = SpeechAuthorizationDeadline()
+        var late: ((SFSpeechRecognizerAuthorizationStatus) -> Void)?
+        do {
+            _ = try await deadline.request(current: .notDetermined, nanoseconds: 20_000_000) { callback in late = callback }
+            XCTFail("Missing permission callback must not hang")
+        } catch SpeechCaptionError.authorizationTimedOut {}
+        // A system callback delivered after timeout cannot resurrect the request.
+        late?(.authorized)
+        late?(.denied)
+        await Task.yield()
+    }
+
+    @MainActor
     func testBundledStarterPlaysAndReopensWithoutDuplicate() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -31,9 +54,10 @@ final class NativeLessonTests: XCTestCase {
             !model.seeking && model.active == cue.id && model.player.rate == 0
         }
         let studyPosition = model.player.currentTime().seconds
-        XCTAssertEqual(studyPosition, cue.start, accuracy: 0.12)
+        XCTAssertEqual(studyPosition, cue.pausedStudyPosition, accuracy: 0.04)
         try await Task.sleep(nanoseconds: 600_000_000)
         XCTAssertEqual(model.player.currentTime().seconds, studyPosition, accuracy: 0.05)
+        XCTAssertEqual(model.active, cue.id, "A delayed periodic callback must not clear the paused caption")
         XCTAssertEqual(model.lesson?.translationText(for: cue), starter.vietnamese[1].text)
         XCTAssertNil(model.loop)
         model.rate = 1.5
@@ -42,10 +66,17 @@ final class NativeLessonTests: XCTestCase {
         try await waitUntil("second cue reaches end") { model.player.currentTime().seconds >= cue.end - 0.5 }
         try await waitUntil("second cue repeats") { model.player.currentTime().seconds < cue.start + 0.8 && model.player.rate > 0 }
         try model.setWordNote(mediaName: starter.mediaName, cue: cue, term: "access", expected: nil, meaning: "quyền truy cập")
+        // Supersede rapid requests while the periodic observer may still
+        // have a queued notification from the previous loop or cue.
+        model.seek(starter.english[0], repeatCue: true)
+        model.study(starter.english[2])
         model.study(cue)
         try await waitUntil("study cancels active looping playback") {
             !model.seeking && model.active == cue.id && model.player.rate == 0 && model.loop == nil
         }
+        try await Task.sleep(nanoseconds: 600_000_000)
+        XCTAssertEqual(model.active, cue.id)
+        XCTAssertEqual(model.player.currentTime().seconds, cue.pausedStudyPosition, accuracy: 0.04)
         let reopened = StudyModel(root: root)
         try await reopened.openStarterLesson()
         XCTAssertEqual(reopened.library.count, 1)
@@ -56,7 +87,7 @@ final class NativeLessonTests: XCTestCase {
             reopened.player.currentItem?.status == .readyToPlay && !reopened.seeking &&
                 reopened.active == cue.id && reopened.player.rate == 0
         }
-        XCTAssertEqual(reopened.player.currentTime().seconds, cue.start, accuracy: 0.12)
+        XCTAssertEqual(reopened.player.currentTime().seconds, cue.pausedStudyPosition, accuracy: 0.04)
         print("NATIVE_OFFLINE_STARTER actual duration=\(duration) saved word and stable library verified")
     }
 

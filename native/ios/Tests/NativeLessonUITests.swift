@@ -40,7 +40,8 @@ final class NativeLessonUITests: XCTestCase {
         seek.tap()
         let active = app.staticTexts["active-caption"]
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "The cable is exactly two meters long."), object: active)
-        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 8), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 8), .completed,
+                       "Autoplay did not expose the second caption. UI: " + app.debugDescription)
         let detail = app.buttons["detail-cue-1"]
         XCTAssertTrue(detail.waitForExistence(timeout: 5))
         detail.tap()
@@ -118,6 +119,14 @@ final class NativeLessonUITests: XCTestCase {
         let captionButton = app.buttons["youtube-add-english"]
         XCTAssertTrue(captionButton.waitForExistence(timeout: 15))
         XCTAssertTrue(captionButton.isHittable, "Empty-caption recovery must be reachable without the keyboard")
+        let captionScroll = app.scrollViews["youtube-transcript"]
+        XCTAssertTrue(captionScroll.waitForExistence(timeout: 5))
+        let embedded = app.webViews.firstMatch
+        XCTAssertTrue(embedded.waitForExistence(timeout: 10), "The official player region must exist even when network playback is unavailable")
+        XCTAssertGreaterThanOrEqual(embedded.frame.width, 199)
+        XCTAssertGreaterThanOrEqual(embedded.frame.height, 199)
+        XCTAssertLessThanOrEqual(embedded.frame.maxY, captionScroll.frame.minY + 2,
+                                  "Portrait YouTube player must be above full-width captions")
         app.terminate()
         app.launch()
         if library.waitForExistence(timeout: 5) { library.tap() }
@@ -127,7 +136,42 @@ final class NativeLessonUITests: XCTestCase {
         XCTAssertTrue(saved.waitForExistence(timeout: 10))
         saved.tap()
         XCTAssertTrue(captionButton.waitForExistence(timeout: 15))
-        print("NATIVE_YOUTUBE_LINK_FLOW playlist rejected; lesson reopened source-empty; live playback not asserted")
+        XCTAssertGreaterThanOrEqual(captionScroll.frame.width, app.frame.width * 0.85,
+                                    "Portrait captions should use the available width")
+        if app.frame.width >= 700 {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            // WebKit accessibility snapshots can each take several seconds on a
+            // loaded simulator. Wait for the rotation separately; then verify
+            // actual non-overlapping player and caption geometry, not a layout flag.
+            let rotated = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                let frame = app.frame
+                return frame.width > frame.height
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [rotated], timeout: 45), .completed,
+                           "Tablet must actually rotate to landscape")
+            let wide = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                let window = app.frame
+                guard window.width > window.height, captionScroll.exists, embedded.exists else { return false }
+                let captions = captionScroll.frame
+                let video = embedded.frame
+                print("NATIVE_YOUTUBE_LAYOUT landscape window=\(window) video=\(video) captions=\(captions)")
+                return video.width >= 199 && video.height >= 199 &&
+                    captions.width > 0 && captions.minX >= window.width * 0.4 &&
+                    video.maxX <= captions.minX + 2
+            }, object: nil)
+            let wideResult = XCTWaiter.wait(for: [wide], timeout: 60)
+            if wideResult != .completed {
+                let diagnostic = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                diagnostic.name = "Unverified YouTube landscape layout"
+                diagnostic.lifetime = .keepAlways
+                add(diagnostic)
+            }
+            XCTAssertEqual(wideResult, .completed,
+                           "Wide tablet must arrange player and transcript side by side")
+            XCTAssertTrue(captionButton.isHittable)
+            XCUIDevice.shared.orientation = .portrait
+        }
+        print("NATIVE_YOUTUBE_LINK_FLOW playlist rejected; lesson reopened source-empty; adaptive layout checked; live playback not asserted")
     }
 
     @MainActor
@@ -214,12 +258,16 @@ final class OfflineStarterUITests: XCTestCase {
         app.launch()
         let start = app.buttons["open-starter-lesson"]
         XCTAssertTrue(start.waitForExistence(timeout: 15))
+        XCTAssertTrue(start.isHittable, "Starter must be reachable on first launch without scrolling")
         start.tap()
-        let seek = app.buttons["seek-cue-1"]
-        XCTAssertTrue(seek.waitForExistence(timeout: 15))
+        // Wait for the lesson itself, not for an offscreen LazyVStack row.
+        // A slow simulator import or an actual alert is distinguishable from a missing row.
         let scroll = app.scrollViews["lesson-transcript"]
+        let opened = scroll.waitForExistence(timeout: 30)
+        XCTAssertTrue(opened, "Starter did not open. UI: " + app.debugDescription)
+        let seek = app.buttons["seek-cue-1"]
         for _ in 0..<4 where !seek.isHittable { scroll.swipeUp() }
-        XCTAssertTrue(seek.isHittable)
+        XCTAssertTrue(seek.exists && seek.isHittable, "Second starter caption must be reachable. UI: " + app.debugDescription)
         let detail = app.buttons["detail-cue-1"]
         XCTAssertTrue(detail.waitForExistence(timeout: 5))
         XCTAssertTrue(detail.isHittable)
@@ -252,10 +300,13 @@ final class OfflineStarterUITests: XCTestCase {
         XCTAssertTrue(study.isHittable, "Paused study must be immediately reachable without scrolling the sheet")
         study.tap()
         let portraitCaption = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "If someone only reads reports, give them read access, not admin access."), object: active)
-        XCTAssertEqual(XCTWaiter.wait(for: [portraitCaption], timeout: 8), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [portraitCaption], timeout: 8), .completed,
+                       "Paused study after repeat did not settle. UI: " + app.debugDescription)
         XCTAssertFalse(stop.exists)
         XCTAssertEqual(activeTranslation.label, "Nếu một người chỉ đọc báo cáo, hãy cấp quyền đọc, không cấp quyền quản trị.")
         XCTAssertGreaterThan(app.frame.height, app.frame.width)
+        XCTAssertLessThanOrEqual(activeTranslation.frame.maxY, scroll.frame.minY + 2,
+                                  "Portrait captions must sit above the full-width transcript")
         XCTAssertTrue(reviewButtonIsReachable(app))
         let lessonAttachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         lessonAttachment.name = "Original offline starter bilingual lesson"
@@ -301,9 +352,9 @@ final class OfflineStarterUITests: XCTestCase {
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [landscapeReady], timeout: 12), .completed,
                        "App frame and toolbar must settle in landscape before capture")
-        XCTAssertTrue(seek.waitForExistence(timeout: 8))
+        XCTAssertTrue(scroll.waitForExistence(timeout: 8))
         for _ in 0..<4 where !seek.isHittable { scroll.swipeUp() }
-        XCTAssertTrue(seek.isHittable)
+        XCTAssertTrue(seek.exists && seek.isHittable, "Second starter caption must be reachable after rotation")
         XCTAssertTrue(detail.waitForExistence(timeout: 5))
         XCTAssertTrue(detail.isHittable)
         XCTAssertTrue(app.frame.insetBy(dx: -1, dy: -1).contains(detail.frame),
@@ -316,6 +367,10 @@ final class OfflineStarterUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [landscapeCaption], timeout: 8), .completed)
         XCTAssertEqual(activeTranslation.label, "Nếu một người chỉ đọc báo cáo, hãy cấp quyền đọc, không cấp quyền quản trị.")
         XCTAssertTrue(reviewButtonIsReachable(app))
+        if app.frame.width >= 1000 {
+            XCTAssertLessThan(active.frame.midX, scroll.frame.midX,
+                              "Wide tablet landscape must retain side-by-side study")
+        }
         let landscape = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         landscape.name = "Original offline starter landscape"
         landscape.lifetime = .keepAlways
@@ -326,5 +381,97 @@ final class OfflineStarterUITests: XCTestCase {
     private func reviewButtonIsReachable(_ app: XCUIApplication) -> Bool {
         let button = app.buttons["open-review"]
         return button.exists && button.isHittable && app.frame.insetBy(dx: -1, dy: -1).contains(button.frame)
+    }
+}
+
+final class SpeechConsentUITests: XCTestCase {
+    @MainActor
+    func testOriginalClipThroughExplicitSpeechConsent() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCUIDevice.shared.orientation = .portrait
+        app.launchArguments = ["--lf-ui-asr-original"]
+        app.launch()
+        let scroll = app.scrollViews["local-import-scroll"]
+        XCTAssertTrue(scroll.waitForExistence(timeout: 15), "Expected fresh local-import page")
+        let selected = app.staticTexts["selected-local-media"]
+        for _ in 0..<5 where !selected.isHittable { scroll.swipeUp() }
+        XCTAssertTrue(selected.exists, "Debug original media was not staged. UI: " + app.debugDescription)
+        XCTAssertEqual(selected.label, "Original clip recognition test")
+        let generate = app.buttons["generate-local-english"]
+        for _ in 0..<5 where !generate.isHittable { scroll.swipeUp() }
+        XCTAssertTrue(generate.isHittable, "Original clip draft must expose actual recognition button")
+        let open = app.buttons["open-imported-lesson"]
+        XCTAssertFalse(open.isEnabled, "No prepared English captions may be attached to the probe")
+        generate.tap()
+        // Use the normal system consent dialog only. Never modify TCC or
+        // preauthorize a real user's device; CI operates a disposable simulator.
+        let permission = springboard.alerts.firstMatch
+        if permission.waitForExistence(timeout: 20) {
+            let prompt = permission.label + " " + permission.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
+            let normalized = prompt.lowercased()
+            XCTAssertTrue(normalized.contains("speech") || normalized.contains("giọng nói") || normalized.contains("nhận dạng"), prompt)
+            let allow = permission.buttons.matching(NSPredicate(format: "label == %@ OR label == %@ OR label == %@", "Allow", "OK", "Cho phép")).firstMatch
+            XCTAssertTrue(allow.exists, "Speech authorization prompt has no identified consent action")
+            allow.tap()
+            print("NATIVE_ASR_UI_CONSENT accepted normal system prompt")
+        } else {
+            print("NATIVE_ASR_UI_CONSENT no system prompt observed")
+        }
+        let error = app.alerts["LinguaFlow"]
+        let deadline = Date().addingTimeInterval(110)
+        // Recognition has a bounded 60-second timeout (authorization has its own
+        // bound). Do not continuously request accessibility snapshots while
+        // the speech service is busy: on the iPad simulator those queries timed
+        // out after normal consent, before the result could be inspected.
+        // The app process runs independently; terminal error/result assertions
+        // below remain mandatory. Give the real recognition attempt time to settle.
+        RunLoop.current.run(until: Date().addingTimeInterval(70))
+        while Date() < deadline && !error.exists && !open.isEnabled {
+            RunLoop.current.run(until: Date().addingTimeInterval(5))
+        }
+        if error.exists {
+            let message = error.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
+            print("NATIVE_ASR_UI_NOT_VERIFIED", message)
+            XCTAssertTrue(message.contains("SRT/VTT"), "Recognition error must give a Vietnamese recovery path")
+            XCTAssertFalse(message.contains("kAFAssistantErrorDomain"), "Do not expose provider internals to learners")
+            error.buttons["OK"].tap()
+            XCTAssertTrue(generate.exists)
+            XCTAssertTrue(generate.isEnabled, "Recognition failure must release the import lock")
+            XCTAssertFalse(open.isEnabled, "Failed ASR must not fabricate a lesson")
+            let manual = app.buttons["2. Chọn phụ đề tiếng Anh"]
+            XCTAssertTrue(manual.exists)
+            XCTAssertTrue(manual.isEnabled, "Learner must be able to recover via manual captions")
+            return
+        }
+        XCTAssertTrue(open.isEnabled, "Speech result or explicit error required")
+        for _ in 0..<5 where !open.isHittable { scroll.swipeUp() }
+        XCTAssertTrue(open.isHittable)
+        open.tap()
+        let provenance = app.staticTexts["asr-source-label"]
+        XCTAssertTrue(provenance.waitForExistence(timeout: 20))
+        let detail = app.buttons["detail-cue-0"]
+        let transcript = app.scrollViews["lesson-transcript"]
+        for _ in 0..<6 where !detail.isHittable { transcript.swipeUp() }
+        XCTAssertTrue(detail.isHittable)
+        detail.tap()
+        let actual = app.staticTexts["detail-source"].label
+        print("NATIVE_ASR_UI_ACTUAL first cue", actual)
+        XCTAssertFalse(actual.isEmpty)
+        XCTAssertFalse(app.staticTexts["detail-translation"].exists, "No Vietnamese translation was generated")
+        let study = app.buttons["detail-study"]
+        XCTAssertTrue(study.isHittable)
+        study.tap()
+        let active = app.staticTexts["active-caption"]
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", actual), object: active)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 10), .completed)
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(provenance.waitForExistence(timeout: 15))
+        let restored = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", actual), object: active)
+        XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 10), .completed)
+        print("NATIVE_ASR_UI_LEARNING_FLOW source-only actual caption and reload")
     }
 }
