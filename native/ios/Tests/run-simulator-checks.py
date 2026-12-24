@@ -113,7 +113,8 @@ def main():
         # Application Support / LinguaFlow. Stage only original CI input files,
         # never a lesson record or pre-seeded captions in app storage.
         plist = plistlib.loads((pathlib.Path(app) / "Info.plist").read_bytes())
-        if not (plist.get("UIFileSharingEnabled") and plist.get("LSSupportsOpeningDocumentsInPlace")):
+        if not (plist.get("UIFileSharingEnabled") is True and plist.get("LSSupportsOpeningDocumentsInPlace") is True):
+            print("NATIVE_DEBUG_FILES_PLIST", {key: plist.get(key) for key in ("UIFileSharingEnabled", "LSSupportsOpeningDocumentsInPlace")}, flush=True)
             raise subprocess.CalledProcessError(1, ["Debug Files fixture folder unavailable"])
         container = pathlib.Path(subprocess.check_output(
             ["xcrun", "simctl", "get_app_container", udid, bundle, "data"], text=True

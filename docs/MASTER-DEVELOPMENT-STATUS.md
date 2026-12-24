@@ -3,6 +3,11 @@
 **Updated:** 2026-12-22 (mobile storage candidate; verification pending)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Debug Files fixture exposure repair (2026-12-24 Eastern)
+
+- Exact `16dd50301bf727c4480f42479646af155fa6297a` [CI 51594454891](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51594454891): portable contracts passed; iPad host, offline starter/screenshots, seeded learning UI and normal Speech consent UI passed. Actual ASR timed out and recovered with manual import; not verified. Files stage stopped before picker because its built Debug Info.plist did not provide both required sharing keys. iPhone still running at inspection; no overlapping rerun.
+- Replace the unsupported arbitrary generated Info.plist key settings with an explicit Debug-only partial plist containing typed Boolean keys, merged with generated metadata. Retain strict Debug-positive and Release-negative assertions; diagnostics now report missing keys without revealing personal data. Nothing added to Release or user library. Local plist parse, Debug-only project mapping and Python runner syntax passed; Xcode unavailable locally. Next exact CI must exercise actual Files picker and unsigned Release on both families. No new cost or release claim.
+
 ## Bounded native Files import and actual picker regression candidate (2026-12-24 Eastern)
 
 - Main `634d9e94a434321d43acbfd7d4883a1999cdfc9d` both Vercel contexts success; prior exact native CI 51564997798 fully passed. Branch candidate parent is that main (all verified iOS work integrated). Found local Files caption picker loaded an entire arbitrary file into memory before checking 2 MB, whereas YouTube attempted a one-shot read. Both use one bounded regular-local-file reader now, reading in 64 KiB chunks and rejecting an oversized valid prefix before parsing. Source is never fetched from the network. Local import order disables caption selection before media and Vietnamese before English; reject misaligned replacement at selection, preserving existing draft; no desktop changes.
