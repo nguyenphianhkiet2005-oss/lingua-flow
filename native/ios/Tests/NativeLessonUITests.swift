@@ -24,6 +24,7 @@ final class NativeLessonUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
+        app.launchArguments.append("--lf-ui-diagnostics")
         app.launch()
         let information = app.buttons["open-information"]
         XCTAssertTrue(information.waitForExistence(timeout: 15))
@@ -512,6 +513,7 @@ final class FilesImportUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
+        app.launchArguments.append("--lf-ui-diagnostics")
         app.launch()
         let scroll = app.scrollViews["local-import-scroll"]
         XCTAssertTrue(scroll.waitForExistence(timeout: 20))
@@ -525,8 +527,10 @@ final class FilesImportUITests: XCTestCase {
         media.tap()
         chooseFile("LF-import-audio", in: app)
         let selected = app.staticTexts["selected-local-media"]
-        XCTAssertTrue(selected.waitForExistence(timeout: 20))
+        XCTAssertTrue(selected.waitForExistence(timeout: 20),
+                      "Picker selection did not produce media label. UI: " + app.debugDescription)
         XCTAssertEqual(selected.label, "LF-import-audio")
+        print("NATIVE_FILES_MEDIA_LABEL confirmed after actual picker selection")
         reveal(english, in: scroll)
         XCTAssertTrue(english.isEnabled)
         english.tap()
@@ -600,7 +604,23 @@ final class FilesImportUITests: XCTestCase {
         var tappedFolder = false
         let deadline = Date().addingTimeInterval(60)
         while Date() < deadline {
-            if let document = visible(target) { document.tap(); return }
+            if let document = visible(target) {
+                let documentType = document.elementType
+                document.tap()
+                print("NATIVE_FILES_PICKER_TAPPED " + stem)
+                // The visible media label may now have the same filename stem.
+                // Match only the picker element type (normally a Files cell).
+                let pickerTarget = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                    target, NSPredicate(format: "identifier != %@", "selected-local-media")
+                ])
+                let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                    !app.descendants(matching: documentType).matching(pickerTarget).firstMatch.exists
+                }, object: nil)
+                XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 15), .completed,
+                               "Picker did not dismiss after selection. UI: " + app.debugDescription,
+                               file: file, line: line)
+                return
+            }
             let folders = app.cells.matching(NSPredicate(format: "label BEGINSWITH %@", "LinguaFlow")).allElementsBoundByIndex +
                 app.buttons.matching(NSPredicate(format: "label == %@", "LinguaFlow")).allElementsBoundByIndex
             if !tappedFolder, let folder = folders.first(where: { $0.isHittable }) {

@@ -105,7 +105,12 @@ def main():
         run("python3", "native/ios/Tests/seed-ui-lesson.py", udid)
         sim("ui", "appearance", appearance)
         print("NATIVE_UI_APPEARANCE", family, appearance, flush=True)
-        run(*command, "-only-testing:NativeLessonUITests/NativeLessonUITests", "test")
+        try:
+            run(*command, "-only-testing:NativeLessonUITests/NativeLessonUITests", "test")
+        finally:
+            # Only opt-in, numeric/boolean fixture diagnostics; no learner content.
+            sim("spawn", "log", "show", "--last", "20m", "--style", "compact",
+                "--predicate", 'subsystem == "org.linguaflow.candidate.diagnostics"', check=False)
 
     def files_import():
         fresh()
@@ -132,7 +137,12 @@ def main():
             output.write((fixture / "en.srt").read_bytes())
             output.write(b" " * 2_000_001)
         sim("ui", "appearance", appearance)
-        run(*command, "-only-testing:NativeLessonUITests/FilesImportUITests", "test")
+        try:
+            run(*command, "-only-testing:NativeLessonUITests/FilesImportUITests", "test")
+        finally:
+            # Only opt-in, numeric/boolean fixture diagnostics; no learner content.
+            sim("spawn", "log", "show", "--last", "20m", "--style", "compact",
+                "--predicate", 'subsystem == "org.linguaflow.candidate.diagnostics"', check=False)
 
     def consent():
         fresh()

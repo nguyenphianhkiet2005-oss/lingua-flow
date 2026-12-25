@@ -4,6 +4,15 @@ import UniformTypeIdentifiers
 import Translation
 import UIKit
 import Speech
+#if DEBUG
+import OSLog
+
+// Opt-in for disposable UI-test fixtures only; never log paths, titles or text.
+private func nativeFixtureDiagnostic(_ message: String) {
+    guard ProcessInfo.processInfo.arguments.contains("--lf-ui-diagnostics") else { return }
+    Logger(subsystem: "org.linguaflow.candidate.diagnostics", category: "fixture").notice("\(message, privacy: .public)")
+}
+#endif
 
 @main
 struct LinguaFlowApp: App {
@@ -282,7 +291,14 @@ final class StudyModel: ObservableObject {
             jump(to: loop.start, autoplay: true)
             return
         }
-        active = current.english.first(where: { $0.start <= position && position < $0.end })?.id
+        let nextActive = current.english.first(where: { $0.start <= position && position < $0.end })?.id
+        #if DEBUG
+        if nextActive != active {
+            let index = current.english.firstIndex(where: { $0.id == nextActive }) ?? -1
+            nativeFixtureDiagnostic("cue-transition seconds=\(position) index=\(index) rate=\(player.rate)")
+        }
+        #endif
+        active = nextActive
         if abs(position - lastSaved) >= 1 {
             current.position = position
             lesson = current
@@ -315,6 +331,9 @@ final class StudyModel: ObservableObject {
             Task { @MainActor in
                 guard let self, self.seekGeneration == generation else { return }
                 self.seeking = false
+                #if DEBUG
+                nativeFixtureDiagnostic("seek completed=\(finished) requested=\(seconds) actual=\(self.player.currentTime().seconds) autoplay=\(autoplay)")
+                #endif
                 guard finished else { return }
                 self.tick(self.player.currentTime().seconds)
                 if self.playAfterSeek { self.player.rate = self.rate }
@@ -483,18 +502,30 @@ struct StudyView: View {
                 }
             }
             .fileImporter(isPresented: $picking, allowedContentTypes: kind == 0 ? [.movie, .audio] : [.item]) { result in
+                #if DEBUG
+                nativeFixtureDiagnostic("picker callback kind=\(kind)")
+                #endif
                 do {
                     let url = try result.get()
+                    #if DEBUG
+                    nativeFixtureDiagnostic("picker returned localURL=\(url.isFileURL) kind=\(kind)")
+                    #endif
                     if kind == 0 {
                         // Copy immediately while Files grants access; retain an app-owned temporary URL.
                         let allowed = url.startAccessingSecurityScopedResource()
                         defer { if allowed { url.stopAccessingSecurityScopedResource() } }
+                        #if DEBUG
+                        nativeFixtureDiagnostic("media picker securityScope=\(allowed)")
+                        #endif
                         let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "." + url.pathExtension)
                         try FileManager.default.copyItem(at: url, to: temp)
                         if let old = media { try? FileManager.default.removeItem(at: old) }
                         media = temp
                         english = []; vietnamese = []; generatedEnglish = false
                         mediaTitle = url.deletingPathExtension().lastPathComponent
+                        #if DEBUG
+                        nativeFixtureDiagnostic("media draft committed")
+                        #endif
                     } else {
                         let allowed = url.startAccessingSecurityScopedResource()
                         defer { if allowed { url.stopAccessingSecurityScopedResource() } }
@@ -510,7 +541,12 @@ struct StudyView: View {
                             try model.addProvidedTranslation(mediaName: mediaName, cues: cues)
                         }
                     }
-                } catch { model.error = error.localizedDescription }
+                } catch {
+                    #if DEBUG
+                    nativeFixtureDiagnostic("picker error kind=\(kind) code=\((error as NSError).code)")
+                    #endif
+                    model.error = error.localizedDescription
+                }
             }
             .fullScreenCover(isPresented: $showYouTube) { YouTubeStudyView() }
             .sheet(isPresented: $showInformation) {
