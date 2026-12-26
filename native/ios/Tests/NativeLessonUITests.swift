@@ -491,29 +491,29 @@ final class SpeechConsentUITests: XCTestCase {
         // Use the normal system consent dialog only. Never modify TCC or
         // preauthorize a real user's device; CI operates a disposable simulator.
         let permission = springboard.alerts.firstMatch
-        if permission.waitForExistence(timeout: 20) {
-            let prompt = permission.label + " " + permission.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
-            let normalized = prompt.lowercased()
-            XCTAssertTrue(normalized.contains("speech") || normalized.contains("giọng nói") || normalized.contains("nhận dạng"), prompt)
-            let allow = permission.buttons.matching(NSPredicate(format: "label == %@ OR label == %@ OR label == %@", "Allow", "OK", "Cho phép")).firstMatch
-            XCTAssertTrue(allow.exists, "Speech authorization prompt has no identified consent action")
-            allow.tap()
-            print("NATIVE_ASR_UI_CONSENT accepted normal system prompt")
-        } else {
-            print("NATIVE_ASR_UI_CONSENT no system prompt observed")
-        }
         let error = app.alerts["LinguaFlow"]
-        let deadline = Date().addingTimeInterval(155)
-        // Recognition has a bounded 60-second timeout (authorization has its own
-        // bound). Do not continuously request accessibility snapshots while
-        // the speech service is busy: on the iPad simulator those queries timed
-        // out after normal consent, before the result could be inspected.
-        // The app process runs independently; terminal error/result assertions
-        // below remain mandatory. Give the real recognition attempt time to settle.
-        RunLoop.current.run(until: Date().addingTimeInterval(70))
-        while Date() < deadline && !error.exists && !open.isEnabled {
+        // Media inspection and Speech capability discovery happen BEFORE the
+        // system prompt. On the previous iPhone run authorization itself only
+        // began 34 seconds after tapping Generate. Keep observing consent
+        // throughout the bounded attempt, not just the first 20 seconds.
+        let deadline = Date().addingTimeInterval(240)
+        var acceptedConsent = false
+        while Date() < deadline {
+            if !acceptedConsent && permission.exists {
+                let prompt = permission.label + " " + permission.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
+                let normalized = prompt.lowercased()
+                XCTAssertTrue(normalized.contains("speech") || normalized.contains("giọng nói") || normalized.contains("nhận dạng"), prompt)
+                let allow = permission.buttons.matching(NSPredicate(format: "label == %@ OR label == %@ OR label == %@", "Allow", "OK", "Cho phép")).firstMatch
+                XCTAssertTrue(allow.exists, "Speech authorization prompt has no identified consent action")
+                allow.tap()
+                acceptedConsent = true
+                print("NATIVE_ASR_UI_CONSENT accepted normal system prompt")
+            }
+            if error.exists || open.isEnabled { break }
+            // Avoid tight AX polling; the application runs independently.
             RunLoop.current.run(until: Date().addingTimeInterval(5))
         }
+        if !acceptedConsent { print("NATIVE_ASR_UI_CONSENT no system prompt observed") }
         if error.exists {
             let message = error.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
             print("NATIVE_ASR_UI_NOT_VERIFIED", message)
@@ -523,7 +523,7 @@ final class SpeechConsentUITests: XCTestCase {
             XCTAssertTrue(generate.exists)
             XCTAssertTrue(generate.isEnabled, "Recognition failure must release the import lock")
             XCTAssertFalse(open.isEnabled, "Failed ASR must not fabricate a lesson")
-            let manual = app.buttons["2. Chọn phụ đề tiếng Anh"]
+            let manual = app.buttons["choose-local-english"]
             XCTAssertTrue(manual.exists)
             XCTAssertTrue(manual.isEnabled, "Learner must be able to recover via manual captions")
             return

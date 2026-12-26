@@ -1,5 +1,9 @@
 # LinguaFlow development progress
 
+### 26 Dec — iPhone late speech consent / simulator recovery candidate
+- Run 51989701143 on 0aba2be terminated: portable passed; iPhone host 9/9, offline starter and seeded study passed; Files UI launch timed out (FBS RequestDenied), speech UI failed without result/error. Logs show tap at 19:45:14, media inspection complete 19:45:41, authorization request 19:45:48 UTC, AFTER the original 20-second consent search. No actual ASR output verified. iPad Files/starter passed; later simulator shutdown prevented remaining stages.
+- Retain the state-aware recovery candidate 1ecac96. Extend the real consent UI test to observe the normal system prompt throughout a bounded attempt, not bypass permission; keep mandatory actual result or explicit fallback assertion and use stable manual-caption identifier. This is a test repair, not evidence of ASR success. Both simulators must rerun on the exact new SHA; no main merge until verified. Real devices, live YouTube, automatic EN–VI, signing and submission remain unverified.
+
 Updated: 2026-12-22
 
 ## Simulator state recovery after passing learner stage (2026-12-26 Eastern)
