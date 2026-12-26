@@ -610,9 +610,26 @@ final class FilesImportUITests: XCTestCase {
             let visible = app.descendants(matching: .any).matching(candidates).allElementsBoundByIndex.filter {
                 $0.isHittable && ($0.elementType == .cell || $0.elementType == .button)
             }
-            if let document = visible.first(where: { target.evaluate(with: $0) && $0.identifier != "selected-local-media" }) {
+            if let document = visible.first(where: { $0.elementType == .cell && $0.label.hasPrefix(stem) }) {
+                XCTAssertTrue(document.isEnabled, "Authored file must be enabled in the picker", file: file, line: line)
                 let documentType = document.elementType
-                document.tap()
+                // On the iPhone icon grid the cell midpoint intersects the
+                // filename label, not the file thumbnail. CI saw the enabled
+                // WAV cell remain on screen after that tap, with no callback.
+                // Tap the actual thumbnail when exposed; list mode uses the cell.
+                let icon = document.images.firstMatch
+                let frame = document.frame
+                let iconFrame = icon.exists ? icon.frame : .zero
+                if !iconFrame.isEmpty && frame.contains(iconFrame) {
+                    document.coordinate(withNormalizedOffset: CGVector(
+                        dx: (iconFrame.midX - frame.minX) / frame.width,
+                        dy: (iconFrame.midY - frame.minY) / frame.height
+                    )).tap()
+                    print("NATIVE_FILES_PICKER_THUMBNAIL " + stem)
+                } else {
+                    document.tap()
+                    print("NATIVE_FILES_PICKER_CELL " + stem)
+                }
                 print("NATIVE_FILES_PICKER_TAPPED " + stem)
                 let pickerTarget = NSCompoundPredicate(andPredicateWithSubpredicates: [
                     target, NSPredicate(format: "identifier != %@", "selected-local-media")
@@ -625,15 +642,15 @@ final class FilesImportUITests: XCTestCase {
                                file: file, line: line)
                 return
             }
-            if !tappedFolder, let item = visible.first(where: { folder.evaluate(with: $0) }) {
+            if !tappedFolder, let item = visible.first(where: { ($0.elementType == .cell && $0.label.hasPrefix("LinguaFlow")) || ($0.elementType == .button && $0.label == "LinguaFlow") }) {
                 item.tap(); tappedFolder = true
                 print("NATIVE_FILES_PICKER_FOLDER")
                 deadline = Date().addingTimeInterval(180)
-            } else if !tappedLocation, let item = visible.first(where: { location.evaluate(with: $0) }) {
+            } else if !tappedLocation, let item = visible.first(where: { $0.identifier != "BackButton" && ["On My iPhone", "On My iPad"].contains($0.label) }) {
                 item.tap(); tappedLocation = true
                 print("NATIVE_FILES_PICKER_LOCATION")
                 deadline = Date().addingTimeInterval(180)
-            } else if !tappedBrowse, let item = visible.first(where: { browse.evaluate(with: $0) }) {
+            } else if !tappedBrowse, let item = visible.first(where: { $0.label == "Browse" }) {
                 item.tap(); tappedBrowse = true
                 print("NATIVE_FILES_PICKER_BROWSE")
                 deadline = Date().addingTimeInterval(180)

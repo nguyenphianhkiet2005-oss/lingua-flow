@@ -3,6 +3,11 @@
 **Updated:** 2026-12-22 (mobile storage candidate; verification pending)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Files picker icon-grid and navigation regression (2026-12-25 Eastern)
+
+- Exact 178fb5cf [CI 51870521630](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51870521630): portable contracts passed; both simulator builds, host, offline starter screenshots, seeded learning UI and normal speech consent/recovery passed. Diagnostics confirm iPhone cue index 1 at 2.7198 s, rate 1.0 and iPad cue index 1 at 3.0113 s, rate 1.0. Real ASR failed (iPhone unavailable; iPad timed out); no generated translation verified.
+- Remaining Files failures differ. iPad AX queries took up to 30 seconds and first local sidebar tap occurred at 151.61 s, after the 60 s loop deadline; no document selected. iPhone tapped the enabled WAV cell but picker stayed open without callback: actual cell frame x10 y212 w122 h189.7 has midpoint on filename; thumbnail x29 y216 w84 h84. Continue 15477e4 bounded per-navigation deadline and combined candidate query; target the actual thumbnail where available, exclude navigation back/action menu from folder choices. No app behavior asserted from this hypothesis until CI; still require picker dismiss, selected media, oversize rejection, bilingual detail, seek, save and reopen. Actual source import was previously verified on iPad only. No real hardware/signing/upload, automatic VI, arbitrary live YouTube or Android release verified. Main preserved.
+
 ## iPhone Files selection and playback diagnostics (2026-12-25 Eastern)
 
 - Exact a4f0f253 [CI 51614116082](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51614116082) completed: iPad actual Files path passed; iPhone failed four independent stages. Starter reached paused bilingual cue and repeat but screenshot service timed out; speech test runner failed AX initialization before prompt; seeded autoplay accessibility snapshot showed no active cue after waiting (could have passed cue before AX observed it); actual Files tapped WAV cell but did not observe selected media label. Neither native failure nor screenshot failure is waived.
