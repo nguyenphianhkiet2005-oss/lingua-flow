@@ -2,6 +2,11 @@
 
 Updated: 2026-12-22
 
+## iPhone simulator recovery gate (2026-12-26 Eastern)
+
+- Exact 73660e09 CI 51954140623 finished: portable and iPad passed. iPhone [job 160632720738](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51954140623/job/160632720738) passed unsigned device Release build, seven host tests, actual Files import, offline starter and first seeded learning test. SpringBoard crashed launching the translation correction test, subsequent accessibility server and orientation failed, and recovery stalled at Waiting on System App for over 16 minutes before job cancellation; consent did not run. No exact two-device pass; retain main d11f7b38.
+- Candidate includes previous speech recovery messages (b5b9822b), plus bounded simulator boot (90s command, 300s bootstatus) and shutdown (90s); timeout preserves failed stage and marks later checks not run, never converts infrastructure failures into passes. Local Python stage self-test 4/4 passed; native CI pending. No real-device, ASR output, automatic translation, live YouTube, signing or release claim.
+
 ## Speech service interruption diagnostic (2026-12-26 Eastern)
 
 - Exact 73660e09 [CI 51954140623](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51954140623): portable and [iPad](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51954140623/job/160632720732) PASS, iPhone still processing. iPad host export timeout / late cleanup passed 0.162 s, Files and starter contrast passed; real ASR on original clip: metadata 0.732s, normal permission result 3, supportsOnDevice=true, available=true, export 1.851s, recognition started at 14:03:51.396 UTC and returned kAFAssistantErrorDomain 1107 after 32.780s. Apple documents 1107 as interrupted speech process (https://developer.apple.com/documentation/speech/sfspeechrecognitiontask/error); not evidence of invalid audio, permissions or export failure. No recognition result, no automatic translation; device language availability unsupported.

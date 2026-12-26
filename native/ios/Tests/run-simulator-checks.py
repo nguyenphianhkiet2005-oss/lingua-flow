@@ -19,13 +19,13 @@ def run_stages(stages, recover, run_log=print):
     for index, (name, action) in enumerate(stages):
         try:
             action()
-        except subprocess.CalledProcessError as error:
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
             run_log(f"NATIVE_STAGE_FAILED {name}: {error}")
             failures.append(name)
             if index + 1 < len(stages):
                 try:
                     recover()
-                except subprocess.CalledProcessError as recovery_error:
+                except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as recovery_error:
                     run_log(f"NATIVE_SIMULATOR_RECOVERY_FAILED: {recovery_error}")
                     failures.append("simulator recovery")
                     failures.extend(f"{remaining} (not run)" for remaining, _ in stages[index + 1:])
@@ -49,18 +49,18 @@ def main():
     result = "/tmp/lf-starter-" + family + ".xcresult"
     attachments = "/tmp/lf-starter-attachments-" + family
 
-    def run(*args, check=True):
-        return subprocess.run(args, check=check)
+    def run(*args, check=True, timeout=None):
+        return subprocess.run(args, check=check, timeout=timeout)
 
-    def sim(*args, check=True):
-        return run("xcrun", "simctl", args[0], udid, *args[1:], check=check)
+    def sim(*args, check=True, timeout=None):
+        return run("xcrun", "simctl", args[0], udid, *args[1:], check=check, timeout=timeout)
 
     def boot():
-        sim("boot")
-        sim("bootstatus", "-b")
+        sim("boot", timeout=90)
+        sim("bootstatus", "-b", timeout=300)
 
     def recover():
-        sim("shutdown")
+        sim("shutdown", timeout=90)
         boot()
 
     def fresh():
@@ -171,7 +171,10 @@ def main():
         if failures:
             raise SystemExit("Native simulator failures: " + ", ".join(failures))
     finally:
-        sim("shutdown", check=False)
+        try:
+            sim("shutdown", check=False, timeout=90)
+        except subprocess.TimeoutExpired:
+            print("NATIVE_SIMULATOR_SHUTDOWN_TIMEOUT", flush=True)
 
 
 class StageTests(unittest.TestCase):
@@ -200,6 +203,17 @@ class StageTests(unittest.TestCase):
         ], fail, lambda _: None)
         self.assertEqual(failures, ["host", "simulator recovery",
                                     "starter (not run)", "consent (not run)"])
+
+    def test_boot_timeout_records_unrun_checks(self):
+        def fail():
+            raise subprocess.CalledProcessError(65, ["xcodebuild"])
+
+        def stalled_boot():
+            raise subprocess.TimeoutExpired(["simctl", "bootstatus"], 300)
+
+        self.assertEqual(run_stages([
+            ("seeded", fail), ("consent", lambda: self.fail("must not run")),
+        ], stalled_boot, lambda _: None), ["seeded", "simulator recovery", "consent (not run)"])
 
     def test_success_does_not_recover(self):
         events = []
