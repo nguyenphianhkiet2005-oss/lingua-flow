@@ -10,6 +10,7 @@ import plistlib
 import tempfile
 
 MARKER = b"--lf-ui-asr-original"
+DIAGNOSTIC_MARKERS = (b"--lf-ui-diagnostics", b"org.linguaflow.candidate.diagnostics")
 
 
 def verify(bundle: pathlib.Path, mode: str) -> pathlib.Path:
@@ -28,14 +29,21 @@ def verify(bundle: pathlib.Path, mode: str) -> pathlib.Path:
         data = code.read_bytes() if code != executable else main
         if MARKER not in data:
             raise ValueError(f"Debug speech fixture selector missing in {code.name}")
+        for marker in DIAGNOSTIC_MARKERS:
+            if marker not in data:
+                raise ValueError(f"Debug fixture diagnostic marker missing in {code.name}: {marker!r}")
         return code
     if mode != "release":
         raise ValueError("Unknown verification mode")
     if MARKER in main:
         raise ValueError("Debug-only launch selector leaked into Release executable")
+    if any(marker in main for marker in DIAGNOSTIC_MARKERS):
+        raise ValueError("Debug-only diagnostic marker leaked into Release executable")
     if companion.exists():
         if MARKER in companion.read_bytes():
             raise ValueError("Debug-only launch selector leaked into Release companion")
+        if any(marker in companion.read_bytes() for marker in DIAGNOSTIC_MARKERS):
+            raise ValueError("Debug-only diagnostic marker leaked into Release companion")
         raise ValueError("Unexpected Debug companion in Release bundle")
     return executable
 
@@ -60,6 +68,8 @@ def self_test() -> None:
         exe.write_bytes(b"stub")
         reject("debug", "selector missing in Test")
         exe.write_bytes(b"code:" + MARKER)
+        reject("debug", "diagnostic marker missing in Test")
+        exe.write_bytes(b"code:" + MARKER + b"\x00".join(DIAGNOSTIC_MARKERS))
         assert verify(bundle, "debug") == exe
         reject("release", "leaked into Release executable")
         # A marker left in the stub cannot satisfy a split Debug build.
@@ -67,13 +77,22 @@ def self_test() -> None:
         reject("debug", "selector missing in Test.debug.dylib")
         exe.write_bytes(b"stub")
         dylib.write_bytes(b"code:" + MARKER)
+        reject("debug", "diagnostic marker missing in Test.debug.dylib")
+        dylib.write_bytes(b"code:" + MARKER + b"\x00".join(DIAGNOSTIC_MARKERS))
         assert verify(bundle, "debug") == dylib
         reject("release", "leaked into Release companion")
+        for marker in DIAGNOSTIC_MARKERS:
+            dylib.write_bytes(b"code:" + marker)
+            reject("release", "diagnostic marker leaked into Release companion")
         dylib.write_bytes(b"wrong code")
         reject("release", "Unexpected Debug companion")
         dylib.unlink()
+        for marker in DIAGNOSTIC_MARKERS:
+            exe.write_bytes(b"code:" + marker)
+            reject("release", "diagnostic marker leaked into Release executable")
+        exe.write_bytes(b"release")
         assert verify(bundle, "release") == exe
-        print("Speech selector layout cases passed (synthetic byte fixtures, not native build)")
+        print("Speech and opt-in diagnostic selector layout cases passed (synthetic byte fixtures, not native build)")
 
 
 if __name__ == "__main__":
