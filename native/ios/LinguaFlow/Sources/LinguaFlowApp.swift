@@ -70,6 +70,54 @@ private func inspectLocalMedia(_ asset: AVURLAsset) async throws -> Double {
     }
 }
 
+// Local audio containers can be inspected via the audio decoder instead of
+// asking the AVAsset playback service for metadata. This also validates that
+// samples can actually be decoded. Video and other containers retain the
+// AVAsset playability check. No network input or synthetic duration.
+private func decodedLocalAudioDuration(_ url: URL) throws -> Double {
+    guard url.isFileURL else { throw ImportError.invalidMedia }
+    do {
+        let file = try AVAudioFile(forReading: url)
+        let format = file.processingFormat
+        let frames = file.length
+        guard frames > 0, format.sampleRate.isFinite, format.sampleRate > 0,
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 1) else {
+            throw ImportError.invalidMedia
+        }
+        try file.read(into: buffer, frameCount: 1)
+        guard buffer.frameLength == 1 else { throw ImportError.invalidMedia }
+        file.framePosition = frames - 1
+        buffer.frameLength = 0
+        try file.read(into: buffer, frameCount: 1)
+        guard buffer.frameLength == 1 else { throw ImportError.invalidMedia }
+        let duration = Double(frames) / format.sampleRate
+        guard duration.isFinite, duration > 0 else { throw ImportError.invalidMedia }
+        return duration
+    } catch {
+        throw ImportError.invalidMedia
+    }
+}
+
+@MainActor
+func inspectImportedMedia(_ url: URL) async throws -> Double {
+    guard url.isFileURL else { throw ImportError.invalidMedia }
+    if ["wav", "wave", "aif", "aiff", "caf"].contains(url.pathExtension.lowercased()) {
+        #if DEBUG
+        nativeFixtureDiagnostic("media inspection: local audio decoder start")
+        #endif
+        let duration = try await MediaInspectionDeadline().inspect(cancel: {}) {
+            try await Task.detached(priority: .userInitiated) {
+                try decodedLocalAudioDuration(url)
+            }.value
+        }
+        #if DEBUG
+        nativeFixtureDiagnostic("media inspection: local audio decoder ready")
+        #endif
+        return duration
+    }
+    return try await inspectLocalMedia(AVURLAsset(url: url))
+}
+
 @main
 struct LinguaFlowApp: App {
     var body: some Scene { WindowGroup { StudyView() } }
@@ -232,8 +280,7 @@ final class StudyModel: ObservableObject {
         guard !english.isEmpty, vietnamese.isEmpty || CaptionParser.aligned(english, vietnamese) else { throw ImportError.misaligned }
         let accessing = media.startAccessingSecurityScopedResource()
         defer { if accessing { media.stopAccessingSecurityScopedResource() } }
-        let asset = AVURLAsset(url: media)
-        let duration = try await inspectLocalMedia(asset)
+        let duration = try await inspectImportedMedia(media)
         guard english.allSatisfy({ $0.end <= duration + 0.25 }),
               vietnamese.allSatisfy({ $0.end <= duration + 0.25 }) else { throw ImportError.captionBeyondMedia }
         let name = UUID().uuidString + "." + media.pathExtension

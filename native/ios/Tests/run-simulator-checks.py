@@ -55,13 +55,15 @@ def main():
     def sim(*args, check=True, timeout=None):
         return run("xcrun", "simctl", args[0], udid, *args[1:], check=check, timeout=timeout)
 
-    def boot():
+    def boot(status_timeout=600):
+        # Initial boot can complete just at the former 300s wall deadline on a
+        # slow hosted runner. Recovery remains bounded at 300s.
         sim("boot", timeout=90)
-        sim("bootstatus", "-b", timeout=300)
+        sim("bootstatus", "-b", timeout=status_timeout)
 
     def recover():
         sim("shutdown", timeout=90)
-        boot()
+        boot(status_timeout=300)
 
     def fresh():
         # Only the disposable simulator's CI app is removed.

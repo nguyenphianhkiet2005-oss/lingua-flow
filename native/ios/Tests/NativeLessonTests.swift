@@ -6,6 +6,22 @@ import Speech
 
 final class NativeLessonTests: XCTestCase {
     @MainActor
+    func testLocalAudioDecoderInspectsRealFramesAndRejectsDisguisedText() async throws {
+        let bundle = Bundle(for: Self.self)
+        let media = try XCTUnwrap(bundle.url(forResource: "original", withExtension: "wav", subdirectory: "GeneratedFixture"))
+        let decoded = try await inspectImportedMedia(media)
+        let expected = try await AVURLAsset(url: media).load(.duration).seconds
+        XCTAssertEqual(decoded, expected, accuracy: 0.02)
+        let invalid = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".wav")
+        defer { try? FileManager.default.removeItem(at: invalid) }
+        try Data("Not an audio container".utf8).write(to: invalid)
+        do {
+            _ = try await inspectImportedMedia(invalid)
+            XCTFail("A .wav extension must not stand in for actual decodable audio")
+        } catch ImportError.invalidMedia {}
+    }
+
+    @MainActor
     func testSpeechExportTimeoutCancelsAndCleansLateResult() async throws {
         var cancelled = 0
         var cleaned = 0

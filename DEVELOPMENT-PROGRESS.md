@@ -2,6 +2,11 @@
 
 Updated: 2026-12-22
 
+## Local audio import metadata candidate (2026-12-26 Eastern)
+
+- Exact a3555c9 [CI 51967995747](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51967995747): portable and unsigned simulator/device builds passed; iPad host 7/7 passed. Actual Files picker selected local WAV and both authored subtitle tracks, rejected oversized input, but opening the lesson hit the 45s metadata deadline. Debug trace shows AVAsset.isPlayable began but never returned, despite app-owned temp copy. Recovery timed out; subsequent UI/ASR stages not run. iPhone build passed, initial simulator boot reached terminal status just as 300s wall deadline expired; no learner test ran. No merge; main d11f7b38 unchanged.
+- Candidate checks local WAV/AIFF/CAF through actual AVAudioFile decoding (read first and last frames, derive duration from frame count and sample rate), bounded off main; other containers keep the AVAsset path. No fake duration or caption success; actual playback remains a separate gate. Add real fixture duration and disguised-text format regression. Initial boot allowance 600s; recovery remains 300s and failures remain failures. Native tests pending on exact commit; no ASR, automatic translation, hardware or release claim.
+
 ## iPhone simulator recovery gate (2026-12-26 Eastern)
 
 - Exact 73660e09 CI 51954140623 finished: portable and iPad passed. iPhone [job 160632720738](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51954140623/job/160632720738) passed unsigned device Release build, seven host tests, actual Files import, offline starter and first seeded learning test. SpringBoard crashed launching the translation correction test, subsequent accessibility server and orientation failed, and recovery stalled at Waiting on System App for over 16 minutes before job cancellation; consent did not run. No exact two-device pass; retain main d11f7b38.
