@@ -544,13 +544,18 @@ final class FilesImportUITests: XCTestCase {
         reveal(english, in: scroll)
         english.tap()
         chooseFile("LF-import-English", in: app)
-        XCTAssertTrue(open.waitForExistence(timeout: 15))
-        XCTAssertTrue(open.isEnabled)
+        // Existence alone is insufficient: these controls exist before import.
+        let selectedEN = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "✓ Phụ đề Anh"), object: english)
+        XCTAssertEqual(XCTWaiter.wait(for: [selectedEN], timeout: 30), .completed)
+        XCTAssertTrue(open.isEnabled, "A successful English import must enable opening the lesson")
+        XCTAssertTrue(vietnamese.isEnabled, "A successful English import must enable adding Vietnamese")
+        print("NATIVE_FILES_ENGLISH_LABEL confirmed after actual picker selection")
         reveal(vietnamese, in: scroll)
         vietnamese.tap()
         chooseFile("LF-import-Vietnamese", in: app)
         let selectedVI = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "✓ Phụ đề Việt"), object: vietnamese)
-        XCTAssertEqual(XCTWaiter.wait(for: [selectedVI], timeout: 20), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [selectedVI], timeout: 30), .completed)
+        print("NATIVE_FILES_VIETNAMESE_LABEL confirmed after actual picker selection")
         reveal(open, in: scroll)
         open.tap()
         let transcript = app.scrollViews["lesson-transcript"]
@@ -636,12 +641,24 @@ final class FilesImportUITests: XCTestCase {
                 let pickerTarget = NSCompoundPredicate(andPredicateWithSubpredicates: [
                     target, NSPredicate(format: "identifier != %@", "selected-local-media")
                 ])
-                let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                    !app.descendants(matching: documentType).matching(pickerTarget).firstMatch.exists
-                }, object: nil)
-                XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 30), .completed,
-                               "Picker did not dismiss after selection. UI: " + app.debugDescription,
-                               file: file, line: line)
+                // On iPhone CI 51896492789 the English picker callback arrived
+                // 33 seconds after the tap returned, during the failing assertion's
+                // hierarchy dump. The disappearing sheet still exposed stale cells.
+                // Allow a bounded transition and space out AX snapshots; do not
+                // re-tap, dismiss manually, or substitute a fixture import.
+                let pickedAt = ProcessInfo.processInfo.systemUptime
+                let dismissDeadline = pickedAt + 90
+                let pickerCell = app.descendants(matching: documentType).matching(pickerTarget).firstMatch
+                RunLoop.current.run(until: Date().addingTimeInterval(5))
+                while ProcessInfo.processInfo.systemUptime < dismissDeadline {
+                    if !pickerCell.exists {
+                        print("NATIVE_FILES_PICKER_DISMISSED \(stem) seconds=\(ProcessInfo.processInfo.systemUptime - pickedAt)")
+                        return
+                    }
+                    RunLoop.current.run(until: Date().addingTimeInterval(3))
+                }
+                XCTFail("Picker did not dismiss after selection within 90 seconds. UI: " + app.debugDescription,
+                        file: file, line: line)
                 return
             }
             if !tappedFolder && reachable(folder) {

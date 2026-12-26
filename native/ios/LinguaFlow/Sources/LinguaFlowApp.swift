@@ -540,6 +540,11 @@ struct StudyView: View {
                         else if let mediaName = attachToMedia {
                             try model.addProvidedTranslation(mediaName: mediaName, cues: cues)
                         }
+                        #if DEBUG
+                        if kind == 1 || kind == 2 {
+                            nativeFixtureDiagnostic("caption draft committed kind=\(kind) count=\(cues.count) securityScope=\(allowed)")
+                        }
+                        #endif
                     }
                 } catch {
                     #if DEBUG
