@@ -282,4 +282,20 @@ for invalid in [RecognizedWord(text: "bad", start: .nan, duration: 1),
 do { _ = try SpeechCaptions.cues([RecognizedWord(text: "Hi", start: 0, duration: 1)], mediaDuration: 61); fatalError("Oversize speech accepted") }
 catch SpeechCaptionError.invalidDuration {}
 precondition(SpeechCaptionError.recognitionFailed.localizedDescription == "Không thể nhận dạng tiếng Anh trên thiết bị. Hãy thử lại hoặc nhập phụ đề SRT/VTT.")
-print("Speech final-segment grouping / timing rejection and localized recognition failure passed (authored segments only)")
+// Real iPad simulator returned 1107 after consent and export. Contract-only
+// cases below verify recovery text, not that the provider can transcribe.
+for (domain, code, expected) in [
+    ("kAFAssistantErrorDomain", 1107, "gián đoạn"),
+    ("kAFAssistantErrorDomain", 1101, "gián đoạn"),
+    ("kAFAssistantErrorDomain", 1110, "Không nhận được lời nói"),
+    ("kAFAssistantErrorDomain", 1700, "chưa cấp quyền"),
+    ("kLSRErrorDomain", 102, "chưa có dữ liệu"),
+    ("kLSRErrorDomain", 201, "Cài đặt hệ thống"),
+    ("unrelated", 1107, "Không thể nhận dạng")
+] {
+    let provider = NSError(domain: domain, code: code, userInfo: [NSLocalizedDescriptionKey: "PRIVATE_SOURCE_PATH"])
+    let message = SpeechCaptionError.providerFailure(provider).localizedDescription
+    precondition(message.contains(expected) && message.contains("SRT/VTT"))
+    precondition(!message.contains(domain) && !message.contains("PRIVATE_SOURCE_PATH"))
+}
+print("Speech final-segment grouping / timing rejection and localized provider recovery passed (authored segments and simulated codes only)")

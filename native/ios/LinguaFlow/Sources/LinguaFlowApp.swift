@@ -526,11 +526,11 @@ private final class LocalSpeechOperation {
                 Task { @MainActor in
                     guard self.continuation != nil else { return }
                     if let error {
-                        #if DEBUG
                         let diagnostic = error as NSError
+                        #if DEBUG
                         nativeFixtureDiagnostic("speech: provider error \(diagnostic.domain) \(diagnostic.code)")
                         #endif
-                        self.finish(.failure(SpeechCaptionError.recognitionFailed))
+                        self.finish(.failure(SpeechCaptionError.providerFailure(diagnostic)))
                     }
                     else if let result, result.isFinal {
                         #if DEBUG

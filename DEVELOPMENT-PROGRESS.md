@@ -2,6 +2,11 @@
 
 Updated: 2026-12-22
 
+## Speech service interruption diagnostic (2026-12-26 Eastern)
+
+- Exact 73660e09 [CI 51954140623](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51954140623): portable and [iPad](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51954140623/job/160632720732) PASS, iPhone still processing. iPad host export timeout / late cleanup passed 0.162 s, Files and starter contrast passed; real ASR on original clip: metadata 0.732s, normal permission result 3, supportsOnDevice=true, available=true, export 1.851s, recognition started at 14:03:51.396 UTC and returned kAFAssistantErrorDomain 1107 after 32.780s. Apple documents 1107 as interrupted speech process (https://developer.apple.com/documentation/speech/sfspeechrecognitiontask/error); not evidence of invalid audio, permissions or export failure. No recognition result, no automatic translation; device language availability unsupported.
+- Candidate uses documented domain/code-specific Vietnamese recovery messages (including service interruption, no speech, missing assets, permission, disabled dictation), unknown code generic, SRT/VTT always available. No auto retry/cloud fallback; no private provider error text. New portable contract cases test recovery and domain specificity; native provider success remains unverified. Candidate staged without changing refs while iPhone CI is active; test after previous exact run terminal. Hardware verification is needed to distinguish simulator limitation from device behavior.
+
 ## Speech provider and export deadline candidate (2026-12-26 Eastern)
 
 - Main d11f7b38 docs-only after exact ee2ac692 native CI; both Vercel status contexts SUCCESS. Prior simulator host translation probes reported EN–VI unsupported on both families (no installed model, no actual translation). Normal ASR consent succeeded but provider returned only localized fallback; earlier app stdout stage prints were absent from UI job logs, so exact failing stage was not established.

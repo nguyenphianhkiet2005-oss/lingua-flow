@@ -259,6 +259,21 @@ struct RecognizedWord {
 }
 enum SpeechCaptionError: LocalizedError {
     case unavailable, denied, authorizationTimedOut, invalidDuration, invalidTiming, audioPreparationTimedOut, timedOut, recognitionFailed
+    case serviceInterrupted, assetsMissing, dictationDisabled, noSpeech
+
+    // Apple documents these domain/code pairs; unfamiliar errors stay generic.
+    // Never surface raw provider messages (they may contain private information).
+    // https://developer.apple.com/documentation/speech/sfspeechrecognitiontask/error
+    static func providerFailure(_ error: NSError) -> SpeechCaptionError {
+        switch (error.domain, error.code) {
+        case ("kAFAssistantErrorDomain", 1101), ("kAFAssistantErrorDomain", 1107): return .serviceInterrupted
+        case ("kAFAssistantErrorDomain", 1110): return .noSpeech
+        case ("kAFAssistantErrorDomain", 1700): return .denied
+        case ("kLSRErrorDomain", 102): return .assetsMissing
+        case ("kLSRErrorDomain", 201): return .dictationDisabled
+        default: return .recognitionFailed
+        }
+    }
     var errorDescription: String? {
         switch self {
         case .unavailable: return "Nhận dạng tiếng Anh tại chỗ chưa khả dụng. Hãy nhập SRT/VTT."
@@ -269,6 +284,10 @@ enum SpeechCaptionError: LocalizedError {
         case .invalidTiming: return "Không nhận được lời nói có mốc thời gian đáng tin cậy. Hãy nhập SRT/VTT."
         case .timedOut: return "Nhận dạng quá lâu. Hãy thử lại hoặc nhập SRT/VTT."
         case .recognitionFailed: return "Không thể nhận dạng tiếng Anh trên thiết bị. Hãy thử lại hoặc nhập phụ đề SRT/VTT."
+        case .serviceInterrupted: return "Dịch vụ nhận dạng trên thiết bị bị gián đoạn. Hãy thử lại hoặc nhập SRT/VTT."
+        case .assetsMissing: return "Thiết bị chưa có dữ liệu nhận dạng tiếng Anh tại chỗ. Hãy nhập SRT/VTT hoặc thử lại khi thiết bị hỗ trợ."
+        case .dictationDisabled: return "Nhận dạng giọng nói chưa khả dụng trong Cài đặt hệ thống. Bạn có thể nhập SRT/VTT."
+        case .noSpeech: return "Không nhận được lời nói tiếng Anh. Hãy chọn tệp có giọng nói rõ hơn hoặc nhập SRT/VTT."
         }
     }
 }
