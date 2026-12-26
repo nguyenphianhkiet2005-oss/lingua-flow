@@ -6,6 +6,30 @@ import Speech
 
 final class NativeLessonTests: XCTestCase {
     @MainActor
+    func testSpeechExportTimeoutCancelsAndCleansLateResult() async throws {
+        var cancelled = 0
+        var cleaned = 0
+        try await SpeechAudioExportDeadline().run(nanoseconds: 1_000_000_000,
+            cancel: { cancelled += 1 }, cleanupLate: { cleaned += 1 },
+            start: { $0(.success(())) })
+        XCTAssertEqual(cancelled, 0)
+        XCTAssertEqual(cleaned, 0)
+        var late: ((Result<Void, Error>) -> Void)?
+        do {
+            try await SpeechAudioExportDeadline().run(nanoseconds: 100_000_000,
+                cancel: { cancelled += 1 }, cleanupLate: { cleaned += 1 },
+                start: { late = $0 })
+            XCTFail("Export must not block the learner indefinitely")
+        } catch SpeechCaptionError.audioPreparationTimedOut {}
+        XCTAssertEqual(cancelled, 1)
+        XCTAssertEqual(cleaned, 0)
+        let callback = try XCTUnwrap(late)
+        callback(.success(()))
+        try await waitUntil("late temporary export cleaned") { cleaned == 1 }
+        XCTAssertEqual(cancelled, 1)
+    }
+
+    @MainActor
     func testMediaInspectionReturnsOrTimesOutIgnoringLateResult() async throws {
         var cancellations = 0
         let value = try await MediaInspectionDeadline().inspect(nanoseconds: 1_000_000_000,

@@ -2,6 +2,11 @@
 
 Updated: 2026-12-22
 
+## Speech provider and export deadline candidate (2026-12-26 Eastern)
+
+- Main d11f7b38 docs-only after exact ee2ac692 native CI; both Vercel status contexts SUCCESS. Prior simulator host translation probes reported EN–VI unsupported on both families (no installed model, no actual translation). Normal ASR consent succeeded but provider returned only localized fallback; earlier app stdout stage prints were absent from UI job logs, so exact failing stage was not established.
+- Candidate bounds ASR local metadata and audio export (45/30s) before existing permission/recognition deadlines, keeps on-device-only recognition, cancels export on timeout and cleans late temporary output. User receives SRT/VTT recovery, source lesson is not synthesized. Opt-in Debug OSLog traces availability/authorization, metadata/export/recognition stages, system error domain/code or timeout, never source text/path. UI runner collects only that diagnostic subsystem at normal consent stage; no TCC edits. New host test covers export success, no callback, timeout and late cleanup. Local Python runner self-test 3/3 and py_compile passed; Swift/Xcode not available locally. Real ASR and any alternative model remain unverified; do not interpret diagnostic/fixture passing as recognition success. Native CI required.
+
 ## Native import deadline and contrast gate integrated (2026-12-26 Eastern)
 
 - Exact ee2ac692 [CI 51934346701](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51934346701) completed SUCCESS: portable contracts, [iPad](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51934346701/job/160570610905) and [iPhone](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51934346701/job/160570610914). Fast-forwarded main from 2b166045 to ee2ac692 after exact-head success; no desktop source changes. Vercel contexts were pending at integration; no web deployment claim.

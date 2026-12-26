@@ -474,7 +474,7 @@ final class SpeechConsentUITests: XCTestCase {
         let app = XCUIApplication()
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         XCUIDevice.shared.orientation = .portrait
-        app.launchArguments = ["--lf-ui-asr-original"]
+        app.launchArguments = ["--lf-ui-asr-original", "--lf-ui-diagnostics"]
         app.launch()
         let scroll = app.scrollViews["local-import-scroll"]
         XCTAssertTrue(scroll.waitForExistence(timeout: 15), "Expected fresh local-import page")
@@ -503,7 +503,7 @@ final class SpeechConsentUITests: XCTestCase {
             print("NATIVE_ASR_UI_CONSENT no system prompt observed")
         }
         let error = app.alerts["LinguaFlow"]
-        let deadline = Date().addingTimeInterval(110)
+        let deadline = Date().addingTimeInterval(155)
         // Recognition has a bounded 60-second timeout (authorization has its own
         // bound). Do not continuously request accessibility snapshots while
         // the speech service is busy: on the iPad simulator those queries timed

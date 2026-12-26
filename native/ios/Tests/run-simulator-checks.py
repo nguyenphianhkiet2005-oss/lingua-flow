@@ -147,7 +147,11 @@ def main():
     def consent():
         fresh()
         # Normal system permission UI only; never edit TCC or grant permission.
-        run(*command, "-only-testing:NativeLessonUITests/SpeechConsentUITests", "test")
+        try:
+            run(*command, "-only-testing:NativeLessonUITests/SpeechConsentUITests", "test")
+        finally:
+            sim("spawn", "log", "show", "--last", "20m", "--style", "compact",
+                "--predicate", 'subsystem == "org.linguaflow.candidate.diagnostics"', check=False)
 
     print("SIMULATOR SMOKE", device["name"], udid, flush=True)
     try:

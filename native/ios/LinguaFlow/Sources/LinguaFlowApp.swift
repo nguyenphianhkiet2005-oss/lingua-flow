@@ -268,23 +268,38 @@ final class StudyModel: ObservableObject {
         defer { importing = false }
         let asset = AVURLAsset(url: media)
         #if DEBUG
-        print("NATIVE_ASR_STAGE local media inspection")
+        nativeFixtureDiagnostic("speech: media inspection start")
         #endif
-        let duration = (try await asset.load(.duration)).seconds
+        let duration: Double
+        do {
+            duration = try await MediaInspectionDeadline().inspect(cancel: { asset.cancelLoading() }) {
+                try await asset.load(.duration).seconds
+            }
+        } catch ImportError.mediaInspectionTimedOut {
+            throw SpeechCaptionError.audioPreparationTimedOut
+        } catch {
+            throw SpeechCaptionError.unavailable
+        }
+        #if DEBUG
+        nativeFixtureDiagnostic("speech: media inspection complete")
+        #endif
         guard duration.isFinite, duration > 0, duration <= 60 else { throw SpeechCaptionError.invalidDuration }
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US")),
               recognizer.supportsOnDeviceRecognition else { throw SpeechCaptionError.unavailable }
         #if DEBUG
-        print("NATIVE_ASR_STAGE requesting authorization")
+        nativeFixtureDiagnostic("speech: authorization request")
         #endif
         let authorization = try await SpeechAuthorizationDeadline().request(
             current: SFSpeechRecognizer.authorizationStatus(),
             start: { completion in SFSpeechRecognizer.requestAuthorization(completion) }
         )
         #if DEBUG
-        print("NATIVE_ASR_STAGE authorization returned", authorization.rawValue)
+        nativeFixtureDiagnostic("speech: authorization result \(authorization.rawValue)")
         #endif
         guard authorization == .authorized else { throw SpeechCaptionError.denied }
+        #if DEBUG
+        nativeFixtureDiagnostic("speech: local capability \(recognizer.supportsOnDeviceRecognition) available \(recognizer.isAvailable)")
+        #endif
         guard recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else { throw SpeechCaptionError.unavailable }
         // Export only the selected local file's audio to a disposable app-owned URL.
         let audio = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
@@ -295,18 +310,26 @@ final class StudyModel: ObservableObject {
         exporter.outputURL = audio
         exporter.outputFileType = .m4a
         #if DEBUG
-        print("NATIVE_ASR_STAGE local audio export")
+        nativeFixtureDiagnostic("speech: audio export start")
         #endif
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            exporter.exportAsynchronously { continuation.resume() }
-        }
-        guard exporter.status == .completed else { throw exporter.error ?? SpeechCaptionError.unavailable }
+        try await SpeechAudioExportDeadline().run(
+            cancel: { exporter.cancelExport() },
+            cleanupLate: { try? FileManager.default.removeItem(at: audio) },
+            start: { completion in
+                exporter.exportAsynchronously {
+                    completion(exporter.status == .completed ? .success(()) : .failure(SpeechCaptionError.unavailable))
+                }
+            }
+        )
+        #if DEBUG
+        nativeFixtureDiagnostic("speech: audio export complete")
+        #endif
         let request = SFSpeechURLRecognitionRequest(url: audio)
         request.requiresOnDeviceRecognition = true
         request.shouldReportPartialResults = false
         guard recognizer.supportsOnDeviceRecognition else { throw SpeechCaptionError.unavailable }
         #if DEBUG
-        print("NATIVE_ASR_STAGE recognition")
+        nativeFixtureDiagnostic("speech: recognition start")
         #endif
         let words = try await LocalSpeechOperation().recognize(recognizer: recognizer, request: request)
         return try SpeechCaptions.cues(words, mediaDuration: duration)
@@ -448,6 +471,48 @@ final class SpeechAuthorizationDeadline {
     }
 }
 
+// An export callback might never arrive. Resolve the caller once, cancel on
+// timeout, and remove a late output only for the timed-out operation.
+@MainActor
+final class SpeechAudioExportDeadline {
+    private var continuation: CheckedContinuation<Void, Error>?
+    private var timeout: Task<Void, Never>?
+    private var timedOut = false
+
+    func run(nanoseconds: UInt64 = 30_000_000_000,
+             cancel: @escaping () -> Void,
+             cleanupLate: @escaping () -> Void,
+             start: (@escaping (Result<Void, Error>) -> Void) -> Void) async throws {
+        try await withCheckedThrowingContinuation { continuation in
+            self.continuation = continuation
+            timeout = Task {
+                try? await Task.sleep(nanoseconds: nanoseconds)
+                guard !Task.isCancelled else { return }
+                self.timedOut = true
+                #if DEBUG
+                nativeFixtureDiagnostic("speech: audio export deadline")
+                #endif
+                self.finish(.failure(SpeechCaptionError.audioPreparationTimedOut))
+                cancel()
+            }
+            start { result in
+                Task { @MainActor in
+                    if self.timedOut { cleanupLate() }
+                    else { self.finish(result) }
+                }
+            }
+        }
+    }
+
+    private func finish(_ result: Result<Void, Error>) {
+        guard let continuation else { return }
+        self.continuation = nil
+        timeout?.cancel()
+        timeout = nil
+        continuation.resume(with: result)
+    }
+}
+
 // Resolve completion only once; errors and timeout cannot publish partial cues.
 @MainActor
 private final class LocalSpeechOperation {
@@ -459,14 +524,18 @@ private final class LocalSpeechOperation {
             self.continuation = continuation
             recognition = recognizer.recognitionTask(with: request) { result, error in
                 Task { @MainActor in
+                    guard self.continuation != nil else { return }
                     if let error {
                         #if DEBUG
                         let diagnostic = error as NSError
-                        print("NATIVE_ASR_PROVIDER_ERROR", diagnostic.domain, diagnostic.code)
+                        nativeFixtureDiagnostic("speech: provider error \(diagnostic.domain) \(diagnostic.code)")
                         #endif
                         self.finish(.failure(SpeechCaptionError.recognitionFailed))
                     }
                     else if let result, result.isFinal {
+                        #if DEBUG
+                        nativeFixtureDiagnostic("speech: final result received")
+                        #endif
                         let words = result.bestTranscription.segments.map {
                             RecognizedWord(text: $0.substring, start: $0.timestamp, duration: $0.duration)
                         }
@@ -476,7 +545,12 @@ private final class LocalSpeechOperation {
             }
             timeout = Task {
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
-                if !Task.isCancelled { self.finish(.failure(SpeechCaptionError.timedOut)) }
+                if !Task.isCancelled {
+                    #if DEBUG
+                    nativeFixtureDiagnostic("speech: recognition deadline")
+                    #endif
+                    self.finish(.failure(SpeechCaptionError.timedOut))
+                }
             }
         }
     }
