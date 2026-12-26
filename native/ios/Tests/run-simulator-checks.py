@@ -11,6 +11,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import time
 import unittest
 
 
@@ -66,6 +67,25 @@ def device_state(device_list, udid):
     return matches[0]["state"]
 
 
+def query_device_state(udid, check_output=subprocess.check_output, pause=time.sleep):
+    """A read-only CoreSimulator query can stall while SpringBoard warms up.
+
+    Retry only the observed subprocess timeout, with a strict total bound.
+    Never infer Booted from bootstatus alone or retry a failed learner test.
+    """
+    command = ["xcrun", "simctl", "list", "devices", "available", "-j"]
+    for attempt, timeout in enumerate((45, 90, 90), start=1):
+        try:
+            output = check_output(command, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            print(f"NATIVE_SIMULATOR_STATE_QUERY_TIMEOUT {attempt}/3", flush=True)
+            if attempt == 3:
+                raise
+            pause(5)
+        else:
+            return device_state(json.loads(output), udid)
+
+
 def ensure_booted(read_state, sim, status_timeout=600):
     state = read_state()
     if state == "Booted":
@@ -116,10 +136,7 @@ def main():
         return run("xcrun", "simctl", args[0], udid, *args[1:], check=check, timeout=timeout)
 
     def read_state():
-        current = json.loads(subprocess.check_output(
-            ["xcrun", "simctl", "list", "devices", "available", "-j"],
-            text=True, timeout=45))
-        return device_state(current, udid)
+        return query_device_state(udid)
 
     def boot():
         ensure_booted(read_state, sim)
@@ -303,6 +320,37 @@ class StageTests(unittest.TestCase):
         self.assertEqual(device_state(listing, "selected"), "Shutdown")
         with self.assertRaises(subprocess.CalledProcessError):
             device_state(listing, "missing")
+
+    def test_state_query_recovers_from_observed_timeout(self):
+        calls, waits = [], []
+        def output(command, **kwargs):
+            calls.append((command, kwargs))
+            if len(calls) == 1:
+                raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+            return json.dumps({"devices": {"runtime": [
+                {"udid": "selected", "isAvailable": True, "state": "Booted"}]}})
+        self.assertEqual(query_device_state("selected", output, waits.append), "Booted")
+        self.assertEqual([kwargs["timeout"] for _, kwargs in calls], [45, 90])
+        self.assertEqual(waits, [5])
+
+    def test_state_query_exhaustion_is_failure(self):
+        calls, waits = [], []
+        def output(command, **kwargs):
+            calls.append(kwargs["timeout"])
+            raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+        with self.assertRaises(subprocess.TimeoutExpired):
+            query_device_state("selected", output, waits.append)
+        self.assertEqual(calls, [45, 90, 90])
+        self.assertEqual(waits, [5, 5])
+
+    def test_state_query_does_not_retry_missing_device_or_nonzero(self):
+        def missing(*args, **kwargs):
+            return '{"devices":{"runtime":[]}}'
+        def nonzero(*args, **kwargs):
+            raise subprocess.CalledProcessError(1, args)
+        for output in (missing, nonzero):
+            with self.assertRaises(subprocess.CalledProcessError):
+                query_device_state("selected", output, lambda _: self.fail("unexpected retry"))
 
     def test_fresh_stage_boots_already_shutdown_simulator(self):
         states = iter(["Shutdown", "Booted"])
