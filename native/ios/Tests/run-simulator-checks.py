@@ -57,6 +57,44 @@ def run_test_command(args, timeout):
             raise subprocess.CalledProcessError(code, args)
 
 
+def device_state(device_list, udid):
+    """Only inspect the selected, available disposable device."""
+    matches = [device for devices in device_list["devices"].values()
+               for device in devices if device.get("udid") == udid and device.get("isAvailable")]
+    if len(matches) != 1 or matches[0].get("state") not in ("Shutdown", "Booted", "Booting"):
+        raise subprocess.CalledProcessError(1, ["unexpected simulator state", udid])
+    return matches[0]["state"]
+
+
+def ensure_booted(read_state, sim, status_timeout=600):
+    state = read_state()
+    if state == "Booted":
+        return
+    if state == "Shutdown":
+        print("NATIVE_SIMULATOR_START_FROM_SHUTDOWN", flush=True)
+        sim("boot", timeout=90)
+    elif state != "Booting":
+        raise subprocess.CalledProcessError(1, ["unexpected simulator state", state])
+    sim("bootstatus", "-b", timeout=status_timeout)
+    if read_state() != "Booted":
+        raise subprocess.CalledProcessError(1, ["simulator did not become Booted"])
+
+
+def recover_device(read_state, sim):
+    state = read_state()
+    if state in ("Booted", "Booting"):
+        try:
+            sim("shutdown", timeout=90)
+        except subprocess.CalledProcessError:
+            # A system shutdown can race this command. Suppress only after a
+            # fresh observation confirms Shutdown, never a failed UI stage.
+            if read_state() != "Shutdown":
+                raise
+    elif state != "Shutdown":
+        raise subprocess.CalledProcessError(1, ["unexpected simulator state", state])
+    ensure_booted(read_state, sim, status_timeout=300)
+
+
 def main():
     family = os.environ["LF_FAMILY"]
     with open("/tmp/lf-devices.json") as handle:
@@ -77,20 +115,24 @@ def main():
     def sim(*args, check=True, timeout=None):
         return run("xcrun", "simctl", args[0], udid, *args[1:], check=check, timeout=timeout)
 
-    def boot(status_timeout=600):
-        # Initial boot can complete just at the former 300s wall deadline on a
-        # slow hosted runner. Recovery remains bounded at 300s.
-        sim("boot", timeout=90)
-        sim("bootstatus", "-b", timeout=status_timeout)
+    def read_state():
+        current = json.loads(subprocess.check_output(
+            ["xcrun", "simctl", "list", "devices", "available", "-j"],
+            text=True, timeout=45))
+        return device_state(current, udid)
+
+    def boot():
+        ensure_booted(read_state, sim)
 
     def recover():
-        sim("shutdown", timeout=90)
-        boot(status_timeout=300)
+        recover_device(read_state, sim)
 
     def fresh():
-        # Only the disposable simulator's CI app is removed.
-        sim("uninstall", bundle)
-        sim("install", app)
+        # xcodebuild can leave the selected device shut down after a passing
+        # test; verify current state before trying to uninstall/install.
+        ensure_booted(read_state, sim)
+        sim("uninstall", bundle, timeout=90)
+        sim("install", app, timeout=90)
 
     command = ["xcodebuild", "-project", "native/ios/LinguaFlow.xcodeproj",
                "-scheme", "LinguaFlow", "-configuration", "Debug",
@@ -251,6 +293,46 @@ class StageTests(unittest.TestCase):
     def test_stage_process_nonzero_is_failure(self):
         with self.assertRaises(subprocess.CalledProcessError):
             run_test_command([sys.executable, "-c", "raise SystemExit(7)"], 2)
+
+    def test_state_selection_rejects_unavailable_and_other_devices(self):
+        listing = {"devices": {"runtime": [
+            {"udid": "other", "isAvailable": True, "state": "Booted"},
+            {"udid": "selected", "isAvailable": True, "state": "Shutdown"},
+            {"udid": "missing", "isAvailable": False, "state": "Shutdown"},
+        ]}}
+        self.assertEqual(device_state(listing, "selected"), "Shutdown")
+        with self.assertRaises(subprocess.CalledProcessError):
+            device_state(listing, "missing")
+
+    def test_fresh_stage_boots_already_shutdown_simulator(self):
+        states = iter(["Shutdown", "Booted"])
+        calls = []
+        ensure_booted(lambda: next(states), lambda *args, **kw: calls.append((args, kw)))
+        self.assertEqual(calls, [(("boot",), {"timeout": 90}),
+                                 (("bootstatus", "-b"), {"timeout": 600})])
+
+    def test_recovery_from_shutdown_does_not_shutdown_again(self):
+        states = iter(["Shutdown", "Shutdown", "Booted"])
+        calls = []
+        recover_device(lambda: next(states), lambda *args, **kw: calls.append((args, kw)))
+        self.assertEqual(calls, [(("boot",), {"timeout": 90}),
+                                 (("bootstatus", "-b"), {"timeout": 300})])
+
+    def test_recovery_rechecks_state_after_racing_shutdown(self):
+        states = iter(["Booted", "Shutdown", "Shutdown", "Booted"])
+        calls = []
+        def command(*args, **kwargs):
+            calls.append(args)
+            if args == ("shutdown",):
+                raise subprocess.CalledProcessError(149, args)
+        recover_device(lambda: next(states), command)
+        self.assertEqual(calls, [("shutdown",), ("boot",), ("bootstatus", "-b")])
+
+    def test_recovery_does_not_mask_shutdown_of_booted_device(self):
+        def fail(*args, **kwargs):
+            raise subprocess.CalledProcessError(149, args)
+        with self.assertRaises(subprocess.CalledProcessError):
+            recover_device(lambda: "Booted", fail)
 
     def test_success_does_not_recover(self):
         events = []

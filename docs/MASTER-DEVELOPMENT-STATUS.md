@@ -3,6 +3,11 @@
 **Updated:** 2026-12-22 (mobile storage candidate; verification pending)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Simulator state recovery after passing learner stage (2026-12-26 Eastern)
+
+- Exact 0aba2be [CI 51989701143](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51989701143): portable pass; [iPad 160744982746](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51989701143/job/160744982746) unsigned builds and 9/9 host tests pass, including real restored missing media 0.393s, WAV decoder 0.025s. Actual Files picker complete: WAV, oversized rejection, authored EN–VI, seek/save/relaunch passed 326.167s. Offline starter portrait/landscape, loop and review passed 215.018s; 3 screenshot candidates checked/exported. Consent and seeded not verified: after starter passed, simulator unexpectedly in Shutdown, uninstall and then shutdown both SimError 405/exit149. iPhone still active; main d11f7b38 retained.
+- Candidate queries only selected disposable simulator state; before each fresh install boot if Shutdown or finish Booting, and recovery skips redundant shutdown when already Shutdown. If shutdown races, require fresh confirmed Shutdown, otherwise keep failure. Never retries failed learner test or changes gate. Added state/selection/race regression; local Python 11/11 passed. No real hardware, ASR provider output, automatic translation, live YouTube, signing or release claim. Candidate detached until previous exact workflow terminal.
+
 ## Native learner CI wall-time gate (2026-12-26 Eastern)
 
 - Exact 112ae88 [CI 51976055935](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51976055935) terminal: portable and iPhone host 8/8 passed including decoded real WAV duration/invalid text (0.035s), actual playback, repeat and reopen. iPhone Files audio and oversized rejection passed; subsequent English picker had only Cancel exposed and AX cell queries took roughly 60s each, then failed. Starter runner failed AX initialization; seeded touch, translation correction, word notebook passed before job cancellation; consent not run. iPad stopped selecting Xcode; log still BlobNotFound. No exact dual-platform pass, main stays d11f7b38.
