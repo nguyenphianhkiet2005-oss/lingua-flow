@@ -595,22 +595,24 @@ final class FilesImportUITests: XCTestCase {
         // The picker may remember the last folder; otherwise navigate the
         // English-language simulator's local Files location. No direct import hook.
         let target = NSPredicate(format: "label BEGINSWITH %@", stem)
-        let location = NSPredicate(format: "label == %@ OR label == %@", "On My iPhone", "On My iPad")
-        let folder = NSPredicate(format: "label BEGINSWITH %@", "LinguaFlow")
-        let browse = NSPredicate(format: "label == %@", "Browse")
-        let candidates = NSCompoundPredicate(orPredicateWithSubpredicates: [target, location, folder, browse])
+        // Use typed, stable identifiers from the actual picker hierarchy.
+        // An allElementsBoundByIndex query mixed static text and cells and
+        // repeatedly re-resolved disappearing index 2; the visible sidebar
+        // cell was never tapped on iPad even after 180 seconds.
+        let document = app.cells.matching(target).firstMatch
+        let folder = app.cells["LinguaFlow, Container"]
+        let local = app.cells.matching(NSPredicate(format: "identifier == %@ OR identifier == %@",
+            "DOC.sidebar.item.On My iPad", "DOC.sidebar.item.On My iPhone")).firstMatch
+        let browse = app.buttons["Browse"]
         var tappedBrowse = false
         var tappedLocation = false
         var tappedFolder = false
-        // CI observed a single accessibility query taking 30 seconds and the
-        // local location first becoming reachable at 148 seconds. Budget each
-        // navigation transition independently; retain all behavioral checks.
         var deadline = Date().addingTimeInterval(180)
+        func reachable(_ item: XCUIElement) -> Bool {
+            item.exists && item.isHittable
+        }
         while Date() < deadline {
-            let visible = app.descendants(matching: .any).matching(candidates).allElementsBoundByIndex.filter {
-                $0.isHittable && ($0.elementType == .cell || $0.elementType == .button)
-            }
-            if let document = visible.first(where: { $0.elementType == .cell && $0.label.hasPrefix(stem) }) {
+            if reachable(document) {
                 XCTAssertTrue(document.isEnabled, "Authored file must be enabled in the picker", file: file, line: line)
                 let documentType = document.elementType
                 // On the iPhone icon grid the cell midpoint intersects the
@@ -642,16 +644,16 @@ final class FilesImportUITests: XCTestCase {
                                file: file, line: line)
                 return
             }
-            if !tappedFolder, let item = visible.first(where: { ($0.elementType == .cell && $0.label.hasPrefix("LinguaFlow")) || ($0.elementType == .button && $0.label == "LinguaFlow") }) {
-                item.tap(); tappedFolder = true
+            if !tappedFolder && reachable(folder) {
+                folder.tap(); tappedFolder = true
                 print("NATIVE_FILES_PICKER_FOLDER")
                 deadline = Date().addingTimeInterval(180)
-            } else if !tappedLocation, let item = visible.first(where: { $0.identifier != "BackButton" && ["On My iPhone", "On My iPad"].contains($0.label) }) {
-                item.tap(); tappedLocation = true
+            } else if !tappedLocation && reachable(local) {
+                local.tap(); tappedLocation = true
                 print("NATIVE_FILES_PICKER_LOCATION")
                 deadline = Date().addingTimeInterval(180)
-            } else if !tappedBrowse, let item = visible.first(where: { $0.label == "Browse" }) {
-                item.tap(); tappedBrowse = true
+            } else if !tappedBrowse && reachable(browse) {
+                browse.tap(); tappedBrowse = true
                 print("NATIVE_FILES_PICKER_BROWSE")
                 deadline = Date().addingTimeInterval(180)
             } else {

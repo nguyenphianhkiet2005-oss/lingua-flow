@@ -3,6 +3,11 @@
 **Updated:** 2026-12-22 (mobile storage candidate; verification pending)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Stabilize native system Files navigation (2026-12-25 Eastern)
+
+- Exact 1f5de45c [CI 51884018474](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51884018474): portable contracts PASS. iPad host, starter/screenshot, seeded learning and consent/recovery PASS; actual cue index 1 at 2.7860 s, rate 1.0. ASR unavailable with Vietnamese recovery; not recognition success. Files still failed before any navigation marker: actual hierarchy has both a visible cell identifier DOC.sidebar.item.On My iPad and duplicated StaticText label, but combined index-based query repeatedly resolved StaticText and retried disappearing Any index 2. Prior successful iPad test tapped stable sidebar cell and LinguaFlow, Container cell. iPhone job still active at inspection; no new CI while active.
+- Candidate replaces index-bound broad enumeration with typed cell queries using those observed identifiers (including On My iPhone), retains actual filename matching, thumbnail/cell tap, picker dismissal, oversize rejection, bilingual result, seek/save/reopen. Runs Files immediately after host rather than after lengthy UI/ASR work on same simulator; subsequent independent stages and failure aggregation remain mandatory. Test runner self-tests 3/3 locally, log evidence/selector and stage-order checks pass. No local Swift/Xcode available; require exact candidate run on both families. No actual ASR, generated VI, authorized live YouTube, physical hardware, signing/upload or Android store verification.
+
 ## Files picker icon-grid and navigation regression (2026-12-25 Eastern)
 
 - Exact 178fb5cf [CI 51870521630](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51870521630): portable contracts passed; both simulator builds, host, offline starter screenshots, seeded learning UI and normal speech consent/recovery passed. Diagnostics confirm iPhone cue index 1 at 2.7198 s, rate 1.0 and iPad cue index 1 at 3.0113 s, rate 1.0. Real ASR failed (iPhone unavailable; iPad timed out); no generated translation verified.

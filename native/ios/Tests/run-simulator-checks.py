@@ -157,10 +157,12 @@ def main():
         sim("terminate", bundle)
         failures = run_stages([
             ("host", host),
+            # Run Files on the fresh simulator before lengthy UI/ASR stages.
+            # Never omit the subsequent independent learning and consent checks.
+            ("actual Files document import UI", files_import),
             ("fresh offline starter and screenshot export", starter_with_evidence),
             ("seeded learning UI", seeded),
             ("normal speech consent UI", consent),
-            ("actual Files document import UI", files_import),
         ], recover, lambda message: print(message, flush=True))
         if failures:
             raise SystemExit("Native simulator failures: " + ", ".join(failures))
