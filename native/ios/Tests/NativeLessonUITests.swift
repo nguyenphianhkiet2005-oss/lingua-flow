@@ -594,43 +594,51 @@ final class FilesImportUITests: XCTestCase {
                             file: StaticString = #filePath, line: UInt = #line) {
         // The picker may remember the last folder; otherwise navigate the
         // English-language simulator's local Files location. No direct import hook.
-        func visible(_ predicate: NSPredicate) -> XCUIElement? {
-            app.descendants(matching: .any).matching(predicate).allElementsBoundByIndex.first { $0.isHittable }
-        }
         let target = NSPredicate(format: "label BEGINSWITH %@", stem)
         let location = NSPredicate(format: "label == %@ OR label == %@", "On My iPhone", "On My iPad")
+        let folder = NSPredicate(format: "label BEGINSWITH %@", "LinguaFlow")
+        let browse = NSPredicate(format: "label == %@", "Browse")
+        let candidates = NSCompoundPredicate(orPredicateWithSubpredicates: [target, location, folder, browse])
         var tappedBrowse = false
         var tappedLocation = false
         var tappedFolder = false
-        let deadline = Date().addingTimeInterval(60)
+        // CI observed a single accessibility query taking 30 seconds and the
+        // local location first becoming reachable at 148 seconds. Budget each
+        // navigation transition independently; retain all behavioral checks.
+        var deadline = Date().addingTimeInterval(180)
         while Date() < deadline {
-            if let document = visible(target) {
+            let visible = app.descendants(matching: .any).matching(candidates).allElementsBoundByIndex.filter {
+                $0.isHittable && ($0.elementType == .cell || $0.elementType == .button)
+            }
+            if let document = visible.first(where: { target.evaluate(with: $0) && $0.identifier != "selected-local-media" }) {
                 let documentType = document.elementType
                 document.tap()
                 print("NATIVE_FILES_PICKER_TAPPED " + stem)
-                // The visible media label may now have the same filename stem.
-                // Match only the picker element type (normally a Files cell).
                 let pickerTarget = NSCompoundPredicate(andPredicateWithSubpredicates: [
                     target, NSPredicate(format: "identifier != %@", "selected-local-media")
                 ])
                 let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                     !app.descendants(matching: documentType).matching(pickerTarget).firstMatch.exists
                 }, object: nil)
-                XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 15), .completed,
+                XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 30), .completed,
                                "Picker did not dismiss after selection. UI: " + app.debugDescription,
                                file: file, line: line)
                 return
             }
-            let folders = app.cells.matching(NSPredicate(format: "label BEGINSWITH %@", "LinguaFlow")).allElementsBoundByIndex +
-                app.buttons.matching(NSPredicate(format: "label == %@", "LinguaFlow")).allElementsBoundByIndex
-            if !tappedFolder, let folder = folders.first(where: { $0.isHittable }) {
-                folder.tap(); tappedFolder = true
-            } else if !tappedLocation, let local = visible(location) {
-                local.tap(); tappedLocation = true
-            } else if !tappedBrowse, let browse = visible(NSPredicate(format: "label == %@", "Browse")) {
-                browse.tap(); tappedBrowse = true
+            if !tappedFolder, let item = visible.first(where: { folder.evaluate(with: $0) }) {
+                item.tap(); tappedFolder = true
+                print("NATIVE_FILES_PICKER_FOLDER")
+                deadline = Date().addingTimeInterval(180)
+            } else if !tappedLocation, let item = visible.first(where: { location.evaluate(with: $0) }) {
+                item.tap(); tappedLocation = true
+                print("NATIVE_FILES_PICKER_LOCATION")
+                deadline = Date().addingTimeInterval(180)
+            } else if !tappedBrowse, let item = visible.first(where: { browse.evaluate(with: $0) }) {
+                item.tap(); tappedBrowse = true
+                print("NATIVE_FILES_PICKER_BROWSE")
+                deadline = Date().addingTimeInterval(180)
             } else {
-                RunLoop.current.run(until: Date().addingTimeInterval(1))
+                RunLoop.current.run(until: Date().addingTimeInterval(2))
             }
         }
         XCTFail("Could not select actual Files document " + stem + ". UI: " + app.debugDescription, file: file, line: line)
