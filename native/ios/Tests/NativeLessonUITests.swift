@@ -614,7 +614,14 @@ final class FilesImportUITests: XCTestCase {
         reveal(open, in: scroll)
         open.tap()
         let transcript = app.scrollViews["lesson-transcript"]
-        XCTAssertTrue(transcript.waitForExistence(timeout: 30), app.debugDescription)
+        // Metadata has its own 45s deadline. Wait for a genuine lesson or a
+        // visible failure, not an arbitrary screenshot or picker dismissal.
+        let outcome = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            transcript.exists || app.alerts.firstMatch.exists
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [outcome], timeout: 65), .completed, app.debugDescription)
+        XCTAssertTrue(transcript.exists, app.debugDescription)
+        guard transcript.exists else { return }
         let detail = app.buttons["detail-cue-1"]
         reveal(detail, in: transcript)
         detail.tap()

@@ -12,13 +12,14 @@ struct Cue: Codable, Identifiable, Equatable {
 }
 
 enum ImportError: LocalizedError {
-    case invalidCaption, misaligned, oversized, invalidMedia, captionBeyondMedia, incompleteTranslation, staleTranslation
+    case invalidCaption, misaligned, oversized, invalidMedia, mediaInspectionTimedOut, captionBeyondMedia, incompleteTranslation, staleTranslation
     var errorDescription: String? {
         switch self {
         case .invalidCaption: return "Không đọc được phụ đề SRT/VTT có mốc thời gian."
         case .misaligned: return "Hai tệp phụ đề phải có cùng số câu và mốc thời gian (chênh tối đa 0,25 giây)."
         case .oversized: return "Tệp phụ đề quá lớn."
         case .invalidMedia: return "Không thể phát tệp video/audio này trên thiết bị."
+        case .mediaInspectionTimedOut: return "Kiểm tra tệp quá lâu. Hãy thử lại hoặc chọn tệp đã tải về thiết bị."
         case .captionBeyondMedia: return "Mốc phụ đề vượt quá thời lượng video/audio."
         case .incompleteTranslation: return "Bản dịch thiếu câu hoặc còn nguyên tiếng Anh. Phụ đề gốc vẫn được giữ."
         case .staleTranslation: return "Bài học đã thay đổi. Hãy thử dịch lại bài đang mở."

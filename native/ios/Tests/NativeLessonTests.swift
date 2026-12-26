@@ -6,6 +6,28 @@ import Speech
 
 final class NativeLessonTests: XCTestCase {
     @MainActor
+    func testMediaInspectionReturnsOrTimesOutIgnoringLateResult() async throws {
+        var cancellations = 0
+        let value = try await MediaInspectionDeadline().inspect(nanoseconds: 1_000_000_000,
+            cancel: { cancellations += 1 }, operation: { 12.5 })
+        XCTAssertEqual(value, 12.5)
+        XCTAssertEqual(cancellations, 0)
+        var late: CheckedContinuation<Double, Never>?
+        do {
+            _ = try await MediaInspectionDeadline().inspect(nanoseconds: 100_000_000,
+                cancel: { cancellations += 1 }, operation: {
+                    await withCheckedContinuation { late = $0 }
+                })
+            XCTFail("An unresponsive metadata load must time out")
+        } catch ImportError.mediaInspectionTimedOut {}
+        XCTAssertEqual(cancellations, 1)
+        let callback = try XCTUnwrap(late)
+        callback.resume(returning: 99)
+        await Task.yield()
+        XCTAssertEqual(cancellations, 1)
+    }
+
+    @MainActor
     func testSpeechAuthorizationReturnsOrTimesOutWithoutDoubleResume() async throws {
         // Existing denial must not request permission again.
         let denied = try await SpeechAuthorizationDeadline().request(current: .denied) { _ in

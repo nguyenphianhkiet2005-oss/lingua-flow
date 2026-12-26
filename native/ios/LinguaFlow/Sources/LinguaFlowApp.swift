@@ -14,6 +14,62 @@ private func nativeFixtureDiagnostic(_ message: String) {
 }
 #endif
 
+// Bound the AVFoundation metadata operation without waiting for a cancelled
+// child task to finish. An obsolete result must not continue an import.
+@MainActor
+final class MediaInspectionDeadline {
+    private var continuation: CheckedContinuation<Double, Error>?
+    private var worker: Task<Void, Never>?
+    private var timeout: Task<Void, Never>?
+
+    func inspect(nanoseconds: UInt64 = 45_000_000_000,
+                 cancel: @escaping () -> Void,
+                 operation: @escaping () async throws -> Double) async throws -> Double {
+        try await withCheckedThrowingContinuation { continuation in
+            self.continuation = continuation
+            self.worker = Task {
+                do { self.finish(.success(try await operation())) }
+                catch { self.finish(.failure(error)) }
+            }
+            self.timeout = Task {
+                try? await Task.sleep(nanoseconds: nanoseconds)
+                guard !Task.isCancelled else { return }
+                self.finish(.failure(ImportError.mediaInspectionTimedOut))
+                cancel()
+            }
+        }
+    }
+
+    private func finish(_ result: Result<Double, Error>) {
+        guard let continuation else { return }
+        self.continuation = nil
+        worker?.cancel()
+        worker = nil
+        timeout?.cancel()
+        timeout = nil
+        continuation.resume(with: result)
+    }
+}
+
+@MainActor
+private func inspectLocalMedia(_ asset: AVURLAsset) async throws -> Double {
+    try await MediaInspectionDeadline().inspect(cancel: { asset.cancelLoading() }) {
+        #if DEBUG
+        nativeFixtureDiagnostic("media inspection: playable start")
+        #endif
+        guard try await asset.load(.isPlayable) else { throw ImportError.invalidMedia }
+        #if DEBUG
+        nativeFixtureDiagnostic("media inspection: duration start")
+        #endif
+        let duration = try await asset.load(.duration).seconds
+        guard duration.isFinite, duration > 0 else { throw ImportError.invalidMedia }
+        #if DEBUG
+        nativeFixtureDiagnostic("media inspection: duration ready")
+        #endif
+        return duration
+    }
+}
+
 @main
 struct LinguaFlowApp: App {
     var body: some Scene { WindowGroup { StudyView() } }
@@ -141,14 +197,12 @@ final class StudyModel: ObservableObject {
         }
         if lesson?.mediaName == name { return }
         let asset = AVURLAsset(url: media)
-        guard (try? await asset.load(.isPlayable)) == true,
-              let duration = try? await asset.load(.duration),
-              duration.seconds.isFinite, duration.seconds > 0 else { throw ImportError.invalidMedia }
+        let duration = try await inspectLocalMedia(asset)
         let source = try CaptionParser.parse(Data(contentsOf: en))
         let translated = try CaptionParser.parse(Data(contentsOf: vi))
         guard CaptionParser.aligned(source, translated),
-              source.allSatisfy({ $0.end <= duration.seconds + 0.25 }),
-              translated.allSatisfy({ $0.end <= duration.seconds + 0.25 }) else { throw ImportError.misaligned }
+              source.allSatisfy({ $0.end <= duration + 0.25 }),
+              translated.allSatisfy({ $0.end <= duration + 0.25 }) else { throw ImportError.misaligned }
         pauseAndPersist()
         guard error == nil else { return }
         let initial = Lesson(mediaName: name, title: Self.starterTitle,
@@ -179,20 +233,30 @@ final class StudyModel: ObservableObject {
         let accessing = media.startAccessingSecurityScopedResource()
         defer { if accessing { media.stopAccessingSecurityScopedResource() } }
         let asset = AVURLAsset(url: media)
-        guard (try? await asset.load(.isPlayable)) == true,
-              let duration = try? await asset.load(.duration),
-              duration.seconds.isFinite, duration.seconds > 0 else { throw ImportError.invalidMedia }
-        guard english.allSatisfy({ $0.end <= duration.seconds + 0.25 }),
-              vietnamese.allSatisfy({ $0.end <= duration.seconds + 0.25 }) else { throw ImportError.captionBeyondMedia }
+        let duration = try await inspectLocalMedia(asset)
+        guard english.allSatisfy({ $0.end <= duration + 0.25 }),
+              vietnamese.allSatisfy({ $0.end <= duration + 0.25 }) else { throw ImportError.captionBeyondMedia }
         let name = UUID().uuidString + "." + media.pathExtension
         let dest = root.appendingPathComponent(name)
+        #if DEBUG
+        nativeFixtureDiagnostic("media import: copy start")
+        #endif
         try FileManager.default.copyItem(at: media, to: dest)
+        #if DEBUG
+        nativeFixtureDiagnostic("media import: copy complete")
+        #endif
         let result = Lesson(mediaName: name, title: title,
                             english: english, vietnamese: vietnamese, englishSource: englishSource)
         do { let data = try JSONEncoder().encode(result); try data.write(to: archive(result), options: .atomic); try data.write(to: record, options: .atomic) }
         catch { try? FileManager.default.removeItem(at: archive(result)); try? FileManager.default.removeItem(at: dest); throw error }
+        #if DEBUG
+        nativeFixtureDiagnostic("media import: archive complete; open start")
+        #endif
         open(result)
         refreshLibrary()
+        #if DEBUG
+        nativeFixtureDiagnostic("media import: open complete")
+        #endif
     }
 
     // Explicitly invoked for a learner-owned local file, never a stream.
