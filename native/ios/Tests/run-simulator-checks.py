@@ -115,6 +115,22 @@ def recover_device(read_state, sim):
     ensure_booted(read_state, sim, status_timeout=300)
 
 
+# Keep the slow WebKit/rotation probe independent of the local learning suite.
+# The local suite includes any new tests added to its class unless explicitly
+# selected for another mandatory stage.
+SEEDED_CLASS = "NativeLessonUITests/NativeLessonUITests"
+YOUTUBE_TEST = SEEDED_CLASS + "/testYouTubeLinkEntryAndReopenWithoutCaptions"
+
+
+def seeded_stage_specs():
+    return [
+        ("seeded local learning UI",
+         ["-only-testing:" + SEEDED_CLASS, "-skip-testing:" + YOUTUBE_TEST], 720),
+        ("YouTube link recovery and layout UI",
+         ["-only-testing:" + YOUTUBE_TEST], 480),
+    ]
+
+
 def main():
     family = os.environ["LF_FAMILY"]
     with open("/tmp/lf-devices.json") as handle:
@@ -183,13 +199,13 @@ def main():
         starter()
         screenshots()
 
-    def seeded():
+    def seeded(filters, timeout):
         fresh()
         run("python3", "native/ios/Tests/seed-ui-lesson.py", udid)
         sim("ui", "appearance", appearance)
         print("NATIVE_UI_APPEARANCE", family, appearance, flush=True)
         try:
-            run_test_command([*command, "-only-testing:NativeLessonUITests/NativeLessonUITests", "test"], 720)
+            run_test_command([*command, *filters, "test"], timeout)
         finally:
             # Only opt-in, numeric/boolean fixture diagnostics; no learner content.
             sim("spawn", "log", "show", "--last", "20m", "--style", "compact",
@@ -249,7 +265,8 @@ def main():
             ("actual Files document import UI", files_import),
             ("fresh offline starter and screenshot export", starter_with_evidence),
             ("normal speech consent UI", consent),
-            ("seeded learning UI", seeded),
+            *((name, lambda filters=filters, timeout=timeout: seeded(filters, timeout))
+              for name, filters, timeout in seeded_stage_specs()),
         ], recover, lambda message: print(message, flush=True))
         if failures:
             raise SystemExit("Native simulator failures: " + ", ".join(failures))
@@ -381,6 +398,23 @@ class StageTests(unittest.TestCase):
             raise subprocess.CalledProcessError(149, args)
         with self.assertRaises(subprocess.CalledProcessError):
             recover_device(lambda: "Booted", fail)
+
+    def test_seeded_stages_cover_local_and_youtube_without_duplicate(self):
+        local, youtube = seeded_stage_specs()
+        self.assertEqual(local[1], ["-only-testing:" + SEEDED_CLASS,
+                                    "-skip-testing:" + YOUTUBE_TEST])
+        self.assertEqual(youtube[1], ["-only-testing:" + YOUTUBE_TEST])
+        self.assertEqual((local[2], youtube[2]), (720, 480))
+        # A failed local stage must still run the independent YouTube stage,
+        # but leave the original failure in the final gate.
+        events = []
+        def fail():
+            raise subprocess.TimeoutExpired(["local"], local[2])
+        failures = run_stages([
+            (local[0], fail), (youtube[0], lambda: events.append("youtube")),
+        ], lambda: events.append("recovery"), lambda _: None)
+        self.assertEqual(failures, [local[0]])
+        self.assertEqual(events, ["recovery", "youtube"])
 
     def test_success_does_not_recover(self):
         events = []
