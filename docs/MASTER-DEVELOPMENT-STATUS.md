@@ -3,6 +3,11 @@
 **Updated:** 2026-12-22 (mobile storage candidate; verification pending)
 **Authoritative tracker:** paired with [MASTER-PRODUCT-SPECIFICATION.md](./MASTER-PRODUCT-SPECIFICATION.md)
 
+## Native learner CI wall-time gate (2026-12-26 Eastern)
+
+- Exact 112ae88 [CI 51976055935](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51976055935) terminal: portable and iPhone host 8/8 passed including decoded real WAV duration/invalid text (0.035s), actual playback, repeat and reopen. iPhone Files audio and oversized rejection passed; subsequent English picker had only Cancel exposed and AX cell queries took roughly 60s each, then failed. Starter runner failed AX initialization; seeded touch, translation correction, word notebook passed before job cancellation; consent not run. iPad stopped selecting Xcode; log still BlobNotFound. No exact dual-platform pass, main stays d11f7b38.
+- Continue existing playback recovery child 29ef5e8 and cap each xcodebuild stage wall time (host/Files 900s, starter/consent 600s, seeded 720s). On timeout kill only that disposable command process group, mark failure and run subsequent independent stage after recovery. Consent now precedes seeded after offline starter so one long seeded stage cannot consume all consent evidence; all gates remain mandatory. Local Python self-tests 6/6 passed, including real timed-out and nonzero child commands. New exact native CI required; no ASR provider success, automatic translation, live YouTube, hardware, signing or release claim.
+
 ## Native playback failure recovery candidate (2026-12-26 Eastern)
 
 - Exact 112ae88 [CI 51976055935](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51976055935): portable passed; iPhone simulator flow still running; iPad failed before app build at Xcode selection, its log retrieval returned GitHub BlobNotFound, so the exact infrastructure cause remains unknown. No merge and no second CI started. Python runner self-tests 4/4 passed locally against this exact revision.

@@ -8,6 +8,7 @@ import os
 import pathlib
 import plistlib
 import shutil
+import signal
 import subprocess
 import sys
 import unittest
@@ -33,6 +34,27 @@ def run_stages(stages, recover, run_log=print):
         else:
             run_log(f"NATIVE_STAGE_PASSED {name}")
     return failures
+
+
+def run_test_command(args, timeout):
+    """Limit a whole xcodebuild stage, including stuck AX queries.
+
+    The process group belongs only to this disposable CI command. Keep timeout
+    as failure, reap the direct child, and let the stage recovery reboot before
+    running another independent test.
+    """
+    with subprocess.Popen(args, start_new_session=True) as process:
+        try:
+            code = process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.wait()
+            raise
+        if code:
+            raise subprocess.CalledProcessError(code, args)
 
 
 def main():
@@ -77,13 +99,13 @@ def main():
                "NO", "CODE_SIGNING_ALLOWED=NO"]
 
     def host():
-        run(*command, "-only-testing:NativeLessonTests", "test")
+        run_test_command([*command, "-only-testing:NativeLessonTests", "test"], 900)
 
     def starter():
         fresh()
         sim("ui", "appearance", appearance)
-        run(*command, "-resultBundlePath", result,
-            "-only-testing:NativeLessonUITests/OfflineStarterUITests", "test")
+        run_test_command([*command, "-resultBundlePath", result,
+            "-only-testing:NativeLessonUITests/OfflineStarterUITests", "test"], 600)
 
     # Export only after a passing starter test. Failure remains a gate.
     def screenshots():
@@ -108,7 +130,7 @@ def main():
         sim("ui", "appearance", appearance)
         print("NATIVE_UI_APPEARANCE", family, appearance, flush=True)
         try:
-            run(*command, "-only-testing:NativeLessonUITests/NativeLessonUITests", "test")
+            run_test_command([*command, "-only-testing:NativeLessonUITests/NativeLessonUITests", "test"], 720)
         finally:
             # Only opt-in, numeric/boolean fixture diagnostics; no learner content.
             sim("spawn", "log", "show", "--last", "20m", "--style", "compact",
@@ -140,7 +162,7 @@ def main():
             output.write(b" " * 2_000_001)
         sim("ui", "appearance", appearance)
         try:
-            run(*command, "-only-testing:NativeLessonUITests/FilesImportUITests", "test")
+            run_test_command([*command, "-only-testing:NativeLessonUITests/FilesImportUITests", "test"], 900)
         finally:
             # Only opt-in, numeric/boolean fixture diagnostics; no learner content.
             sim("spawn", "log", "show", "--last", "20m", "--style", "compact",
@@ -150,7 +172,7 @@ def main():
         fresh()
         # Normal system permission UI only; never edit TCC or grant permission.
         try:
-            run(*command, "-only-testing:NativeLessonUITests/SpeechConsentUITests", "test")
+            run_test_command([*command, "-only-testing:NativeLessonUITests/SpeechConsentUITests", "test"], 600)
         finally:
             sim("spawn", "log", "show", "--last", "20m", "--style", "compact",
                 "--predicate", 'subsystem == "org.linguaflow.candidate.diagnostics"', check=False)
@@ -167,8 +189,8 @@ def main():
             # Never omit the subsequent independent learning and consent checks.
             ("actual Files document import UI", files_import),
             ("fresh offline starter and screenshot export", starter_with_evidence),
-            ("seeded learning UI", seeded),
             ("normal speech consent UI", consent),
+            ("seeded learning UI", seeded),
         ], recover, lambda message: print(message, flush=True))
         if failures:
             raise SystemExit("Native simulator failures: " + ", ".join(failures))
@@ -216,6 +238,19 @@ class StageTests(unittest.TestCase):
         self.assertEqual(run_stages([
             ("seeded", fail), ("consent", lambda: self.fail("must not run")),
         ], stalled_boot, lambda _: None), ["seeded", "simulator recovery", "consent (not run)"])
+
+    def test_stage_process_timeout_is_failure_and_later_stage_runs(self):
+        events = []
+        failures = run_stages([
+            ("hung AX", lambda: run_test_command([sys.executable, "-c", "import time; time.sleep(10)"], 0.1)),
+            ("next", lambda: events.append("next")),
+        ], lambda: events.append("recover"), lambda _: None)
+        self.assertEqual(failures, ["hung AX"])
+        self.assertEqual(events, ["recover", "next"])
+
+    def test_stage_process_nonzero_is_failure(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            run_test_command([sys.executable, "-c", "raise SystemExit(7)"], 2)
 
     def test_success_does_not_recover(self):
         events = []
