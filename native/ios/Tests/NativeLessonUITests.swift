@@ -1,4 +1,6 @@
 import XCTest
+import CoreGraphics
+import UIKit
 
 // Scroll the sheet itself, never its background (regular-width iPad sheets do not cover the screen).
 private func revealDetail(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
@@ -336,7 +338,13 @@ final class OfflineStarterUITests: XCTestCase {
         XCTAssertLessThanOrEqual(activeTranslation.frame.maxY, scroll.frame.minY + 2,
                                   "Portrait captions must sit above the full-width transcript")
         XCTAssertTrue(reviewButtonIsReachable(app))
-        let lessonAttachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        // Reuse the original portrait screenshot, avoiding another screenshot-service
+        // request. Measure the actual Vietnamese glyph colors in its AX frame.
+        let portraitScreenshot = XCUIScreen.main.screenshot()
+        let ratio = try captionContrast(portraitScreenshot, element: activeTranslation, app: app)
+        print("NATIVE_STARTER_VI_CONTRAST ratio=\(ratio)")
+        XCTAssertGreaterThanOrEqual(ratio, 4.5, "Normal-size Vietnamese caption must be readable in both appearances")
+        let lessonAttachment = XCTAttachment(screenshot: portraitScreenshot)
         lessonAttachment.name = "Original offline starter bilingual lesson"
         lessonAttachment.lifetime = .keepAlways
         add(lessonAttachment)
@@ -404,6 +412,53 @@ final class OfflineStarterUITests: XCTestCase {
         landscape.lifetime = .keepAlways
         add(landscape)
         print("NATIVE_OFFLINE_STARTER_UI fresh start, bilingual caption portrait and landscape, loop, word review and one library row")
+    }
+
+    // The original offline starter's paused portrait caption is plain text on
+    // a solid app background. Sample its accessibility frame in the unmodified
+    // screen screenshot, not an assumed pixel coordinate or a rendered mock.
+    @MainActor
+    private func captionContrast(_ screenshot: XCUIScreenshot, element: XCUIElement, app: XCUIApplication) throws -> Double {
+        let image = try XCTUnwrap(screenshot.image.cgImage)
+        let frame = app.frame
+        let label = element.frame
+        XCTAssertTrue(frame.contains(label))
+        XCTAssertGreaterThan(image.height, image.width, "Expected portrait screenshot")
+        let sx = CGFloat(image.width) / frame.width
+        let sy = CGFloat(image.height) / frame.height
+        let rect = CGRect(x: (label.minX - frame.minX) * sx, y: (label.minY - frame.minY) * sy,
+                          width: label.width * sx, height: label.height * sy).integral
+        let crop = try XCTUnwrap(image.cropping(to: rect))
+        let width = crop.width
+        let height = crop.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let colorSpace = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        try pixels.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) in
+            let context = try XCTUnwrap(CGContext(data: bytes.baseAddress, width: width, height: height,
+                bitsPerComponent: 8, bytesPerRow: width * 4, space: colorSpace,
+                bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(crop, in: CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height)))
+        }
+        var counts: [Int: Int] = [:]
+        for i in stride(from: 0, to: pixels.count, by: 4) {
+            let rgb = Int(pixels[i]) << 16 | Int(pixels[i + 1]) << 8 | Int(pixels[i + 2])
+            counts[rgb, default: 0] += 1
+        }
+        let ranked = counts.sorted { $0.value > $1.value }
+        let bg = try XCTUnwrap(ranked.first)
+        let fg = try XCTUnwrap(ranked.dropFirst().first)
+        // Ignore empty/clipped labels rather than returning a misleading ratio.
+        XCTAssertGreaterThan(bg.value, width * height / 2)
+        XCTAssertGreaterThan(fg.value, width * height / 100)
+        func luminance(_ rgb: Int) -> Double {
+            func linear(_ value: Int) -> Double {
+                let x = Double(value) / 255
+                return x <= 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * linear((rgb >> 16) & 255) + 0.7152 * linear((rgb >> 8) & 255) + 0.0722 * linear(rgb & 255)
+        }
+        let l1 = luminance(bg.key), l2 = luminance(fg.key)
+        return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
     }
 
     private func reviewButtonIsReachable(_ app: XCUIApplication) -> Bool {

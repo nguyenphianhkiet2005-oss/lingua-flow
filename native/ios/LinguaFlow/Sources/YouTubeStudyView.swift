@@ -312,7 +312,7 @@ struct YouTubeStudyView: View {
                 ScrollView {
                     VStack(spacing: 4) {
                         Text(cue.text).font(.headline)
-                        if let vi = lesson.translationText(for: cue) { Text(vi).foregroundStyle(.secondary) }
+                        if let vi = lesson.translationText(for: cue) { Text(vi).foregroundStyle(.primary) }
                         else { Text("Chưa có bản dịch cho câu này.").foregroundStyle(.secondary) }
                     }.frame(maxWidth: .infinity)
                 }.frame(height: 88)

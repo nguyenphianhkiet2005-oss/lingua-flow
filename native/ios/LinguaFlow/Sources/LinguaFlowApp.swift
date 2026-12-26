@@ -724,7 +724,7 @@ struct StudyView: View {
                     VStack(spacing: 4) {
                         Text(cue.text).font(.headline).accessibilityIdentifier("active-caption")
                         Text(lesson.translationText(for: cue) ?? "Chưa có bản dịch cho câu này.")
-                            .foregroundStyle(.secondary).accessibilityIdentifier("active-translation")
+                            .foregroundStyle(.primary).accessibilityIdentifier("active-translation")
                     }.frame(maxWidth: .infinity)
                 }.frame(height: 88)
             } else { Text("Chạm một câu để nghe").foregroundStyle(.secondary) }
@@ -1022,7 +1022,7 @@ struct SavedWordRow: View {
             Text(note.term).font(.headline).accessibilityIdentifier("review-word-" + note.term)
             Text(note.meaning.isEmpty ? "Chưa ghi nghĩa" : note.meaning)
             Text(cue.text).font(.subheadline)
-            if let translation { Text(translation).foregroundStyle(.secondary) }
+            if let translation { Text(translation).foregroundStyle(.primary) }
             Button("Nghe lại câu") { replay() }.frame(minHeight: 44)
         }
     }
