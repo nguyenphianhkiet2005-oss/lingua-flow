@@ -2,6 +2,11 @@
 
 Updated: 2026-12-22
 
+## Native playback failure recovery candidate (2026-12-26 Eastern)
+
+- Exact 112ae88 [CI 51976055935](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51976055935): portable passed; iPhone simulator flow still running; iPad failed before app build at Xcode selection, its log retrieval returned GitHub BlobNotFound, so the exact infrastructure cause remains unknown. No merge and no second CI started. Python runner self-tests 4/4 passed locally against this exact revision.
+- Inspection found missing/failed local media could leave a transcript with a disabled or inert player and reset saved position via tick/pause. Candidate preserves captions, word saves and position, shows Vietnamese retry on missing media, failed AVPlayerItem status or a bounded 30s seek, ignores late callbacks using the generation guard, and exposes loading state. Source and stored media are not removed. Added host regression: start from a saved bilingual lesson with missing audio, verify no position/saves lost, restore original authorized fixture, retry and confirm real playback at the correct cue. Swift/Xcode unavailable locally; exact simulator regression still required. Candidate detached until existing CI terminal; no release/hardware/ASR/translation claim.
+
 ## Local audio import metadata candidate (2026-12-26 Eastern)
 
 - Exact a3555c9 [CI 51967995747](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/51967995747): portable and unsigned simulator/device builds passed; iPad host 7/7 passed. Actual Files picker selected local WAV and both authored subtitle tracks, rejected oversized input, but opening the lesson hit the 45s metadata deadline. Debug trace shows AVAsset.isPlayable began but never returned, despite app-owned temp copy. Recovery timed out; subsequent UI/ASR stages not run. iPhone build passed, initial simulator boot reached terminal status just as 300s wall deadline expired; no learner test ran. No merge; main d11f7b38 unchanged.

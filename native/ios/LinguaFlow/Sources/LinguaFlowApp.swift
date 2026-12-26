@@ -132,9 +132,12 @@ final class StudyModel: ObservableObject {
     @Published var loop: Cue?
     @Published var rate: Float = 1
     @Published private(set) var seeking = false
+    @Published private(set) var playbackIssue: String?
     @Published private(set) var importing = false
     let player = AVPlayer()
     private var observer: Any?
+    private var itemStatusObserver: NSKeyValueObservation?
+    private var seekDeadline: Task<Void, Never>?
     private var lastSaved: Double = -1
     private let root: URL
     private var seekGeneration = 0
@@ -194,7 +197,7 @@ final class StudyModel: ObservableObject {
     func pauseAndPersist() {
         playAfterSeek = false
         player.pause()
-        if !seeking, var current = lesson, player.currentTime().seconds.isFinite {
+        if playbackIssue == nil, !seeking, var current = lesson, player.currentTime().seconds.isFinite {
             current.position = max(0, player.currentTime().seconds)
             lesson = current
         }
@@ -212,23 +215,57 @@ final class StudyModel: ObservableObject {
     }
 
     func open(_ value: Lesson) {
-        let url: URL
-        if value.mediaName == Self.starterMediaName {
-            guard let bundled = Bundle.main.url(forResource: "builtin-least-privilege-v1", withExtension: "mp4") else {
-                error = "Không tìm thấy video bài mẫu trong ứng dụng."
-                return
-            }
-            url = bundled
-        } else {
-            url = root.appendingPathComponent(value.mediaName)
-        }
+        seekGeneration += 1
+        seekDeadline?.cancel()
+        seekDeadline = nil
+        itemStatusObserver?.invalidate()
+        itemStatusObserver = nil
         player.pause()
+        player.replaceCurrentItem(with: nil)
+        seeking = false
+        playAfterSeek = false
         lesson = value
         loop = nil
         active = nil
         lastSaved = -1
-        player.replaceCurrentItem(with: AVPlayerItem(url: url))
+        playbackIssue = nil
+        let url: URL?
+        if value.mediaName == Self.starterMediaName {
+            url = Bundle.main.url(forResource: "builtin-least-privilege-v1", withExtension: "mp4")
+        } else {
+            url = root.appendingPathComponent(value.mediaName)
+        }
+        guard let url, FileManager.default.isReadableFile(atPath: url.path) else {
+            playbackIssue = "Không tìm thấy tệp video hoặc audio. Bạn vẫn có thể đọc và ôn phụ đề đã lưu."
+            return
+        }
+        let item = AVPlayerItem(url: url)
+        player.replaceCurrentItem(with: item)
+        itemStatusObserver = item.observe(\.status, options: [.initial, .new]) { [weak self] observed, _ in
+            Task { @MainActor in
+                guard let self, self.player.currentItem === observed, observed.status == .failed else { return }
+                self.failPlayback("Không phát được video hoặc audio. Hãy thử lại; phụ đề và tiến độ vẫn được giữ.")
+            }
+        }
         jump(to: max(0, value.position), autoplay: false)
+    }
+
+    func retryPlayback() {
+        guard let current = lesson else { return }
+        open(current)
+    }
+
+    private func failPlayback(_ message: String) {
+        seekGeneration += 1
+        seekDeadline?.cancel()
+        seekDeadline = nil
+        seeking = false
+        playAfterSeek = false
+        loop = nil
+        active = nil
+        player.pause()
+        player.currentItem?.cancelPendingSeeks()
+        playbackIssue = message
     }
 
     // One stable archive for the bundled example. Play the read-only app asset
@@ -420,7 +457,7 @@ final class StudyModel: ObservableObject {
     }
 
     func tick(_ position: Double) {
-        guard !seeking, position.isFinite, var current = lesson else { return }
+        guard playbackIssue == nil, !seeking, position.isFinite, var current = lesson else { return }
         if let loop, position >= loop.end && player.rate != 0 {
             jump(to: loop.start, autoplay: true)
             return
@@ -442,6 +479,7 @@ final class StudyModel: ObservableObject {
     }
 
     func seek(_ cue: Cue, repeatCue: Bool = false) {
+        guard playbackIssue == nil, lesson?.english.contains(cue) == true else { return }
         loop = repeatCue ? cue : nil
         jump(to: cue.start, autoplay: true)
     }
@@ -450,25 +488,37 @@ final class StudyModel: ObservableObject {
     // Inspect a frame within the cue rather than pausing on the prior frame
     // at a boundary. Playback/repeat still begin at the exact cue start.
     func study(_ cue: Cue) {
-        guard lesson?.english.contains(cue) == true else { return }
+        guard playbackIssue == nil, lesson?.english.contains(cue) == true else { return }
         loop = nil
         jump(to: cue.pausedStudyPosition, autoplay: false, persistOnArrival: true)
     }
 
     private func jump(to seconds: Double, autoplay: Bool, persistOnArrival: Bool = false) {
+        guard playbackIssue == nil else { return }
         seekGeneration += 1
         let generation = seekGeneration
+        seekDeadline?.cancel()
         seeking = true
         playAfterSeek = autoplay
         player.pause()
+        seekDeadline = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 30_000_000_000)
+            guard !Task.isCancelled, let self, self.seekGeneration == generation else { return }
+            self.failPlayback("Mở hoặc tua video quá lâu. Hãy thử lại; phụ đề và tiến độ vẫn được giữ.")
+        }
         player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
             Task { @MainActor in
                 guard let self, self.seekGeneration == generation else { return }
+                self.seekDeadline?.cancel()
+                self.seekDeadline = nil
                 self.seeking = false
                 #if DEBUG
                 nativeFixtureDiagnostic("seek completed=\(finished) requested=\(seconds) actual=\(self.player.currentTime().seconds) autoplay=\(autoplay)")
                 #endif
-                guard finished else { return }
+                guard finished else {
+                    self.failPlayback("Không tua được video hoặc audio. Hãy thử lại; phụ đề và tiến độ vẫn được giữ.")
+                    return
+                }
                 self.tick(self.player.currentTime().seconds)
                 if self.playAfterSeek { self.player.rate = self.rate }
                 else if persistOnArrival { self.pauseAndPersist() }
@@ -902,6 +952,16 @@ struct StudyView: View {
                 .frame(height: max(1, videoHeight))
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel("Video học")
+            if let issue = model.playbackIssue {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(issue).font(.footnote).accessibilityIdentifier("playback-issue")
+                    Button("Thử phát lại") { model.retryPlayback() }
+                        .frame(minHeight: 44).accessibilityIdentifier("retry-playback")
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            } else if model.seeking {
+                ProgressView("Đang mở hoặc tua video…").font(.footnote)
+                    .accessibilityIdentifier("playback-loading")
+            }
             if lesson.englishSource == "apple-on-device-speech" { Text("Phụ đề Anh tự nhận dạng — có thể sai").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("asr-source-label") }
             if let cue = lesson.english.first(where: { $0.id == model.active }) {
                 // Keep a long or large-type caption from taking the entire transcript viewport.
@@ -914,7 +974,7 @@ struct StudyView: View {
                 }.frame(height: 88)
             } else { Text("Chạm một câu để nghe").foregroundStyle(.secondary) }
             HStack {
-                Button { if model.player.rate == 0 { model.player.rate = model.rate } else { model.pauseAndPersist() } } label: { Image(systemName: "playpause.fill").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("Phát hoặc tạm dừng").disabled(model.seeking)
+                Button { if model.player.rate == 0 { model.player.rate = model.rate } else { model.pauseAndPersist() } } label: { Image(systemName: "playpause.fill").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("Phát hoặc tạm dừng").disabled(model.seeking || model.playbackIssue != nil)
                 Menu("Tốc độ \(model.rate, specifier: "%.2g")×") {
                     ForEach([Float(0.75), 1, 1.25, 1.5], id: \.self) { speed in
                         Button("\(speed, specifier: "%.2g")×") { model.rate = speed; if model.player.rate != 0 { model.player.rate = speed } }

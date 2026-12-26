@@ -6,6 +6,49 @@ import Speech
 
 final class NativeLessonTests: XCTestCase {
     @MainActor
+    func testMissingLocalMediaRetainsProgressAndRetriesActualPlayback() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let bundle = Bundle(for: Self.self)
+        let media = try XCTUnwrap(bundle.url(forResource: "original", withExtension: "wav", subdirectory: "GeneratedFixture"))
+        let en = try CaptionParser.parse(Data(contentsOf: XCTUnwrap(bundle.url(forResource: "en", withExtension: "srt", subdirectory: "GeneratedFixture"))))
+        let vi = try CaptionParser.parse(Data(contentsOf: XCTUnwrap(bundle.url(forResource: "vi", withExtension: "srt", subdirectory: "GeneratedFixture"))))
+        let name = "temporarily-missing.wav"
+        let saved = Lesson(mediaName: name, title: "Recover local media", english: en, vietnamese: vi,
+                           position: en[1].start + 0.2, saved: Set([en[1].id]))
+        let data = try JSONEncoder().encode(saved)
+        let record = root.appendingPathComponent("lesson.json")
+        try data.write(to: record)
+        try data.write(to: root.appendingPathComponent(name + ".json"))
+        let model = StudyModel(root: root)
+        XCTAssertNotNil(model.playbackIssue)
+        XCTAssertFalse(model.seeking)
+        XCTAssertNil(model.player.currentItem)
+        model.tick(0)
+        model.seek(en[0])
+        model.pauseAndPersist()
+        let preserved = try JSONDecoder().decode(Lesson.self, from: Data(contentsOf: record))
+        XCTAssertEqual(preserved.position, saved.position)
+        XCTAssertEqual(preserved.saved, saved.saved)
+        XCTAssertEqual(preserved.vietnamese, vi)
+        // Restore the original generated file in this disposable test root.
+        try FileManager.default.copyItem(at: media, to: root.appendingPathComponent(name))
+        model.retryPlayback()
+        try await waitUntil("restored media and seek") {
+            model.playbackIssue == nil && !model.seeking && model.player.currentItem?.status == .readyToPlay &&
+                abs(model.player.currentTime().seconds - saved.position) < 0.35
+        }
+        model.seek(en[1])
+        try await waitUntil("actual restored playback follows second cue") {
+            model.active == en[1].id && model.player.currentTime().seconds > en[1].start + 0.1 && model.player.rate > 0
+        }
+        model.pauseAndPersist()
+        XCTAssertEqual(model.lesson?.saved, saved.saved)
+        XCTAssertEqual(model.lesson?.vietnamese, vi)
+    }
+
+    @MainActor
     func testLocalAudioDecoderInspectsRealFramesAndRejectsDisguisedText() async throws {
         let bundle = Bundle(for: Self.self)
         let media = try XCTUnwrap(bundle.url(forResource: "original", withExtension: "wav", subdirectory: "GeneratedFixture"))
