@@ -900,13 +900,17 @@ struct StudyView: View {
 
     @ViewBuilder
     private func sentencePlaybackActions(_ cue: Cue) -> some View {
-        Button("Dừng tại câu này") { model.study(cue); selected = nil }
-            .buttonStyle(.borderedProminent)
-            .accessibilityIdentifier("detail-study").frame(minHeight: 44)
-            .accessibilityHint("Dừng video ở đầu câu để đọc phụ đề Anh–Việt theo nhịp của bạn.")
-        Button("Lặp câu") { model.seek(cue, repeatCue: true); selected = nil }
-            .buttonStyle(.bordered)
-            .accessibilityIdentifier("detail-repeat").frame(minHeight: 44)
+        Button { model.study(cue); selected = nil } label: {
+            Text("Dừng tại câu này").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.borderedProminent)
+        .accessibilityIdentifier("detail-study")
+        .accessibilityHint("Dừng video ở đầu câu để đọc phụ đề Anh–Việt theo nhịp của bạn.")
+        Button { model.seek(cue, repeatCue: true); selected = nil } label: {
+            Text("Lặp câu").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.bordered)
+        .accessibilityIdentifier("detail-repeat")
     }
 
     var starterButton: some View {

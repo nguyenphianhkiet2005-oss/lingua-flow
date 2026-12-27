@@ -115,6 +115,12 @@ def recover_device(read_state, sim):
     ensure_booted(read_state, sim, status_timeout=300)
 
 
+def prepare_first_ui(reboot, reinstall):
+    """Start Files UI from a new simulator session, not host-test AX state."""
+    reboot()
+    reinstall()
+
+
 # Keep the slow WebKit/rotation probe independent of the local learning suite.
 # The local suite includes any new tests added to its class unless explicitly
 # selected for another mandatory stage.
@@ -217,7 +223,9 @@ def main():
                 "--predicate", 'subsystem == "org.linguaflow.candidate.diagnostics"', check=False)
 
     def files_import():
-        fresh()
+        # Xcode host tests finished but the next UI runner sometimes could not
+        # initialize AX. Reboot before the first UI gate, never retry an assertion.
+        prepare_first_ui(recover, fresh)
         # Debug-only file sharing exposes an empty Documents directory, not
         # Application Support / LinguaFlow. Stage only original CI input files,
         # never a lesson record or pre-seeded captions in app storage.
@@ -283,6 +291,15 @@ def main():
 
 
 class StageTests(unittest.TestCase):
+    def test_first_ui_reboots_before_reinstall_and_propagates_failure(self):
+        events = []
+        prepare_first_ui(lambda: events.append("reboot"), lambda: events.append("reinstall"))
+        self.assertEqual(events, ["reboot", "reinstall"])
+        def failed_boot():
+            raise subprocess.TimeoutExpired(["simctl", "bootstatus"], 300)
+        with self.assertRaises(subprocess.TimeoutExpired):
+            prepare_first_ui(failed_boot, lambda: self.fail("must not install after failed boot"))
+
     def test_prebuilt_test_command_preserves_target_filters_and_result_bundle(self):
         base = ["xcodebuild", "-scheme", "LinguaFlow", "-destination", "platform=iOS Simulator,id=one"]
         filters = ["-resultBundlePath", "/tmp/starter.xcresult", "-only-testing:NativeLessonUITests/OfflineStarterUITests"]

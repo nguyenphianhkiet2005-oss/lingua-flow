@@ -306,7 +306,10 @@ final class OfflineStarterUITests: XCTestCase {
         let repeatReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             repeatButton.exists && repeatButton.isHittable
         }, object: nil)
-        let ready = XCTWaiter.wait(for: [repeatReady], timeout: 10)
+        // The iPad CI AX hierarchy request itself took over ten seconds;
+        // the post-failure dump showed the sheet already rendered. Allow a
+        // bounded presentation/AX window but require an actual reachable tap.
+        let ready = XCTWaiter.wait(for: [repeatReady], timeout: 35)
         if ready != .completed {
             let diagnostic = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             diagnostic.name = "Unverified sentence sheet repeat failure"
@@ -317,6 +320,8 @@ final class OfflineStarterUITests: XCTestCase {
                        "Repeat must be reachable without scrolling. UI: " + app.debugDescription)
         XCTAssertTrue(app.frame.insetBy(dx: -1, dy: -1).contains(repeatButton.frame),
                       "Repeat must fit within the app frame")
+        XCTAssertGreaterThanOrEqual(repeatButton.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(repeatButton.frame.width, 44)
         repeatButton.tap()
         let stop = app.buttons["stop-repeat"]
         XCTAssertTrue(stop.waitForExistence(timeout: 5))
