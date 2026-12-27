@@ -116,8 +116,9 @@ def recover_device(read_state, sim):
 def install_test_app(sim, app, recover):
     """Retry only a timed-out infrastructure install, before any UI assertion.
 
-    The caller has already uninstalled the disposable test app. A timed-out
-    install may have partially completed; reboot and reinstall the same
+    The caller is installing on the disposable CI simulator for the first
+    time or has already uninstalled its test app. A timed-out install may
+    have partially completed; reboot and reinstall the same
     exact-SHA bundle without touching any learner data. Never retry nonzero
     results or a learner test; the second timeout remains a stage failure.
     """
@@ -127,6 +128,17 @@ def install_test_app(sim, app, recover):
         print("NATIVE_SIMULATOR_INSTALL_TIMEOUT: reboot before one bounded retry", flush=True)
         recover()
         sim("install", app, timeout=180)
+
+
+def prepare_host_install(boot, install):
+    """Bounded installation before independent hosted/UI launch assertions.
+
+    Do not manually launch/terminate here: hosted XCTest and every UI test
+    launch the app directly and verify actual behavior. A preflight failure
+    remains a mandatory stage failure, but must not suppress those stages.
+    """
+    boot()
+    install()
 
 
 def prepare_first_ui(reboot, reinstall):
@@ -198,6 +210,9 @@ def main():
                "-derivedDataPath", "/tmp/linguaflow-ios", "-parallel-testing-enabled",
                "NO", "CODE_SIGNING_ALLOWED=NO"]
 
+    def preflight():
+        prepare_host_install(boot, lambda: install_test_app(sim, app, recover))
+
     def host():
         run_test_command(prebuilt_test_command(command, ["-only-testing:NativeLessonTests"]), 900)
 
@@ -263,11 +278,11 @@ def main():
 
     print("SIMULATOR SMOKE", device["name"], udid, flush=True)
     try:
-        boot()
-        sim("install", app, timeout=180)
-        sim("launch", bundle, timeout=90)
-        sim("terminate", bundle, timeout=90)
+        # Hosted XCTest and learner UI stages perform actual app launches.
+        # A separate simctl launch/terminate was redundant and could time out
+        # before run_stages had a chance to preserve independent evidence.
         failures = run_stages([
+            ("simulator install preflight", preflight),
             ("host", host),
             # Run Files on the fresh simulator before lengthy UI/ASR stages.
             # Never omit the subsequent independent learning and consent checks.
@@ -287,6 +302,32 @@ def main():
 
 
 class StageTests(unittest.TestCase):
+    def test_host_preflight_only_boots_and_installs(self):
+        events = []
+        prepare_host_install(lambda: events.append("boot"),
+                             lambda: events.append("install"))
+        self.assertEqual(events, ["boot", "install"])
+
+    def test_preflight_failure_still_attempts_host_and_user_ui(self):
+        events = []
+        def install():
+            events.append("install")
+            raise subprocess.TimeoutExpired(["simctl", "install"], 180)
+        failures = run_stages([
+            ("simulator install preflight", lambda: prepare_host_install(
+                lambda: events.append("boot"), install)),
+            ("host", lambda: events.append("actual hosted launch")),
+            ("Files", lambda: events.append("actual UI launch")),
+        ], lambda: events.append("recover"), lambda _: None)
+        self.assertEqual(events, ["boot", "install", "recover", "actual hosted launch", "actual UI launch"])
+        self.assertEqual(failures, ["simulator install preflight"])
+
+    def test_failed_boot_does_not_attempt_install(self):
+        def boot():
+            raise subprocess.TimeoutExpired(["simctl", "bootstatus"], 600)
+        with self.assertRaises(subprocess.TimeoutExpired):
+            prepare_host_install(boot, lambda: self.fail("should not install"))
+
     def test_install_timeout_reboots_and_reinstalls_exact_bundle_once(self):
         calls = []
         def sim(*args, **kwargs):

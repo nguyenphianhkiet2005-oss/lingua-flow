@@ -29,6 +29,7 @@ jobs:
           node native/ios/Tests/verify-youtube-player.mjs
           python3 native/ios/Tests/verify-release-resources.py
           python3 native/ios/Tests/export-starter-screenshots.py --self-test
+          python3 native/ios/Tests/verify-listing-screenshots.py --self-test
           python3 native/ios/Tests/verify-speech-selector.py --self-test
           python3 native/ios/Tests/run-simulator-checks.py --self-test
           python3 native/ios/Tests/prepare-files-fixture-host.py --self-test
