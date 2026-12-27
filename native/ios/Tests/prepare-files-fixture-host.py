@@ -6,11 +6,11 @@ Never run on a physical device or copy from a user's document library.
 import pathlib
 import platform
 import plistlib
-import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 BUNDLE = "org.linguaflow.cifixture"
 NAME = "LinguaFlow Test Files"
@@ -47,11 +47,19 @@ def stage(container, fixture):
     docs = container / "Documents"
     if "CoreSimulator" not in container.parts or not docs.is_dir() or docs.is_symlink() or any(docs.iterdir()):
         raise ValueError("Refuse non-simulator or nonempty fixture host Documents")
+    # Preflight all authored inputs before creating any provider document.
+    # A missing/symlinked fixture must not leave a partially populated provider.
+    inputs = {}
     for base, target in SOURCES.items():
+        source = fixture / base
+        if source.is_symlink() or not source.is_file():
+            raise ValueError("Missing or unsafe generated fixture: " + base)
+        inputs[target] = source.read_bytes()
+    for target, data in inputs.items():
         with (docs / target).open("xb") as out:
-            out.write((fixture / base).read_bytes())
+            out.write(data)
     with (docs / "LF-import-oversized.srt").open("xb") as out:
-        out.write((fixture / "en.srt").read_bytes())
+        out.write(inputs["LF-import-English.srt"])
         out.write(b" " * 2_000_001)
 
 def main(udid):
@@ -90,6 +98,31 @@ class Contracts(unittest.TestCase):
         self.assertEqual(p["CFBundleSupportedPlatforms"], ["iPhoneSimulator"])
         self.assertTrue(p["UIFileSharingEnabled"] and p["LSSupportsOpeningDocumentsInPlace"])
         self.assertEqual(p["UIDeviceFamily"], [1, 2])
+
+    def test_unknown_device_never_installs(self):
+        payload = '{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-26-0":[{"udid":"different","state":"Booted"}]}}'
+        with patch("subprocess.check_output", return_value=payload) as query, patch("subprocess.run") as action:
+            with self.assertRaises(ValueError):
+                main("not-selected")
+            query.assert_called_once()
+            action.assert_not_called()
+
+    def test_bad_input_leaves_provider_empty(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            fixture = root / "fixture"
+            fixture.mkdir()
+            (fixture / "original.wav").write_bytes(b"fixture")
+            docs = root / "CoreSimulator" / "host" / "Documents"
+            docs.mkdir(parents=True)
+            with self.assertRaises(ValueError):
+                stage(docs.parent, fixture)
+            self.assertFalse(list(docs.iterdir()))
+            (fixture / "en.srt").symlink_to(fixture / "original.wav")
+            (fixture / "vi.srt").write_bytes(b"fixture")
+            with self.assertRaises(ValueError):
+                stage(docs.parent, fixture)
+            self.assertFalse(list(docs.iterdir()))
 
     def test_original_bytes_and_no_overwrite(self):
         with tempfile.TemporaryDirectory() as temp:
