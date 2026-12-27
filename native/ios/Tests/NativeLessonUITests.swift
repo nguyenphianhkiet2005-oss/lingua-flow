@@ -588,6 +588,7 @@ final class FilesImportUITests: XCTestCase {
         XCTAssertFalse(english.isEnabled, "Choose media first")
         XCTAssertFalse(vietnamese.isEnabled, "Choose English captions first")
         reveal(media, in: scroll)
+        XCTAssertGreaterThanOrEqual(media.frame.height, 44, "Media import touch target")
         media.tap()
         chooseFile("LF-import-audio", in: app)
         let selected = app.staticTexts["selected-local-media"]
@@ -608,6 +609,7 @@ final class FilesImportUITests: XCTestCase {
         print("NATIVE_FILES_CANCEL_PRESERVED_DRAFT")
         reveal(english, in: scroll)
         XCTAssertTrue(english.isEnabled)
+        XCTAssertGreaterThanOrEqual(english.frame.height, 44, "English import touch target")
         english.tap()
         chooseFile("LF-import-oversized", in: app)
         let error = app.staticTexts["document-import-error"]
@@ -629,6 +631,7 @@ final class FilesImportUITests: XCTestCase {
         XCTAssertTrue(vietnamese.isEnabled, "A successful English import must enable adding Vietnamese")
         print("NATIVE_FILES_ENGLISH_LABEL confirmed after actual picker selection")
         reveal(vietnamese, in: scroll)
+        XCTAssertGreaterThanOrEqual(vietnamese.frame.height, 44, "Vietnamese import touch target")
         vietnamese.tap()
         chooseFile("LF-import-Vietnamese", in: app)
         let selectedVI = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "✓ Phụ đề Việt"), object: vietnamese)
@@ -705,32 +708,25 @@ final class FilesImportUITests: XCTestCase {
             if reachable(document) {
                 XCTAssertTrue(document.isEnabled, "Authored file must be enabled in the picker", file: file, line: line)
                 let documentType = document.elementType
-                // Both phone and tablet CI showed enabled WAV thumbnails
-                // remaining in Icon Mode after a real tap. Use Files' own
-                // view menu; no importer callback or fixture bypass.
+                // The cell's default hit point is not necessarily its file icon.
+                // In CI the iPad view-menu tap never opened the menu, and the
+                // iPhone List Mode cell tap still did not reach the picker delegate.
+                // Target the real visible icon within the enabled file cell, using
+                // its observed geometry rather than a fixed coordinate or a
+                // direct importer hook. Works in either Files display mode.
+                let icon = document.images.firstMatch
+                XCTAssertTrue(icon.exists, "Expected the real Files document icon. UI: " + app.debugDescription, file: file, line: line)
+                let cellFrame = document.frame
+                let iconFrame = icon.frame
+                XCTAssertTrue(cellFrame.width > 0 && cellFrame.height > 0 &&
+                              iconFrame.width > 0 && iconFrame.height > 0 &&
+                              cellFrame.contains(iconFrame),
+                              "Document icon must lie inside the enabled file cell", file: file, line: line)
+                let offset = CGVector(dx: (iconFrame.midX - cellFrame.minX) / cellFrame.width,
+                                      dy: (iconFrame.midY - cellFrame.minY) / cellFrame.height)
                 let fileView = app.collectionViews["File View"]
-                func isListView() -> Bool {
-                    fileView.exists && (fileView.value as? String)?.localizedCaseInsensitiveContains("list") == true
-                }
-                if !isListView() {
-                    let menu = UIDevice.current.userInterfaceIdiom == .pad
-                        ? app.buttons["DOC.itemCollectionMenuButton.Icons"]
-                        : app.buttons["OverflowBarButtonItem"]
-                    XCTAssertTrue(reachable(menu), "Files view menu is not reachable. UI: " + app.debugDescription, file: file, line: line)
-                    menu.tap()
-                    let list = app.buttons.matching(NSPredicate(format: "label == %@", "List")).firstMatch
-                    XCTAssertTrue(list.waitForExistence(timeout: 25), "Files view menu did not offer List. UI: " + app.debugDescription, file: file, line: line)
-                    list.tap()
-                    let listReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                        isListView() && document.exists && document.isHittable
-                    }, object: nil)
-                    XCTAssertEqual(XCTWaiter.wait(for: [listReady], timeout: 35), .completed,
-                                   "Files list transition did not settle. UI: " + app.debugDescription, file: file, line: line)
-                }
-                XCTAssertTrue(isListView(), "Must observe actual Files list mode", file: file, line: line)
-                XCTAssertTrue(document.isEnabled && document.isHittable, file: file, line: line)
-                print("NATIVE_FILES_PICKER_LIST_VIEW " + stem)
-                document.tap()
+                print("NATIVE_FILES_PICKER_ICON_TARGET \(stem) mode=\(fileView.value ?? "unknown") cell=\(cellFrame) icon=\(iconFrame) offset=\(offset)")
+                document.coordinate(withNormalizedOffset: offset).tap()
                 print("NATIVE_FILES_PICKER_CELL " + stem)
                 print("NATIVE_FILES_PICKER_TAPPED " + stem)
                 let pickerTarget = NSCompoundPredicate(andPredicateWithSubpredicates: [

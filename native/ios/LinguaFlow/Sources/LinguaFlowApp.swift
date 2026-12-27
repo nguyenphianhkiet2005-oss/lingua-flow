@@ -667,12 +667,17 @@ private final class LocalSpeechOperation {
 // screen cover avoids the iPad floating popover's unreliable selection path.
 private struct LessonDocumentPicker: UIViewControllerRepresentable {
     let contentTypes: [UTType]
+    let copySelectedMedia: Bool
     let onSelection: (URL?) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(onSelection: onSelection) }
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: contentTypes, asCopy: false)
+        // The lesson owns a copy of media; it never edits the provider's
+        // original. Request the system import-copy handoff for that use case.
+        // Captions stay open-in-place so their size can be checked before
+        // copying or decoding; the parser retains the existing scoped access.
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: contentTypes, asCopy: copySelectedMedia)
         picker.allowsMultipleSelection = false
         picker.delegate = context.coordinator
         return picker
@@ -796,7 +801,7 @@ struct StudyView: View {
                 }
             }
             .fullScreenCover(isPresented: $picking) {
-                LessonDocumentPicker(contentTypes: importContentTypes) { url in
+                LessonDocumentPicker(contentTypes: importContentTypes, copySelectedMedia: kind == 0) { url in
                     // Read/copy while the picker still grants access.
                     if let url { receiveImport(.success(url)) }
                     picking = false
@@ -992,14 +997,18 @@ struct StudyView: View {
 
     var importControls: some View {
         Group {
-            Button(media == nil ? "1. Chọn video / audio" : "✓ Đổi video / audio") { beginPicking(0) }
-                .accessibilityIdentifier("choose-local-media")
+            Button { beginPicking(0) } label: {
+                Text(media == nil ? "1. Chọn video / audio" : "✓ Đổi video / audio")
+                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            }.accessibilityIdentifier("choose-local-media")
             if media != nil {
                 Text(mediaTitle).font(.subheadline).foregroundStyle(.secondary)
                     .accessibilityIdentifier("selected-local-media")
             }
-            Button(english.isEmpty ? "2. Chọn phụ đề tiếng Anh" : "✓ Phụ đề Anh") { beginPicking(1) }
-                .disabled(media == nil).accessibilityIdentifier("choose-local-english")
+            Button { beginPicking(1) } label: {
+                Text(english.isEmpty ? "2. Chọn phụ đề tiếng Anh" : "✓ Phụ đề Anh")
+                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            }.disabled(media == nil).accessibilityIdentifier("choose-local-english")
             if media != nil && english.isEmpty {
                 Button("Tạo phụ đề Anh tại chỗ (≤ 60 giây)") {
                     guard let media else { return }
@@ -1013,8 +1022,10 @@ struct StudyView: View {
                 Text("Chỉ dùng tệp bạn được phép xử lý. Nhận dạng có thể sai; không gửi audio đi.")
                     .font(.footnote)
             }
-            Button(vietnamese.isEmpty ? "3. Thêm phụ đề Việt (không bắt buộc)" : "✓ Phụ đề Việt") { beginPicking(2) }
-                .disabled(english.isEmpty).accessibilityIdentifier("choose-local-vietnamese")
+            Button { beginPicking(2) } label: {
+                Text(vietnamese.isEmpty ? "3. Thêm phụ đề Việt (không bắt buộc)" : "✓ Phụ đề Việt")
+                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            }.disabled(english.isEmpty).accessibilityIdentifier("choose-local-vietnamese")
             Button("Mở bài học") {
                 guard let media else { return }
                 Task {
