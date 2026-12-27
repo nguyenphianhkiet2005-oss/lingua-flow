@@ -6,8 +6,6 @@ No permission grants, retry-to-green, or reuse of learner data.
 import json
 import os
 import pathlib
-import plistlib
-import shutil
 import signal
 import subprocess
 import sys
@@ -226,28 +224,10 @@ def main():
         # Xcode host tests finished but the next UI runner sometimes could not
         # initialize AX. Reboot before the first UI gate, never retry an assertion.
         prepare_first_ui(recover, fresh)
-        # Debug-only file sharing exposes an empty Documents directory, not
-        # Application Support / LinguaFlow. Stage only original CI input files,
-        # never a lesson record or pre-seeded captions in app storage.
-        plist = plistlib.loads((pathlib.Path(app) / "Info.plist").read_bytes())
-        if not (plist.get("UIFileSharingEnabled") is True and plist.get("LSSupportsOpeningDocumentsInPlace") is True):
-            print("NATIVE_DEBUG_FILES_PLIST", {key: plist.get(key) for key in ("UIFileSharingEnabled", "LSSupportsOpeningDocumentsInPlace")}, flush=True)
-            raise subprocess.CalledProcessError(1, ["Debug Files fixture folder unavailable"])
-        container = pathlib.Path(subprocess.check_output(
-            ["xcrun", "simctl", "get_app_container", udid, bundle, "data"], text=True
-        ).strip()).resolve()
-        docs = container / "Documents"
-        if "CoreSimulator" not in container.parts or not docs.is_dir() or any(docs.iterdir()):
-            raise subprocess.CalledProcessError(1, ["Nonempty or non-simulator Documents refused"])
-        fixture = pathlib.Path(__file__).resolve().parent / "GeneratedFixture"
-        for source, target in (("original.wav", "LF-import-audio.wav"),
-                               ("en.srt", "LF-import-English.srt"),
-                               ("vi.srt", "LF-import-Vietnamese.srt")):
-            shutil.copyfile(fixture / source, docs / target)
-        # A valid prefix followed by too many bytes must be rejected, not stored.
-        with (docs / "LF-import-oversized.srt").open("xb") as output:
-            output.write((fixture / "en.srt").read_bytes())
-            output.write(b" " * 2_000_001)
+        # Stage original fixture files in a separate simulator-only app.
+        # The learner selects them via the actual system Files picker, not
+        # an import from LinguaFlow's own provider or a callback bypass.
+        run("python3", "native/ios/Tests/prepare-files-fixture-host.py", udid)
         sim("ui", "appearance", appearance)
         try:
             run_test_command(prebuilt_test_command(command, ["-only-testing:NativeLessonUITests/FilesImportUITests"]), 900)

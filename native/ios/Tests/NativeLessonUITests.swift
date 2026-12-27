@@ -570,7 +570,7 @@ final class SpeechConsentUITests: XCTestCase {
 
 
 final class FilesImportUITests: XCTestCase {
-    // Only source files were placed in the disposable simulator Documents
+    // Only source files were placed in a separate disposable fixture host Documents
     // folder; no lesson exists. All imports must go through the system picker.
     @MainActor
     func testActualFilesImportRejectsOversizeAndRestoresBilingualLesson() throws {
@@ -693,7 +693,7 @@ final class FilesImportUITests: XCTestCase {
         // repeatedly re-resolved disappearing index 2; the visible sidebar
         // cell was never tapped on iPad even after 180 seconds.
         let document = app.cells.matching(target).firstMatch
-        let folder = app.cells["LinguaFlow, Container"]
+        let folder = app.cells.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@", "LinguaFlow Test Files, Container", "LinguaFlow Test Files")).firstMatch
         let local = app.cells.matching(NSPredicate(format: "identifier == %@ OR identifier == %@",
             "DOC.sidebar.item.On My iPad", "DOC.sidebar.item.On My iPhone")).firstMatch
         let browse = app.buttons["Browse"]
