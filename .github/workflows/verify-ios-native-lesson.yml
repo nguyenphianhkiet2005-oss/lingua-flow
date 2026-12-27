@@ -5,6 +5,9 @@ on:
     paths:
       - 'native/ios/**'
       - '.github/workflows/verify-ios-native-lesson.yml'
+      # Evidence lives in these files; a whitespace-only gate repair must rerun the candidate.
+      - 'DEVELOPMENT-PROGRESS.md'
+      - 'docs/MASTER-DEVELOPMENT-STATUS.md'
 permissions:
   contents: read
 concurrency:
