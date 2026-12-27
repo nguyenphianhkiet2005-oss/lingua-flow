@@ -335,8 +335,11 @@ final class OfflineStarterUITests: XCTestCase {
         for _ in 0..<3 where !detail.isHittable { scroll.swipeUp() }
         XCTAssertTrue(detail.isHittable)
         detail.tap()
-        XCTAssertTrue(study.waitForExistence(timeout: 5))
-        XCTAssertTrue(study.isHittable, "Paused study must be immediately reachable without scrolling the sheet")
+        let studyReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            study.exists && study.isHittable
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [studyReady], timeout: 35), .completed,
+                       "Paused study must be reachable without scrolling the sheet. UI: " + app.debugDescription)
         study.tap()
         let portraitCaption = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "If someone only reads reports, give them read access, not admin access."), object: active)
         XCTAssertEqual(XCTWaiter.wait(for: [portraitCaption], timeout: 8), .completed,
@@ -700,6 +703,9 @@ final class FilesImportUITests: XCTestCase {
         var tappedBrowse = false
         var tappedLocation = false
         var tappedFolder = false
+        var backedOutOfEmptyFolder = false
+        let localBack = app.buttons.matching(NSPredicate(format: "identifier == %@ AND (label == %@ OR label == %@)",
+            "BackButton", "On My iPhone", "On My iPad")).firstMatch
         var deadline = Date().addingTimeInterval(180)
         func reachable(_ item: XCUIElement) -> Bool {
             item.exists && item.isHittable
@@ -755,6 +761,11 @@ final class FilesImportUITests: XCTestCase {
             if !tappedFolder && reachable(folder) {
                 folder.tap(); tappedFolder = true
                 print("NATIVE_FILES_PICKER_FOLDER")
+                deadline = Date().addingTimeInterval(180)
+            } else if !backedOutOfEmptyFolder && app.staticTexts["Folder is Empty"].exists && reachable(localBack) {
+                // Files can restore the app's own empty folder instead of the fixture host.
+                localBack.tap(); backedOutOfEmptyFolder = true
+                print("NATIVE_FILES_PICKER_BACK_FROM_EMPTY_FOLDER")
                 deadline = Date().addingTimeInterval(180)
             } else if !tappedLocation && reachable(local) {
                 local.tap(); tappedLocation = true

@@ -1,5 +1,9 @@
 # Master Development Status
 
+## Native acceptance — Files restored empty folder (2026-12-27 Eastern)
+
+- Exact `168a7c1` [CI 52173696519](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52173696519): portable PASS; iPad FAIL; iPhone cancelled after host, starter and normal speech-consent stages passed. iPhone Files first failure hierarchy was the app's own empty LinguaFlow folder, with real BackButton labeled On My iPhone. Navigate once to its parent when empty, then require real fixture selection and durable lesson as before. iPad picker stayed open after WAV tap with no callback; add DEBUG opt-in picker and sentence sheet action/presentation diagnostics, no paths/content. iPad repeat engaged but next sheet AX deadline missed; require paused-study actual hittability within 35s, without retries. Native exact-SHA validation pending; Linux lacks Xcode. No hardware, successful ASR, automatic EN–VI, live YouTube or signing/upload verified.
+
 ## Native candidate — initial iPhone launch preflight timeout (2026-12-27 Eastern)
 
 - Exact `8b2845b` [CI 52159410772](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52159410772) terminal: portable and iPad PASS. [iPhone job](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52159410772/job/161288741000) passed unsigned simulator/device Release build; boot status reached Finished and install returned, then standalone `simctl launch org.linguaflow.candidate` exceeded 90s before `run_stages` at 20:30:13 UTC. No host, Files, starter/screenshots, consent or seeded/UI stage ran; no iPhone product behavior can be inferred from this failure.

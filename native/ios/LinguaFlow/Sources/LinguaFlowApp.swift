@@ -680,6 +680,7 @@ private struct LessonDocumentPicker: UIViewControllerRepresentable {
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: contentTypes, asCopy: copySelectedMedia)
         picker.allowsMultipleSelection = false
         picker.delegate = context.coordinator
+        nativeFixtureDiagnostic("picker created copy=\(copySelectedMedia)")
         return picker
     }
 
@@ -690,10 +691,12 @@ private struct LessonDocumentPicker: UIViewControllerRepresentable {
         init(onSelection: @escaping (URL?) -> Void) { self.onSelection = onSelection }
 
         func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            nativeFixtureDiagnostic("picker delegate selected count=\(urls.count)")
             finish(urls.first)
         }
 
         func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            nativeFixtureDiagnostic("picker delegate cancelled")
             finish(nil)
         }
 
@@ -850,6 +853,7 @@ struct StudyView: View {
                     }.scrollDismissesKeyboard(.never)
                         .accessibilityIdentifier("detail-scroll")
                 }.presentationDetents([.medium, .large], selection: $detailDetent)
+                    .onAppear { nativeFixtureDiagnostic("sentence detail sheet appeared") }
             }
             .sheet(isPresented: $review) {
                 NavigationStack {
@@ -1113,7 +1117,10 @@ struct StudyView: View {
                                     Text(lesson.translationText(for: cue) ?? "").font(.body)
                                 }.frame(maxWidth: .infinity, alignment: .leading)
                             }.buttonStyle(.plain).accessibilityIdentifier("seek-cue-\(cue.id)")
-                            Button { selected = cue } label: { Image(systemName: "text.bubble").frame(width: 44, height: 44) }
+                            Button {
+                                nativeFixtureDiagnostic("sentence detail action")
+                                selected = cue
+                            } label: { Image(systemName: "text.bubble").frame(width: 44, height: 44) }
                                 .accessibilityLabel("Xem nghĩa câu: \(cue.text)").accessibilityIdentifier("detail-cue-\(cue.id)")
                         }.padding(10).background(model.active == cue.id ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
                             .id(cue.id)
