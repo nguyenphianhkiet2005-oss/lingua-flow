@@ -73,10 +73,11 @@ jobs:
           git diff --check HEAD^ HEAD
       - name: Generate original speech and timed caption fixture
         run: python3 native/ios/Tests/generate-fixture.py
-      - name: Unsigned universal simulator app
+      - name: Unsigned universal simulator app and test products
         run: |
-          xcodebuild -project native/ios/LinguaFlow.xcodeproj -scheme LinguaFlow -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/linguaflow-ios CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -project native/ios/LinguaFlow.xcodeproj -scheme LinguaFlow -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/linguaflow-ios CODE_SIGNING_ALLOWED=NO build-for-testing
           test -d /tmp/linguaflow-ios/Build/Products/Debug-iphonesimulator/LinguaFlow.app
+          test -n "$(find /tmp/linguaflow-ios/Build/Products -maxdepth 1 -name '*.xctestrun' -print -quit)"
           python3 native/ios/Tests/verify-speech-selector.py --debug /tmp/linguaflow-ios/Build/Products/Debug-iphonesimulator/LinguaFlow.app
       - name: Unsigned universal device release build and bundle inspection
         run: |

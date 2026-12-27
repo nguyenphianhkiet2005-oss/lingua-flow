@@ -122,6 +122,11 @@ SEEDED_CLASS = "NativeLessonUITests/NativeLessonUITests"
 YOUTUBE_TEST = SEEDED_CLASS + "/testYouTubeLinkEntryAndReopenWithoutCaptions"
 
 
+def prebuilt_test_command(base, filters):
+    """Reuse the exact-SHA test products built once by the CI workflow."""
+    return [*base, *filters, "test-without-building"]
+
+
 def seeded_stage_specs():
     return [
         ("seeded local learning UI",
@@ -174,13 +179,13 @@ def main():
                "NO", "CODE_SIGNING_ALLOWED=NO"]
 
     def host():
-        run_test_command([*command, "-only-testing:NativeLessonTests", "test"], 900)
+        run_test_command(prebuilt_test_command(command, ["-only-testing:NativeLessonTests"]), 900)
 
     def starter():
         fresh()
         sim("ui", "appearance", appearance)
-        run_test_command([*command, "-resultBundlePath", result,
-            "-only-testing:NativeLessonUITests/OfflineStarterUITests", "test"], 600)
+        run_test_command(prebuilt_test_command(command, ["-resultBundlePath", result,
+            "-only-testing:NativeLessonUITests/OfflineStarterUITests"]), 600)
 
     # Export only after a passing starter test. Failure remains a gate.
     def screenshots():
@@ -205,7 +210,7 @@ def main():
         sim("ui", "appearance", appearance)
         print("NATIVE_UI_APPEARANCE", family, appearance, flush=True)
         try:
-            run_test_command([*command, *filters, "test"], timeout)
+            run_test_command(prebuilt_test_command(command, filters), timeout)
         finally:
             # Only opt-in, numeric/boolean fixture diagnostics; no learner content.
             sim("spawn", "log", "show", "--last", "20m", "--style", "compact",
@@ -237,7 +242,7 @@ def main():
             output.write(b" " * 2_000_001)
         sim("ui", "appearance", appearance)
         try:
-            run_test_command([*command, "-only-testing:NativeLessonUITests/FilesImportUITests", "test"], 900)
+            run_test_command(prebuilt_test_command(command, ["-only-testing:NativeLessonUITests/FilesImportUITests"]), 900)
         finally:
             # Only opt-in, numeric/boolean fixture diagnostics; no learner content.
             sim("spawn", "log", "show", "--last", "20m", "--style", "compact",
@@ -247,7 +252,7 @@ def main():
         fresh()
         # Normal system permission UI only; never edit TCC or grant permission.
         try:
-            run_test_command([*command, "-only-testing:NativeLessonUITests/SpeechConsentUITests", "test"], 600)
+            run_test_command(prebuilt_test_command(command, ["-only-testing:NativeLessonUITests/SpeechConsentUITests"]), 600)
         finally:
             sim("spawn", "log", "show", "--last", "20m", "--style", "compact",
                 "--predicate", 'subsystem == "org.linguaflow.candidate.diagnostics"', check=False)
@@ -278,6 +283,14 @@ def main():
 
 
 class StageTests(unittest.TestCase):
+    def test_prebuilt_test_command_preserves_target_filters_and_result_bundle(self):
+        base = ["xcodebuild", "-scheme", "LinguaFlow", "-destination", "platform=iOS Simulator,id=one"]
+        filters = ["-resultBundlePath", "/tmp/starter.xcresult", "-only-testing:NativeLessonUITests/OfflineStarterUITests"]
+        self.assertEqual(prebuilt_test_command(base, filters), [*base, *filters, "test-without-building"])
+        self.assertEqual(base[-1], "platform=iOS Simulator,id=one")
+        for _, seeded_filters, _ in seeded_stage_specs():
+            self.assertEqual(prebuilt_test_command(base, seeded_filters), [*base, *seeded_filters, "test-without-building"])
+
     def test_failure_does_not_skip_other_checks_or_pass(self):
         events = []
 
