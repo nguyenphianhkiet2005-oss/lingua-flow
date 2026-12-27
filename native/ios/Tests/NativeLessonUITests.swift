@@ -697,6 +697,7 @@ final class FilesImportUITests: XCTestCase {
         var tappedBrowse = false
         var tappedLocation = false
         var tappedFolder = false
+        var selectedListView = false
         var deadline = Date().addingTimeInterval(180)
         func reachable(_ item: XCUIElement) -> Bool {
             item.exists && item.isHittable
@@ -705,6 +706,23 @@ final class FilesImportUITests: XCTestCase {
             if reachable(document) {
                 XCTAssertTrue(document.isEnabled, "Authored file must be enabled in the picker", file: file, line: line)
                 let documentType = document.elementType
+                // iPad CI exposes an enabled WAV thumbnail but its icon tap
+                // sometimes never selects the file. Use the real Files view
+                // menu to switch to List before selecting a document.
+                let icons = app.buttons["DOC.itemCollectionMenuButton.Icons"]
+                if UIDevice.current.userInterfaceIdiom == .pad && !selectedListView && reachable(icons) {
+                    icons.tap()
+                    let list = app.buttons.matching(NSPredicate(format: "label == %@", "List")).firstMatch
+                    XCTAssertTrue(list.waitForExistence(timeout: 25), "Files view menu did not offer List. UI: " + app.debugDescription, file: file, line: line)
+                    list.tap()
+                    let listReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                        !icons.exists && document.exists && document.isHittable
+                    }, object: nil)
+                    XCTAssertEqual(XCTWaiter.wait(for: [listReady], timeout: 35), .completed,
+                                   "Files list transition did not settle", file: file, line: line)
+                    selectedListView = true
+                    print("NATIVE_FILES_PICKER_LIST_VIEW " + stem)
+                }
                 // On the iPhone icon grid the cell midpoint intersects the
                 // filename label, not the file thumbnail. CI saw the enabled
                 // WAV cell remain on screen after that tap, with no callback.
@@ -712,7 +730,7 @@ final class FilesImportUITests: XCTestCase {
                 let icon = document.images.firstMatch
                 let frame = document.frame
                 let iconFrame = icon.exists ? icon.frame : .zero
-                if !iconFrame.isEmpty && frame.contains(iconFrame) {
+                if UIDevice.current.userInterfaceIdiom != .pad && !iconFrame.isEmpty && frame.contains(iconFrame) {
                     document.coordinate(withNormalizedOffset: CGVector(
                         dx: (iconFrame.midX - frame.minX) / frame.width,
                         dy: (iconFrame.midY - frame.minY) / frame.height
