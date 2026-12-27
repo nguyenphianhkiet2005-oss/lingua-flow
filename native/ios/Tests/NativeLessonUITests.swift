@@ -589,6 +589,17 @@ final class FilesImportUITests: XCTestCase {
                       "Picker selection did not produce media label. UI: " + app.debugDescription)
         XCTAssertEqual(selected.label, "LF-import-audio")
         print("NATIVE_FILES_MEDIA_LABEL confirmed after actual picker selection")
+        // Cancel a real second picker without destroying the selected draft.
+        reveal(media, in: scroll)
+        media.tap()
+        let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 30), "Files cancellation must be available")
+        cancel.tap()
+        let dismissal = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: cancel)
+        XCTAssertEqual(XCTWaiter.wait(for: [dismissal], timeout: 90), .completed)
+        XCTAssertEqual(selected.label, "LF-import-audio")
+        XCTAssertTrue(english.isEnabled, "Cancel must preserve the previous media draft")
+        print("NATIVE_FILES_CANCEL_PRESERVED_DRAFT")
         reveal(english, in: scroll)
         XCTAssertTrue(english.isEnabled)
         english.tap()

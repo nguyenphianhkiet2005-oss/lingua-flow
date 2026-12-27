@@ -662,10 +662,50 @@ private final class LocalSpeechOperation {
     }
 }
 
+// Present the actual Files browser rather than an app-built imitation. UIKit's
+// delegate lets cancellation leave the current draft untouched, and a full
+// screen cover avoids the iPad floating popover's unreliable selection path.
+private struct TabletDocumentPicker: UIViewControllerRepresentable {
+    let contentTypes: [UTType]
+    let onSelection: (URL?) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(onSelection: onSelection) }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: contentTypes, asCopy: false)
+        picker.allowsMultipleSelection = false
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: UIDocumentPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        private var onSelection: ((URL?) -> Void)?
+        init(onSelection: @escaping (URL?) -> Void) { self.onSelection = onSelection }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            finish(urls.first)
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            finish(nil)
+        }
+
+        private func finish(_ url: URL?) {
+            let callback = onSelection
+            onSelection = nil
+            callback?(url)
+        }
+    }
+}
+
 struct StudyView: View {
     @StateObject private var model = StudyModel()
     @Environment(\.scenePhase) private var phase
     @State private var picking = false
+    @State private var pickingOnTablet = false
+    @State private var tabletPickerError: String?
     @State private var kind: Int = 0
     @State private var media: URL?
     @State private var mediaTitle = ""
@@ -737,56 +777,20 @@ struct StudyView: View {
                     }
                 }
             }
-            .fileImporter(isPresented: $picking, allowedContentTypes: kind == 0 ? [.movie, .audio] : [.item]) { result in
-                #if DEBUG
-                nativeFixtureDiagnostic("picker callback kind=\(kind)")
-                #endif
-                do {
-                    let url = try result.get()
-                    #if DEBUG
-                    nativeFixtureDiagnostic("picker returned localURL=\(url.isFileURL) kind=\(kind)")
-                    #endif
-                    if kind == 0 {
-                        // Copy immediately while Files grants access; retain an app-owned temporary URL.
-                        let allowed = url.startAccessingSecurityScopedResource()
-                        defer { if allowed { url.stopAccessingSecurityScopedResource() } }
-                        #if DEBUG
-                        nativeFixtureDiagnostic("media picker securityScope=\(allowed)")
-                        #endif
-                        let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "." + url.pathExtension)
-                        try FileManager.default.copyItem(at: url, to: temp)
-                        if let old = media { try? FileManager.default.removeItem(at: old) }
-                        media = temp
-                        english = []; vietnamese = []; generatedEnglish = false
-                        mediaTitle = url.deletingPathExtension().lastPathComponent
-                        #if DEBUG
-                        nativeFixtureDiagnostic("media draft committed")
-                        #endif
-                    } else {
-                        let allowed = url.startAccessingSecurityScopedResource()
-                        defer { if allowed { url.stopAccessingSecurityScopedResource() } }
-                        let cues = try CaptionParser.readFile(url)
-                        if kind == 1 { english = cues; vietnamese = []; generatedEnglish = false }
-                        else if kind == 2 {
-                            // Keep the previously selected valid track if the
-                            // replacement is misaligned; learner can retry now.
-                            guard CaptionParser.aligned(english, cues) else { throw ImportError.misaligned }
-                            vietnamese = cues
-                        }
-                        else if let mediaName = attachToMedia {
-                            try model.addProvidedTranslation(mediaName: mediaName, cues: cues)
-                        }
-                        #if DEBUG
-                        if kind == 1 || kind == 2 {
-                            nativeFixtureDiagnostic("caption draft committed kind=\(kind) count=\(cues.count) securityScope=\(allowed)")
-                        }
-                        #endif
-                    }
-                } catch {
-                    #if DEBUG
-                    nativeFixtureDiagnostic("picker error kind=\(kind) code=\((error as NSError).code)")
-                    #endif
-                    model.error = error.localizedDescription
+            .fileImporter(isPresented: $picking, allowedContentTypes: importContentTypes) { result in
+                receiveImport(result)
+            }
+            .fullScreenCover(isPresented: $pickingOnTablet, onDismiss: {
+                // Present import errors only once the full-screen picker is gone.
+                if let message = tabletPickerError {
+                    tabletPickerError = nil
+                    model.error = message
+                }
+            }) {
+                TabletDocumentPicker(contentTypes: importContentTypes) { url in
+                    // Read/copy while the picker still grants access.
+                    if let url { receiveImport(.success(url), deferErrorUntilTabletDismissal: true) }
+                    pickingOnTablet = false
                 }
             }
             .fullScreenCover(isPresented: $showYouTube) { YouTubeStudyView() }
@@ -910,15 +914,80 @@ struct StudyView: View {
             .disabled(model.importing)
     }
 
+    private var importContentTypes: [UTType] { kind == 0 ? [.movie, .audio] : [.item] }
+
+    private func beginPicking(_ nextKind: Int) {
+        kind = nextKind
+        // Avoid the floating SwiftUI importer on iPad. CI has repeatedly
+        // observed a reachable file thumbnail but no selection callback.
+        // Keep the known iPhone importer path and share all import validation.
+        if UIDevice.current.userInterfaceIdiom == .pad { pickingOnTablet = true }
+        else { picking = true }
+    }
+
+    private func receiveImport(_ result: Result<URL, Error>, deferErrorUntilTabletDismissal: Bool = false) {
+        #if DEBUG
+        nativeFixtureDiagnostic("picker callback kind=\(kind)")
+        #endif
+        do {
+            let url = try result.get()
+            #if DEBUG
+            nativeFixtureDiagnostic("picker returned localURL=\(url.isFileURL) kind=\(kind)")
+            #endif
+            if kind == 0 {
+                // Copy immediately while Files grants access; retain an app-owned temporary URL.
+                let allowed = url.startAccessingSecurityScopedResource()
+                defer { if allowed { url.stopAccessingSecurityScopedResource() } }
+                #if DEBUG
+                nativeFixtureDiagnostic("media picker securityScope=\(allowed)")
+                #endif
+                let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "." + url.pathExtension)
+                try FileManager.default.copyItem(at: url, to: temp)
+                if let old = media { try? FileManager.default.removeItem(at: old) }
+                media = temp
+                english = []; vietnamese = []; generatedEnglish = false
+                mediaTitle = url.deletingPathExtension().lastPathComponent
+                #if DEBUG
+                nativeFixtureDiagnostic("media draft committed")
+                #endif
+            } else {
+                let allowed = url.startAccessingSecurityScopedResource()
+                defer { if allowed { url.stopAccessingSecurityScopedResource() } }
+                let cues = try CaptionParser.readFile(url)
+                if kind == 1 { english = cues; vietnamese = []; generatedEnglish = false }
+                else if kind == 2 {
+                    // Keep the previously selected valid track if the
+                    // replacement is misaligned; learner can retry now.
+                    guard CaptionParser.aligned(english, cues) else { throw ImportError.misaligned }
+                    vietnamese = cues
+                }
+                else if let mediaName = attachToMedia {
+                    try model.addProvidedTranslation(mediaName: mediaName, cues: cues)
+                }
+                #if DEBUG
+                if kind == 1 || kind == 2 {
+                    nativeFixtureDiagnostic("caption draft committed kind=\(kind) count=\(cues.count) securityScope=\(allowed)")
+                }
+                #endif
+            }
+        } catch {
+            #if DEBUG
+            nativeFixtureDiagnostic("picker error kind=\(kind) code=\((error as NSError).code)")
+            #endif
+            if deferErrorUntilTabletDismissal { tabletPickerError = error.localizedDescription }
+            else { model.error = error.localizedDescription }
+        }
+    }
+
     var importControls: some View {
         Group {
-            Button(media == nil ? "1. Chọn video / audio" : "✓ Đổi video / audio") { kind = 0; picking = true }
+            Button(media == nil ? "1. Chọn video / audio" : "✓ Đổi video / audio") { beginPicking(0) }
                 .accessibilityIdentifier("choose-local-media")
             if media != nil {
                 Text(mediaTitle).font(.subheadline).foregroundStyle(.secondary)
                     .accessibilityIdentifier("selected-local-media")
             }
-            Button(english.isEmpty ? "2. Chọn phụ đề tiếng Anh" : "✓ Phụ đề Anh") { kind = 1; picking = true }
+            Button(english.isEmpty ? "2. Chọn phụ đề tiếng Anh" : "✓ Phụ đề Anh") { beginPicking(1) }
                 .disabled(media == nil).accessibilityIdentifier("choose-local-english")
             if media != nil && english.isEmpty {
                 Button("Tạo phụ đề Anh tại chỗ (≤ 60 giây)") {
@@ -933,7 +1002,7 @@ struct StudyView: View {
                 Text("Chỉ dùng tệp bạn được phép xử lý. Nhận dạng có thể sai; không gửi audio đi.")
                     .font(.footnote)
             }
-            Button(vietnamese.isEmpty ? "3. Thêm phụ đề Việt (không bắt buộc)" : "✓ Phụ đề Việt") { kind = 2; picking = true }
+            Button(vietnamese.isEmpty ? "3. Thêm phụ đề Việt (không bắt buộc)" : "✓ Phụ đề Việt") { beginPicking(2) }
                 .disabled(english.isEmpty).accessibilityIdentifier("choose-local-vietnamese")
             Button("Mở bài học") {
                 guard let media else { return }
@@ -1004,8 +1073,7 @@ struct StudyView: View {
                         }
                         Button("Thêm tệp phụ đề Việt") {
                             attachToMedia = lesson.mediaName
-                            kind = 3
-                            picking = true
+                            beginPicking(3)
                         }.buttonStyle(.bordered).frame(minHeight: 44)
                     } else if lesson.translationSource == "bundled-authored" {
                         Text("Bài mẫu offline · Phụ đề song ngữ soạn sẵn")
