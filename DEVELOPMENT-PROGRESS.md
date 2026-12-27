@@ -1,8 +1,12 @@
 # LinguaFlow development progress
 
+## Restore native CI gate (2026-12-27 Eastern)
+
+- Exact 0e4fa98 CI [52108205836](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52108205836): portable contract checks and all 17 simulator-runner Python self-tests passed; `git diff --check HEAD^ HEAD` failed on trailing whitespace in the two progress documents, so simulator matrix never ran. Remove both offending spaces; preserve the actual Files list-mode test unchanged and rerun both simulators. No native test/production success inferred from this portable run.
+
 ## Exercise actual Files list mode on both platforms (2026-12-27 Eastern)
 
-- Exact bee20b9 CI [52094664763](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52094664763) now terminal. iPhone [161081468020](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52094664763/job/161081468020) also failed WAV thumbnail selection without dismissal/callback (line 592, 90s). Failure hierarchy shows enabled WAV in File View / Icon Mode and actual OverflowBarButtonItem (More). Other iPhone gates all passed: host 9/9, starter/repeat/screenshot, consent fallback, seeded touch/correction/word review, YouTube link/recovery/layout. iPad same selection failure, other gates passed. 
+- Exact bee20b9 CI [52094664763](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52094664763) now terminal. iPhone [161081468020](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52094664763/job/161081468020) also failed WAV thumbnail selection without dismissal/callback (line 592, 90s). Failure hierarchy shows enabled WAV in File View / Icon Mode and actual OverflowBarButtonItem (More). Other iPhone gates all passed: host 9/9, starter/repeat/screenshot, consent fallback, seeded touch/correction/word review, YouTube link/recovery/layout. iPad same selection failure, other gates passed.
 - Candidate extends detached 7ba0d0f actual Files list menu to both platforms using observed toolbar identifiers (iPhone More, iPad Icons), requires observable List Mode and enabled/hittable file row, real dismissal and full import/rejection/retry/EN–VI/seek/save/relaunch. No repeat taps, app hook, or direct import bypass. Menu action and label require exact-SHA simulator testing; production behavior unchanged; no claim that icon-selection bug fixed. Main untouched, no real devices, successful ASR, automatic translation, live embed, signing/upload verified.
 
 ## Actual Files list selection on iPad (2026-12-27 Eastern)
