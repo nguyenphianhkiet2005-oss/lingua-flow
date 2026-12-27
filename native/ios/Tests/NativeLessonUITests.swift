@@ -697,7 +697,6 @@ final class FilesImportUITests: XCTestCase {
         var tappedBrowse = false
         var tappedLocation = false
         var tappedFolder = false
-        var selectedListView = false
         var deadline = Date().addingTimeInterval(180)
         func reachable(_ item: XCUIElement) -> Bool {
             item.exists && item.isHittable
@@ -706,40 +705,33 @@ final class FilesImportUITests: XCTestCase {
             if reachable(document) {
                 XCTAssertTrue(document.isEnabled, "Authored file must be enabled in the picker", file: file, line: line)
                 let documentType = document.elementType
-                // iPad CI exposes an enabled WAV thumbnail but its icon tap
-                // sometimes never selects the file. Use the real Files view
-                // menu to switch to List before selecting a document.
-                let icons = app.buttons["DOC.itemCollectionMenuButton.Icons"]
-                if UIDevice.current.userInterfaceIdiom == .pad && !selectedListView && reachable(icons) {
-                    icons.tap()
+                // Both phone and tablet CI showed enabled WAV thumbnails
+                // remaining in Icon Mode after a real tap. Use Files' own
+                // view menu; no importer callback or fixture bypass.
+                let fileView = app.collectionViews["File View"]
+                func isListView() -> Bool {
+                    fileView.exists && (fileView.value as? String)?.localizedCaseInsensitiveContains("list") == true
+                }
+                if !isListView() {
+                    let menu = UIDevice.current.userInterfaceIdiom == .pad
+                        ? app.buttons["DOC.itemCollectionMenuButton.Icons"]
+                        : app.buttons["OverflowBarButtonItem"]
+                    XCTAssertTrue(reachable(menu), "Files view menu is not reachable. UI: " + app.debugDescription, file: file, line: line)
+                    menu.tap()
                     let list = app.buttons.matching(NSPredicate(format: "label == %@", "List")).firstMatch
                     XCTAssertTrue(list.waitForExistence(timeout: 25), "Files view menu did not offer List. UI: " + app.debugDescription, file: file, line: line)
                     list.tap()
                     let listReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                        !icons.exists && document.exists && document.isHittable
+                        isListView() && document.exists && document.isHittable
                     }, object: nil)
                     XCTAssertEqual(XCTWaiter.wait(for: [listReady], timeout: 35), .completed,
-                                   "Files list transition did not settle", file: file, line: line)
-                    selectedListView = true
-                    print("NATIVE_FILES_PICKER_LIST_VIEW " + stem)
+                                   "Files list transition did not settle. UI: " + app.debugDescription, file: file, line: line)
                 }
-                // On the iPhone icon grid the cell midpoint intersects the
-                // filename label, not the file thumbnail. CI saw the enabled
-                // WAV cell remain on screen after that tap, with no callback.
-                // Tap the actual thumbnail when exposed; list mode uses the cell.
-                let icon = document.images.firstMatch
-                let frame = document.frame
-                let iconFrame = icon.exists ? icon.frame : .zero
-                if UIDevice.current.userInterfaceIdiom != .pad && !iconFrame.isEmpty && frame.contains(iconFrame) {
-                    document.coordinate(withNormalizedOffset: CGVector(
-                        dx: (iconFrame.midX - frame.minX) / frame.width,
-                        dy: (iconFrame.midY - frame.minY) / frame.height
-                    )).tap()
-                    print("NATIVE_FILES_PICKER_THUMBNAIL " + stem)
-                } else {
-                    document.tap()
-                    print("NATIVE_FILES_PICKER_CELL " + stem)
-                }
+                XCTAssertTrue(isListView(), "Must observe actual Files list mode", file: file, line: line)
+                XCTAssertTrue(document.isEnabled && document.isHittable, file: file, line: line)
+                print("NATIVE_FILES_PICKER_LIST_VIEW " + stem)
+                document.tap()
+                print("NATIVE_FILES_PICKER_CELL " + stem)
                 print("NATIVE_FILES_PICKER_TAPPED " + stem)
                 let pickerTarget = NSCompoundPredicate(andPredicateWithSubpredicates: [
                     target, NSPredicate(format: "identifier != %@", "selected-local-media")
