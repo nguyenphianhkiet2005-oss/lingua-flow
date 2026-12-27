@@ -113,6 +113,22 @@ def recover_device(read_state, sim):
     ensure_booted(read_state, sim, status_timeout=300)
 
 
+def install_test_app(sim, app, recover):
+    """Retry only a timed-out infrastructure install, before any UI assertion.
+
+    The caller has already uninstalled the disposable test app. A timed-out
+    install may have partially completed; reboot and reinstall the same
+    exact-SHA bundle without touching any learner data. Never retry nonzero
+    results or a learner test; the second timeout remains a stage failure.
+    """
+    try:
+        sim("install", app, timeout=90)
+    except subprocess.TimeoutExpired:
+        print("NATIVE_SIMULATOR_INSTALL_TIMEOUT: reboot before one bounded retry", flush=True)
+        recover()
+        sim("install", app, timeout=180)
+
+
 def prepare_first_ui(reboot, reinstall):
     """Start Files UI from a new simulator session, not host-test AX state."""
     reboot()
@@ -174,7 +190,7 @@ def main():
         # test; verify current state before trying to uninstall/install.
         ensure_booted(read_state, sim)
         sim("uninstall", bundle, timeout=90)
-        sim("install", app, timeout=90)
+        install_test_app(sim, app, recover)
 
     command = ["xcodebuild", "-project", "native/ios/LinguaFlow.xcodeproj",
                "-scheme", "LinguaFlow", "-configuration", "Debug",
@@ -248,9 +264,9 @@ def main():
     print("SIMULATOR SMOKE", device["name"], udid, flush=True)
     try:
         boot()
-        sim("install", app)
-        sim("launch", bundle)
-        sim("terminate", bundle)
+        sim("install", app, timeout=180)
+        sim("launch", bundle, timeout=90)
+        sim("terminate", bundle, timeout=90)
         failures = run_stages([
             ("host", host),
             # Run Files on the fresh simulator before lengthy UI/ASR stages.
@@ -271,6 +287,49 @@ def main():
 
 
 class StageTests(unittest.TestCase):
+    def test_install_timeout_reboots_and_reinstalls_exact_bundle_once(self):
+        calls = []
+        def sim(*args, **kwargs):
+            calls.append((args, kwargs))
+            if len(calls) == 1:
+                raise subprocess.TimeoutExpired(args, kwargs["timeout"])
+        install_test_app(sim, "/tmp/fixture.app", lambda: calls.append("recover"))
+        self.assertEqual(calls, [
+            (("install", "/tmp/fixture.app"), {"timeout": 90}),
+            "recover",
+            (("install", "/tmp/fixture.app"), {"timeout": 180}),
+        ])
+
+    def test_install_timeout_exhaustion_remains_failure(self):
+        calls = []
+        def sim(*args, **kwargs):
+            calls.append(kwargs["timeout"])
+            raise subprocess.TimeoutExpired(args, kwargs["timeout"])
+        with self.assertRaises(subprocess.TimeoutExpired):
+            install_test_app(sim, "app", lambda: calls.append("recover"))
+        self.assertEqual(calls, [90, "recover", 180])
+
+    def test_install_nonzero_or_recovery_failure_never_retries(self):
+        for first_error in (subprocess.CalledProcessError(1, ["install"]),
+                            subprocess.TimeoutExpired(["install"], 90)):
+            calls = []
+            def sim(*args, **kwargs):
+                calls.append("install")
+                raise first_error
+            def recover():
+                calls.append("recover")
+                raise subprocess.CalledProcessError(1, ["boot"])
+            with self.assertRaises(subprocess.CalledProcessError):
+                install_test_app(sim, "app", recover)
+            self.assertEqual(calls, ["install", "recover"] if isinstance(
+                first_error, subprocess.TimeoutExpired) else ["install"])
+
+    def test_successful_install_never_recovers(self):
+        calls = []
+        install_test_app(lambda *args, **kw: calls.append((args, kw)), "app",
+                         lambda: self.fail("must not recover after successful install"))
+        self.assertEqual(calls, [(("install", "app"), {"timeout": 90})])
+
     def test_first_ui_reboots_before_reinstall_and_propagates_failure(self):
         events = []
         prepare_first_ui(lambda: events.append("reboot"), lambda: events.append("reinstall"))
