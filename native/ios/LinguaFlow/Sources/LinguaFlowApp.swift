@@ -665,7 +665,7 @@ private final class LocalSpeechOperation {
 // Present the actual Files browser rather than an app-built imitation. UIKit's
 // delegate lets cancellation leave the current draft untouched, and a full
 // screen cover avoids the iPad floating popover's unreliable selection path.
-private struct TabletDocumentPicker: UIViewControllerRepresentable {
+private struct LessonDocumentPicker: UIViewControllerRepresentable {
     let contentTypes: [UTType]
     let onSelection: (URL?) -> Void
 
@@ -704,8 +704,7 @@ struct StudyView: View {
     @StateObject private var model = StudyModel()
     @Environment(\.scenePhase) private var phase
     @State private var picking = false
-    @State private var pickingOnTablet = false
-    @State private var tabletImportError: String?
+    @State private var documentImportError: String?
     @State private var kind: Int = 0
     @State private var media: URL?
     @State private var mediaTitle = ""
@@ -758,15 +757,15 @@ struct StudyView: View {
                 // UIKit can dismiss the document controller before SwiftUI's
                 // cover onDismiss executes. Keep the error on the study page
                 // instead of attempting to present a second modal.
-                if let message = tabletImportError {
+                if let message = documentImportError {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(message)
                             .foregroundStyle(.primary)
                             .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("tablet-import-error")
-                        Button("Đóng thông báo") { tabletImportError = nil }
+                            .accessibilityIdentifier("document-import-error")
+                        Button("Đóng thông báo") { documentImportError = nil }
                             .frame(minHeight: 44)
-                            .accessibilityIdentifier("dismiss-tablet-import-error")
+                            .accessibilityIdentifier("dismiss-document-import-error")
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding()
@@ -796,14 +795,11 @@ struct StudyView: View {
                     }
                 }
             }
-            .fileImporter(isPresented: $picking, allowedContentTypes: importContentTypes) { result in
-                receiveImport(result)
-            }
-            .fullScreenCover(isPresented: $pickingOnTablet) {
-                TabletDocumentPicker(contentTypes: importContentTypes) { url in
+            .fullScreenCover(isPresented: $picking) {
+                LessonDocumentPicker(contentTypes: importContentTypes) { url in
                     // Read/copy while the picker still grants access.
-                    if let url { receiveImport(.success(url), showTabletImportError: true) }
-                    pickingOnTablet = false
+                    if let url { receiveImport(.success(url)) }
+                    picking = false
                 }
             }
             .fullScreenCover(isPresented: $showYouTube) { YouTubeStudyView() }
@@ -931,15 +927,13 @@ struct StudyView: View {
 
     private func beginPicking(_ nextKind: Int) {
         kind = nextKind
-        tabletImportError = nil
-        // Avoid the floating SwiftUI importer on iPad. CI has repeatedly
-        // observed a reachable file thumbnail but no selection callback.
-        // Keep the known iPhone importer path and share all import validation.
-        if UIDevice.current.userInterfaceIdiom == .pad { pickingOnTablet = true }
-        else { picking = true }
+        documentImportError = nil
+        // Use the same genuine UIKit Files picker on both platforms: the SwiftUI
+        // importer also stalled before its callback on the iPhone simulator.
+        picking = true
     }
 
-    private func receiveImport(_ result: Result<URL, Error>, showTabletImportError: Bool = false) {
+    private func receiveImport(_ result: Result<URL, Error>) {
         #if DEBUG
         nativeFixtureDiagnostic("picker callback kind=\(kind)")
         #endif
@@ -988,8 +982,7 @@ struct StudyView: View {
             #if DEBUG
             nativeFixtureDiagnostic("picker error kind=\(kind) code=\((error as NSError).code)")
             #endif
-            if showTabletImportError { tabletImportError = error.localizedDescription }
-            else { model.error = error.localizedDescription }
+            documentImportError = error.localizedDescription
         }
     }
 

@@ -1,5 +1,10 @@
 # Master Development Status
 
+## Share the working UIKit Files picker with iPhone (2026-12-27 Eastern)
+
+- Completed exact 48ba50b CI 52062481459: iPhone 160978612575 host 9/9, consent fallback, seeded learning/correction/review, YouTube link/reopen UI passed. Files failed: 90 seconds after actual WAV thumbnail tap, hierarchy still showed Files icon grid and Cancel, with no media draft; no successful callback. Starter independently failed reopening the sentence sheet after repeat (line 333). iPad passed Files and starter but YouTube stage stalled before test execution.
+- Candidate extends the iPad's verified explicit UIDocumentPickerViewController full-screen cover to iPhone. The same URL access/import validation, cancel-preserves-draft and inline Vietnamese rejection recovery now apply to both. UI regression requires actual system Files selection, oversized failure and retry, authored bilingual seek/save/reopen on both; no fixture bypass. Prior build-once CI candidate retained. Starter failure remains open; inspect exact new logs rather than assuming the picker change fixes it. Simulator verification pending; real devices, ASR success, auto translation, live embed and signing remain unverified.
+
 ## Reuse exact-SHA native test products (2026-12-27 Eastern)
 
 - Exact 48ba50b [CI 52062481459](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52062481459): portable passed; iPad 160978612569 unsigned Release build and host 9/9 passed. Actual Files WAV selection, cancel preserving draft, oversized Vietnamese error, EN then VI selection, seek/save/relaunch all passed (272.306s). Starter passed (174.794s), actual screenshots artifact 17959146698, speech consent with 60s timeout/recovery (no generated transcript), seeded touch/correction/word review passed. Starter seek logs confirmed requested 4.203s → actual 4.201667s paused, cue 2. YouTube independent gate timed out after 480s BEFORE test started, last output build graph/headermap warnings; no behavioral failure proved. iPhone still active at 01:27 Eastern.

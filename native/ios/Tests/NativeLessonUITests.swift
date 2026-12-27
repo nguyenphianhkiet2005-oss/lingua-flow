@@ -605,20 +605,13 @@ final class FilesImportUITests: XCTestCase {
         XCTAssertTrue(english.isEnabled)
         english.tap()
         chooseFile("LF-import-oversized", in: app)
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            let error = app.staticTexts["tablet-import-error"]
-            XCTAssertTrue(error.waitForExistence(timeout: 30), "Rejected document must leave a visible recovery message after the Files cover closes. UI: " + app.debugDescription)
-            XCTAssertTrue(error.label.contains("Tệp phụ đề quá lớn"))
-            let dismiss = app.buttons["dismiss-tablet-import-error"]
-            XCTAssertTrue(dismiss.isHittable)
-            dismiss.tap()
-            XCTAssertFalse(error.exists)
-        } else {
-            let error = app.alerts["LinguaFlow"]
-            XCTAssertTrue(error.waitForExistence(timeout: 20))
-            XCTAssertTrue(error.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Tệp phụ đề quá lớn")).firstMatch.exists)
-            error.buttons["OK"].tap()
-        }
+        let error = app.staticTexts["document-import-error"]
+        XCTAssertTrue(error.waitForExistence(timeout: 30), "Rejected document must leave a visible recovery message after the Files cover closes. UI: " + app.debugDescription)
+        XCTAssertTrue(error.label.contains("Tệp phụ đề quá lớn"))
+        let dismiss = app.buttons["dismiss-document-import-error"]
+        XCTAssertTrue(dismiss.isHittable)
+        dismiss.tap()
+        XCTAssertFalse(error.exists)
         XCTAssertFalse(open.isEnabled, "Oversized caption must not create an English draft")
         XCTAssertEqual(selected.label, "LF-import-audio")
         reveal(english, in: scroll)
