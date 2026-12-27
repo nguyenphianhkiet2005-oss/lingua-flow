@@ -193,8 +193,11 @@ final class NativeLessonUITests: XCTestCase {
         editor.tap()
         let field = app.descendants(matching: .any)["cue-translation-input"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
+        revealDetail(field, in: app)
         field.tap()
         field.typeText(" (2 m)")
+        XCTAssertTrue((field.value as? String)?.contains("2 m") == true,
+                      "The editor must actually accept keyboard input before saving")
         let save = app.buttons["cue-translation-save"]
         revealDetail(save, in: app)
         XCTAssertTrue(save.isHittable)

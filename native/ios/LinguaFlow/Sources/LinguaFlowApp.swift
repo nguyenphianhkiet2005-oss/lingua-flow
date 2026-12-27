@@ -674,6 +674,7 @@ struct StudyView: View {
     @State private var vietnamese: [Cue] = []
     @State private var attachToMedia: String?
     @State private var selected: Cue?
+    @State private var detailDetent: PresentationDetent = .medium
     @State private var review = false
     @State private var showInformation = false
     @State private var showYouTube = false
@@ -792,7 +793,7 @@ struct StudyView: View {
             .sheet(isPresented: $showInformation) {
                 AppInformationView()
             }
-            .sheet(item: $selected) { cue in
+            .sheet(item: $selected, onDismiss: { detailDetent = .medium }) { cue in
                 VStack(spacing: 0) {
                     // Playback actions remain reachable even on a floating iPad
                     // sheet, with long captions or while the editor is scrolled.
@@ -818,7 +819,9 @@ struct StudyView: View {
                         }.id(lesson.mediaName + ":" + cue.id)
                     }
                     if let lesson = model.lesson {
-                        CueTranslationEditor(current: lesson.translationText(for: cue)) { expected, text in
+                        CueTranslationEditor(current: lesson.translationText(for: cue), onBeginEditing: {
+                            if UIDevice.current.userInterfaceIdiom == .phone { detailDetent = .large }
+                        }) { expected, text in
                             try model.editTranslation(mediaName: lesson.mediaName, cue: cue, expected: expected, text: text)
                         }.id(lesson.mediaName + ":" + cue.id)
                     }
@@ -826,8 +829,9 @@ struct StudyView: View {
                         .accessibilityIdentifier("detail-save").frame(minHeight: 44)
                     Button("Đóng") { selected = nil }.frame(minHeight: 44)
                   }.frame(maxWidth: .infinity, alignment: .leading).padding()
-                    }.accessibilityIdentifier("detail-scroll")
-                }.presentationDetents([.medium, .large])
+                    }.scrollDismissesKeyboard(.never)
+                        .accessibilityIdentifier("detail-scroll")
+                }.presentationDetents([.medium, .large], selection: $detailDetent)
             }
             .sheet(isPresented: $review) {
                 NavigationStack {
@@ -1129,35 +1133,46 @@ struct AppInformationView: View {
 
 struct CueTranslationEditor: View {
     let current: String?
+    var onBeginEditing: () -> Void = {}
     let commit: (String?, String) throws -> Void
     @State private var editing = false
     @State private var original: String?
     @State private var draft = ""
     @State private var error: String?
+    @FocusState private var draftFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if editing {
                 TextField("Bản dịch tiếng Việt của bạn", text: $draft, axis: .vertical)
                     .lineLimit(2...5).textFieldStyle(.roundedBorder)
+                    .focused($draftFocused)
                     .accessibilityIdentifier("cue-translation-input")
+                    .task {
+                        // Focus only once the editor is mounted, not while its sheet is changing size.
+                        await Task.yield()
+                        guard editing, !Task.isCancelled else { return }
+                        draftFocused = true
+                    }
                 if let error { Text(error).font(.footnote).foregroundStyle(.red) }
                 HStack {
                     Button("Lưu bản dịch") {
                         do {
                             try commit(original, draft)
+                            draftFocused = false
                             editing = false
                             error = nil
                         } catch { self.error = error.localizedDescription }
                     }.buttonStyle(.borderedProminent).frame(minHeight: 44)
                         .accessibilityIdentifier("cue-translation-save")
-                    Button("Hủy") { editing = false; error = nil }
+                    Button("Hủy") { draftFocused = false; editing = false; error = nil }
                         .buttonStyle(.bordered).frame(minHeight: 44)
                 }
             } else {
                 Button(current == nil ? "Thêm nghĩa tiếng Việt" : "Chỉnh nghĩa tiếng Việt") {
                     original = current
                     draft = current ?? ""
+                    onBeginEditing()
                     editing = true
                     error = nil
                 }.buttonStyle(.bordered).frame(minHeight: 44)
