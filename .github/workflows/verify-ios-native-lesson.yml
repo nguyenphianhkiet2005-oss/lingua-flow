@@ -33,6 +33,7 @@ jobs:
           python3 native/ios/Tests/verify-listing-screenshots.py --self-test
           python3 native/ios/Tests/verify-speech-selector.py --self-test
           python3 native/ios/Tests/run-simulator-checks.py --self-test
+          python3 native/ios/Tests/test-generate-fixture.py
           python3 native/ios/Tests/prepare-files-fixture-host.py --self-test
           git diff --check HEAD^ HEAD
   unsigned-simulator:
@@ -47,6 +48,10 @@ jobs:
     env:
       LF_FAMILY: ${{ matrix.family }}
     steps:
+      - name: Reserve time for failure evidence within existing job limit
+        run: |
+          echo "LF_UI_DEADLINE=$(($(date +%s) + 54 * 60))" >> "$GITHUB_ENV"
+          echo "LF_STAGE_JOURNAL=/tmp/lf-native-stage-journal.jsonl" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
@@ -92,9 +97,15 @@ jobs:
           python3 native/ios/Tests/verify-release-resources.py /tmp/linguaflow-release/Build/Products/Release-iphoneos/LinguaFlow.app
           python3 native/ios/Tests/verify-speech-selector.py --release /tmp/linguaflow-release/Build/Products/Release-iphoneos/LinguaFlow.app
       - name: Real AVPlayer learning flow on selected simulator
-        run: |
-          xcrun simctl list devices available -j > /tmp/lf-devices.json
-          python3 native/ios/Tests/run-simulator-checks.py
+        run: python3 native/ios/Tests/run-simulator-checks.py
+      - name: Retain stage-only simulator evidence
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-stage-journal-${{ github.sha }}-${{ matrix.family }}
+          path: /tmp/lf-native-stage-journal.jsonl
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Retain original starter screenshot candidates only
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@v4
@@ -152,9 +163,7 @@ jobs:
           test -n "$(find /tmp/linguaflow-ios/Build/Products -maxdepth 1 -name '*.xctestrun' -print -quit)"
           python3 native/ios/Tests/verify-speech-selector.py --debug /tmp/linguaflow-ios/Build/Products/Debug-iphonesimulator/LinguaFlow.app
       - name: Capture verified-size original iPhone starter screenshots
-        run: |
-          xcrun simctl list devices available -j > /tmp/lf-devices.json
-          python3 native/ios/Tests/run-simulator-checks.py --listing-only
+        run: python3 native/ios/Tests/run-simulator-checks.py --listing-only
       - name: Retain geometry-verified listing candidates
         uses: actions/upload-artifact@v4
         with:

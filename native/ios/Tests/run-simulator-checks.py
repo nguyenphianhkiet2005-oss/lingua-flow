@@ -14,24 +14,79 @@ import time
 import unittest
 
 
-def run_stages(stages, recover, run_log=print):
+class SimulatorBudget:
+    """Keep the whole simulator stage inside the existing job limit.
+
+    No extra runner minutes; a budget exhaustion is a failed/unrun stage,
+    never a successful or retried learner assertion.
+    """
+    def __init__(self, deadline=None, now=time.time):
+        self.deadline = deadline
+        self.now = now
+
+    def timeout(self, requested=None):
+        limit = 120 if requested is None else requested
+        if self.deadline is not None:
+            remaining = self.deadline - self.now()
+            if remaining <= 0:
+                raise subprocess.TimeoutExpired(["native simulator job budget"], limit)
+            limit = min(limit, remaining)
+        return limit
+
+
+def stage_journal(path):
+    """Record only test stage names/status/times, not commands or learner data."""
+    if path is None:
+        return lambda name, status: None
+    target = pathlib.Path(path)
+    with target.open("x", encoding="utf-8"):
+        pass
+
+    def record(name, status):
+        with target.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps({"stage": name, "status": status, "time": time.time()}) + "\n")
+    return record
+
+
+def collect_fixture_diagnostics(sim):
+    # Diagnostic transport must not mask the result of the actual assertion.
+    try:
+        result = sim("spawn", "log", "show", "--last", "20m", "--style", "compact",
+                     "--predicate", 'subsystem == "org.linguaflow.candidate.diagnostics"',
+                     check=False, timeout=30)
+        if result is not None and result.returncode:
+            print("NATIVE_DIAGNOSTICS_UNAVAILABLE", result.returncode, flush=True)
+    except subprocess.TimeoutExpired:
+        print("NATIVE_DIAGNOSTICS_TIMEOUT", flush=True)
+
+
+def run_stages(stages, recover, run_log=print, checkpoint=lambda name, status: None):
     """Keep every failure; recover the disposable simulator before the next stage."""
     failures = []
     for index, (name, action) in enumerate(stages):
+        checkpoint(name, "started")
+        run_log(f"NATIVE_STAGE_STARTED {name}")
         try:
             action()
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+            checkpoint(name, "failed")
             run_log(f"NATIVE_STAGE_FAILED {name}: {error}")
             failures.append(name)
             if index + 1 < len(stages):
                 try:
+                    checkpoint("simulator recovery", "started")
                     recover()
+                    checkpoint("simulator recovery", "passed")
                 except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as recovery_error:
+                    checkpoint("simulator recovery", "failed")
+                    for remaining, _ in stages[index + 1:]:
+                        checkpoint(remaining, "not_run")
                     run_log(f"NATIVE_SIMULATOR_RECOVERY_FAILED: {recovery_error}")
                     failures.append("simulator recovery")
                     failures.extend(f"{remaining} (not run)" for remaining, _ in stages[index + 1:])
                     break
         else:
+            checkpoint(name, "passed")
             run_log(f"NATIVE_STAGE_PASSED {name}")
     return failures
 
@@ -208,11 +263,21 @@ def promote_listing_screenshots(candidate, output, family, run):
 
 def main(listing=False):
     family = os.environ["LF_FAMILY"]
+    deadline = os.environ.get("LF_UI_DEADLINE")
+    budget = SimulatorBudget(float(deadline) if deadline else None)
+    checkpoint = stage_journal(os.environ.get("LF_STAGE_JOURNAL"))
     if listing and os.environ.get("LF_DISPOSABLE_SIMULATOR") != "1":
         raise SystemExit("Listing capture requires an explicitly disposable simulator environment")
-    with open("/tmp/lf-devices.json") as handle:
-        devices = json.load(handle)["devices"]
-    device = select_device(devices, family, listing)
+    checkpoint("simulator discovery", "started")
+    try:
+        devices = json.loads(subprocess.check_output(
+            ["xcrun", "simctl", "list", "devices", "available", "-j"],
+            text=True, timeout=budget.timeout(90)))["devices"]
+        device = select_device(devices, family, listing)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ValueError, KeyError):
+        checkpoint("simulator discovery", "failed")
+        raise
+    checkpoint("simulator discovery", "passed")
     udid = device["udid"]
     app = "/tmp/linguaflow-ios/Build/Products/Debug-iphonesimulator/LinguaFlow.app"
     bundle = "org.linguaflow.candidate"
@@ -228,13 +293,19 @@ def main(listing=False):
         raise SystemExit("Listing capture output already exists; preserve it and use a fresh disposable environment")
 
     def run(*args, check=True, timeout=None):
-        return subprocess.run(args, check=check, timeout=timeout)
+        return subprocess.run(args, check=check, timeout=budget.timeout(timeout))
+
+    def test_command(args, timeout):
+        return run_test_command(args, budget.timeout(timeout))
 
     def sim(*args, check=True, timeout=None):
         return run("xcrun", "simctl", args[0], udid, *args[1:], check=check, timeout=timeout)
 
     def read_state():
-        return query_device_state(udid)
+        def bounded_output(args, **kwargs):
+            kwargs["timeout"] = budget.timeout(kwargs.get("timeout"))
+            return subprocess.check_output(args, **kwargs)
+        return query_device_state(udid, check_output=bounded_output)
 
     def boot():
         ensure_booted(read_state, sim)
@@ -259,12 +330,12 @@ def main(listing=False):
         prepare_host_install(boot, lambda: install_test_app(sim, app, recover))
 
     def host():
-        run_test_command(prebuilt_test_command(command, ["-only-testing:NativeLessonTests"]), 900)
+        test_command(prebuilt_test_command(command, ["-only-testing:NativeLessonTests"]), 900)
 
     def starter():
         fresh()
         sim("ui", "appearance", appearance)
-        run_test_command(prebuilt_test_command(command, ["-resultBundlePath", result,
+        test_command(prebuilt_test_command(command, ["-resultBundlePath", result,
             "-only-testing:NativeLessonUITests/OfflineStarterUITests"]), 600)
 
     # Export only after a passing starter test. Failure remains a gate.
@@ -290,11 +361,10 @@ def main(listing=False):
         sim("ui", "appearance", appearance)
         print("NATIVE_UI_APPEARANCE", family, appearance, flush=True)
         try:
-            run_test_command(prebuilt_test_command(command, filters), timeout)
+            test_command(prebuilt_test_command(command, filters), timeout)
         finally:
             # Only opt-in, numeric/boolean fixture diagnostics; no learner content.
-            sim("spawn", "log", "show", "--last", "20m", "--style", "compact",
-                "--predicate", 'subsystem == "org.linguaflow.candidate.diagnostics"', check=False)
+            collect_fixture_diagnostics(sim)
 
     def files_import():
         if fixture_build_error is not None:
@@ -308,20 +378,18 @@ def main(listing=False):
         run("python3", "native/ios/Tests/prepare-files-fixture-host.py", "--install", udid, fixture_app)
         sim("ui", "appearance", appearance)
         try:
-            run_test_command(prebuilt_test_command(command, ["-only-testing:NativeLessonUITests/FilesImportUITests"]), 900)
+            test_command(prebuilt_test_command(command, ["-only-testing:NativeLessonUITests/FilesImportUITests"]), 900)
         finally:
             # Only opt-in, numeric/boolean fixture diagnostics; no learner content.
-            sim("spawn", "log", "show", "--last", "20m", "--style", "compact",
-                "--predicate", 'subsystem == "org.linguaflow.candidate.diagnostics"', check=False)
+            collect_fixture_diagnostics(sim)
 
     def consent():
         fresh()
         # Normal system permission UI only; never edit TCC or grant permission.
         try:
-            run_test_command(prebuilt_test_command(command, ["-only-testing:NativeLessonUITests/SpeechConsentUITests"]), 600)
+            test_command(prebuilt_test_command(command, ["-only-testing:NativeLessonUITests/SpeechConsentUITests"]), 600)
         finally:
-            sim("spawn", "log", "show", "--last", "20m", "--style", "compact",
-                "--predicate", 'subsystem == "org.linguaflow.candidate.diagnostics"', check=False)
+            collect_fixture_diagnostics(sim)
 
     if listing:
         # This is a supplemental screenshot session only, not the functional
@@ -340,9 +408,12 @@ def main(listing=False):
     fixture_workspace = tempfile.TemporaryDirectory()
     fixture_app = str(pathlib.Path(fixture_workspace.name) / "FixtureHost.app")
     fixture_build_error = None
+    checkpoint("Files fixture host build", "started")
     try:
         run("python3", "native/ios/Tests/prepare-files-fixture-host.py", "--build", fixture_app, timeout=360)
+        checkpoint("Files fixture host build", "passed")
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+        checkpoint("Files fixture host build", "failed")
         fixture_build_error = error
         print("NATIVE_FILES_FIXTURE_HOST_BUILD_FAILED", error, flush=True)
 
@@ -361,7 +432,7 @@ def main(listing=False):
             ("normal speech consent UI", consent),
             *((name, lambda filters=filters, timeout=timeout: seeded(filters, timeout))
               for name, filters, timeout in seeded_stage_specs()),
-        ], recover, lambda message: print(message, flush=True))
+        ], recover, lambda message: print(message, flush=True), checkpoint)
         if failures:
             raise SystemExit("Native simulator failures: " + ", ".join(failures))
     finally:
@@ -373,6 +444,47 @@ def main(listing=False):
 
 
 class StageTests(unittest.TestCase):
+    def test_budget_caps_default_and_explicit_timeouts(self):
+        values = iter((100, 125, 200))
+        budget = SimulatorBudget(200, now=lambda: next(values))
+        self.assertEqual(budget.timeout(), 100)
+        self.assertEqual(budget.timeout(30), 30)
+        with self.assertRaises(subprocess.TimeoutExpired):
+            budget.timeout(900)
+        self.assertEqual(SimulatorBudget().timeout(), 120)
+        self.assertEqual(SimulatorBudget().timeout(600), 600)
+
+    def test_diagnostic_timeout_never_hides_original_ui_failure(self):
+        def sim(*args, **kwargs):
+            self.assertEqual(kwargs["timeout"], 30)
+            raise subprocess.TimeoutExpired(args, 30)
+        def stage():
+            try:
+                raise subprocess.CalledProcessError(65, ["xcodebuild"])
+            finally:
+                collect_fixture_diagnostics(sim)
+        with self.assertRaises(subprocess.CalledProcessError) as error:
+            stage()
+        self.assertEqual(error.exception.returncode, 65)
+
+    def test_stage_journal_preserves_failed_and_unrun_result(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "stages.jsonl"
+            checkpoint = stage_journal(path)
+            def fail():
+                raise subprocess.TimeoutExpired(["test"], 1)
+            failures = run_stages([("Files", fail), ("starter", lambda: self.fail("must not run"))],
+                                  fail, lambda _: None, checkpoint)
+            self.assertEqual(failures, ["Files", "simulator recovery", "starter (not run)"])
+            data = [json.loads(line) for line in path.read_text().splitlines()]
+            self.assertEqual([(x["stage"], x["status"]) for x in data], [
+                ("Files", "started"), ("Files", "failed"),
+                ("simulator recovery", "started"), ("simulator recovery", "failed"),
+                ("starter", "not_run"),
+            ])
+            with self.assertRaises(FileExistsError):
+                stage_journal(path)
+
     def test_listing_device_selection_never_falls_back_to_medium(self):
         medium = {"name": "iPhone 17 Pro", "udid": "medium", "isAvailable": True}
         large = {"name": "iPhone 17 Pro Max", "udid": "large", "isAvailable": True}
