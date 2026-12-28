@@ -169,19 +169,63 @@ def seeded_stage_specs():
     ]
 
 
-def main():
+# This is a device selection hint, never a substitute for measuring PNGs.
+# New display models must be added only after checking their actual size.
+LISTING_NAMES = {
+    "iPhone": ("iPhone 17 Pro Max", "iPhone 16 Pro Max", "iPhone 15 Pro Max",
+               "iPhone 16 Plus", "iPhone 15 Plus", "iPhone 14 Pro Max", "iPhone 14 Plus"),
+    "iPad": ("iPad Pro 13-inch (M5)", "iPad Pro 13-inch (M4)",
+             "iPad Pro (12.9-inch) (6th generation)"),
+}
+
+
+def select_device(devices, family, listing=False):
+    if family not in LISTING_NAMES:
+        raise ValueError("Expected iPhone or iPad")
+    available = [d for runtime, items in reversed(list(devices.items()))
+                 if "iOS" in runtime for d in items
+                 if d.get("isAvailable") and d["name"].startswith(family)]
+    if listing:
+        for name in LISTING_NAMES[family]:
+            match = next((d for d in available if d["name"] == name), None)
+            if match is not None:
+                return match
+        raise ValueError("No known large-display " + family + " simulator; do not resize medium screenshots")
+    if not available:
+        raise ValueError("No available " + family + " simulator")
+    return available[0]
+
+
+def promote_listing_screenshots(candidate, output, family, run):
+    """Only a geometry-verified capture can acquire the listing output name."""
+    destination = pathlib.Path(output)
+    source = pathlib.Path(candidate)
+    if destination.exists() or destination.is_symlink() or source.is_symlink() or not source.is_dir():
+        raise ValueError("Refuse an unsafe or existing listing output path")
+    run("python3", "native/ios/Tests/verify-listing-screenshots.py", str(source), family)
+    source.rename(destination)
+
+
+def main(listing=False):
     family = os.environ["LF_FAMILY"]
+    if listing and os.environ.get("LF_DISPOSABLE_SIMULATOR") != "1":
+        raise SystemExit("Listing capture requires an explicitly disposable simulator environment")
     with open("/tmp/lf-devices.json") as handle:
         devices = json.load(handle)["devices"]
-    device = next(d for runtime, items in reversed(list(devices.items()))
-                  if "iOS" in runtime for d in items
-                  if d["name"].startswith(family) and d.get("isAvailable"))
+    device = select_device(devices, family, listing)
     udid = device["udid"]
     app = "/tmp/linguaflow-ios/Build/Products/Debug-iphonesimulator/LinguaFlow.app"
     bundle = "org.linguaflow.candidate"
     appearance = "light" if family == "iPhone" else "dark"
-    result = "/tmp/lf-starter-" + family + ".xcresult"
-    attachments = "/tmp/lf-starter-attachments-" + family
+    prefix = "/tmp/lf-listing" if listing else "/tmp/lf-starter"
+    result = prefix + "-" + family + ".xcresult"
+    attachments = prefix + "-attachments-" + family
+    output = prefix + "-screenshots" + ("/" + family if listing else "")
+    diagnostics = prefix + "-screenshot-diagnostics" + ("/" + family if listing else "")
+    candidate_output = output + "-unverified" if listing else output
+    if listing and any(pathlib.Path(p).exists() or pathlib.Path(p).is_symlink()
+                       for p in (result, attachments, output, candidate_output, diagnostics)):
+        raise SystemExit("Listing capture output already exists; preserve it and use a fresh disposable environment")
 
     def run(*args, check=True, timeout=None):
         return subprocess.run(args, check=check, timeout=timeout)
@@ -229,10 +273,10 @@ def main():
             run("xcrun", "xcresulttool", "export", "attachments", "--path",
                 result, "--output-path", attachments)
             run("python3", "native/ios/Tests/export-starter-screenshots.py",
-                attachments, "/tmp/lf-starter-screenshots", family)
+                attachments, candidate_output, family)
         except subprocess.CalledProcessError:
             run("python3", "native/ios/Tests/export-starter-screenshots.py",
-                "--quarantine", attachments, "/tmp/lf-starter-screenshot-diagnostics",
+                "--quarantine", attachments, diagnostics,
                 family, check=False)
             raise
 
@@ -279,6 +323,18 @@ def main():
             sim("spawn", "log", "show", "--last", "20m", "--style", "compact",
                 "--predicate", 'subsystem == "org.linguaflow.candidate.diagnostics"', check=False)
 
+    if listing:
+        # This is a supplemental screenshot session only, not the functional
+        # matrix. Run it after exact-SHA functional acceptance, never in lieu.
+        print("NATIVE_LISTING_CAPTURE_ONLY", device["name"], udid, flush=True)
+        try:
+            preflight()
+            starter_with_evidence()
+            promote_listing_screenshots(candidate_output, output, family, run)
+        finally:
+            sim("shutdown", check=False, timeout=90)
+        return
+
     # Compile before simulator boot. A build failure stays red for
     # Files while independent learner checks still run.
     fixture_workspace = tempfile.TemporaryDirectory()
@@ -317,6 +373,46 @@ def main():
 
 
 class StageTests(unittest.TestCase):
+    def test_listing_device_selection_never_falls_back_to_medium(self):
+        medium = {"name": "iPhone 17 Pro", "udid": "medium", "isAvailable": True}
+        large = {"name": "iPhone 17 Pro Max", "udid": "large", "isAvailable": True}
+        devices = {"com.apple.CoreSimulator.SimRuntime.iOS-26-5": [medium, large]}
+        self.assertEqual(select_device(devices, "iPhone")["udid"], "medium")
+        self.assertEqual(select_device(devices, "iPhone", listing=True)["udid"], "large")
+        large["isAvailable"] = False
+        with self.assertRaisesRegex(ValueError, "do not resize"):
+            select_device(devices, "iPhone", listing=True)
+
+    def test_listing_selection_rejects_wrong_runtime_and_unknown_family(self):
+        large = {"name": "iPad Pro 13-inch (M5)", "udid": "tablet", "isAvailable": True}
+        devices = {"com.apple.CoreSimulator.SimRuntime.tvOS-26-0": [large]}
+        with self.assertRaises(ValueError):
+            select_device(devices, "iPad", listing=True)
+        devices = {"com.apple.CoreSimulator.SimRuntime.iOS-26-5": [large]}
+        self.assertEqual(select_device(devices, "iPad", listing=True)["udid"], "tablet")
+        with self.assertRaises(ValueError):
+            select_device(devices, "Android", listing=True)
+
+    def test_listing_rejected_capture_is_not_promoted(self):
+        with tempfile.TemporaryDirectory() as folder:
+            candidate = pathlib.Path(folder) / "unverified"
+            candidate.mkdir()
+            (candidate / "original.png").write_bytes(b"original")
+            output = pathlib.Path(folder) / "verified-geometry"
+            def reject(*args):
+                raise subprocess.CalledProcessError(1, args)
+            with self.assertRaises(subprocess.CalledProcessError):
+                promote_listing_screenshots(candidate, output, "iPhone", reject)
+            self.assertFalse(output.exists())
+            self.assertEqual((candidate / "original.png").read_bytes(), b"original")
+            calls = []
+            promote_listing_screenshots(candidate, output, "iPhone", lambda *args: calls.append(args))
+            self.assertFalse(candidate.exists())
+            self.assertEqual((output / "original.png").read_bytes(), b"original")
+            self.assertEqual(calls[0][-2:], (str(candidate), "iPhone"))
+            with self.assertRaises(ValueError):
+                promote_listing_screenshots(candidate, output, "iPhone", lambda *args: self.fail("must not overwrite"))
+
     def test_host_preflight_only_boots_and_installs(self):
         events = []
         prepare_host_install(lambda: events.append("boot"),
@@ -553,7 +649,9 @@ class StageTests(unittest.TestCase):
 if __name__ == "__main__":
     if sys.argv[1:] == ["--self-test"]:
         unittest.main(argv=[sys.argv[0]])
+    elif sys.argv[1:] == ["--listing-only"]:
+        main(listing=True)
     elif not sys.argv[1:]:
         main()
     else:
-        raise SystemExit("usage: run-simulator-checks.py [--self-test]")
+        raise SystemExit("usage: run-simulator-checks.py [--self-test | --listing-only]")

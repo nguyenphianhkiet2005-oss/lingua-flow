@@ -1,5 +1,11 @@
 # LinguaFlow development progress
 
+## Separate large-display App Store evidence gate (2026-12-27 Eastern)
+
+- Exact `3c0ca6fc` [CI 52216817954](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52216817954) portable PASS; iPad running and iPhone queued, so no parallel candidate push. Prior exact `309e20be` iPhone starter artifact [18016749096](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52202156375/artifacts/18016749096) downloaded and inspected: 1206×2622 and 2622×1206 RGB, actual bilingual starter/word review, but not the required large-display slot. Prior iPad artifact 2064×2752 / 2752×2064 passed size only, not final listing approval.
+- Prepare additive `--listing-only` simulator mode: explicit disposable environment, known large-display device selector (no medium fallback), same real starter XCTest, separate fresh output paths, reject/reserve original PNGs on geometry failure rather than resize or publish. Keep ordinary iPhone/iPad matrix unchanged. Supplemental large-iPhone job depends on both mandatory native jobs, so only runs after full exact-SHA functional PASS and cannot hide failures. Local runner 27/27, py_compile, workflow YAML dependency checks PASS. This is a deferred candidate; use after current jobs terminal and assess iPhone/iPad logs before pushing.
+- Actual large simulator capture and content review pending. Simulator Debug images are candidate evidence, not final signed-binary screenshots; existing support/privacy/rights, ASR, auto EN–VI, live YouTube, physical hardware and signing/upload gates remain open.
+
 ## Native iPhone Files prebuild and editor input gate (2026-12-27 Eastern)
 
 - Exact `309e20be` [iPhone job 161426459375](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52202156375/job/161426459375) now terminal: Debug/device Release and host PASS, actual Files failed before picker because fixture-host swiftc exceeded 120s while simulator was running. Offline starter and screenshot export stage PASS; artifact service upload timed out, no new downloadable screenshots verified. Normal consent PASS (ASR provider interruption, explicit fallback), YouTube link recovery PASS (not live playback). Seeded translation correction tapped and typed but immediate AX field value did not contain the input; no proof that the edit was persisted.

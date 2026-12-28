@@ -13,6 +13,19 @@ Candidate only. Not an App Store Connect record, signed archive, or promise of a
 - Support: project issue tracker exists; owner confirmation/contact required. Final privacy policy URL needs public accessible owner-reviewed document. [Privacy statement candidate](PRIVACY.md) is not final.
 - Pricing, territory, age-rating questions, content rights, privacy labels and legal agreements: owner review required; no values guessed or submitted.
 
+## Large-display screenshot capture gate
+
+The older iPhone 17 Pro capture (1206×2622) is valid simulator evidence but not the required large-display slot. Never upscale/crop it. On a **disposable** macOS runner after both native functional jobs pass for the same SHA, the supplemental large-iPhone job builds the same source and runs the existing original starter XCTest on a known large display (e.g. iPhone 17 Pro Max). The selector fails clearly if unavailable. Actual exported dimensions and opaque PNG checks must pass before renaming the unverified folder to the listing candidate folder. The workflow retains rejected diagnostics separately. This does not replace the mandatory functional matrix or establish final signed release screenshots, owner approval or App Review readiness.
+
+For an equivalent local disposable simulator environment after an unsigned Debug build-for-testing to `/tmp/linguaflow-ios` and exact-SHA acceptance:
+
+```sh
+xcrun simctl list devices available -j > /tmp/lf-devices.json
+LF_FAMILY=iPhone LF_DISPOSABLE_SIMULATOR=1 python3 native/ios/Tests/run-simulator-checks.py --listing-only
+```
+
+Do not run on a simulator containing personal data; the real starter uses a fresh app installation. Inspect all candidate captures individually, compare with the final signed release and verify iPad listing dimensions as well. No screenshots or App Store metadata have been submitted.
+
 ## Reviewer flow candidate — original local starter
 
 The exact ee2ac692 simulator run 51934346701 passed this local starter flow on both iPhone and iPad; real devices remain unverified. Launch a fresh app without an account; tap “Mở bài mẫu: Đặc quyền tối thiểu”. Play the bundled original 15-second educational clip, select sentence 2, inspect its authored Vietnamese line, repeat, open word selection, save a word and reopen the app. Tap Ôn tập and find the saved word; the library contains one sample. No Files permission or network call required for this path. CI now requests three named original-starter UI screenshots per family (lesson/review portrait and lesson landscape), with geometry validation and a three-day artifact only after successful starter testing. Inspect actual screenshots first; these are simulator candidate evidence, not final Store assets. Screenshots must be captured from the verified final binary. Do not claim automatic translation for this lesson, live arbitrary YouTube captions, or an airplane-mode/hardware result where only simulator tests exist.

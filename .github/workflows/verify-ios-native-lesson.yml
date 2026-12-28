@@ -111,3 +111,64 @@ jobs:
           path: /tmp/lf-starter-screenshot-diagnostics/*.png
           if-no-files-found: ignore
           retention-days: 3
+
+  # Supplemental evidence runs ONLY after both full native functional jobs pass.
+  # It cannot make a red simulator matrix green.
+  large-iphone-listing:
+    needs: unsigned-simulator
+    runs-on: macos-26-intel
+    timeout-minutes: 35
+    env:
+      LF_FAMILY: iPhone
+      LF_DISPOSABLE_SIMULATOR: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Select submission-compatible Xcode
+        run: |
+          python3 - <<'PYCODE'
+          import glob, re, subprocess
+          candidates = []
+          for app in glob.glob('/Applications/Xcode*.app'):
+              path = app + '/Contents/Developer'
+              result = subprocess.run([path+'/usr/bin/xcodebuild','-version'],env={**__import__('os').environ,'DEVELOPER_DIR':path},capture_output=True,text=True)
+              match = re.search(r'Xcode (\d+(?:\.\d+)*)',result.stdout)
+              if result.returncode == 0 and match and int(match.group(1).split('.')[0]) >= 26:
+                  candidates.append((tuple(map(int,match.group(1).split('.'))),path))
+          if not candidates: raise SystemExit('No installed Xcode >=26; do not claim submission-ready SDK.')
+          version, selected = max(candidates)
+          print('SELECTED_XCODE', version, selected)
+          subprocess.run(['sudo','xcode-select','-s',selected],check=True)
+          PYCODE
+          xcodebuild -version
+          xcodebuild -showsdks
+      - name: Generate original speech and timed caption fixture
+        run: python3 native/ios/Tests/generate-fixture.py
+      - name: Unsigned universal simulator app and test products
+        run: |
+          xcodebuild -project native/ios/LinguaFlow.xcodeproj -scheme LinguaFlow -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/linguaflow-ios CODE_SIGNING_ALLOWED=NO build-for-testing
+          test -d /tmp/linguaflow-ios/Build/Products/Debug-iphonesimulator/LinguaFlow.app
+          test -n "$(find /tmp/linguaflow-ios/Build/Products -maxdepth 1 -name '*.xctestrun' -print -quit)"
+          python3 native/ios/Tests/verify-speech-selector.py --debug /tmp/linguaflow-ios/Build/Products/Debug-iphonesimulator/LinguaFlow.app
+      - name: Capture verified-size original iPhone starter screenshots
+        run: |
+          xcrun simctl list devices available -j > /tmp/lf-devices.json
+          python3 native/ios/Tests/run-simulator-checks.py --listing-only
+      - name: Retain geometry-verified listing candidates
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-large-iphone-listing-${{ github.sha }}
+          path: /tmp/lf-listing-screenshots/iPhone/*.png
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retain rejected listing diagnostics separately
+        if: ${{ failure() && !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: unverified-native-large-iphone-listing-${{ github.sha }}
+          path: |
+            /tmp/lf-listing-screenshots/iPhone-unverified/*.png
+            /tmp/lf-listing-screenshot-diagnostics/iPhone/*.png
+          if-no-files-found: ignore
+          retention-days: 3
