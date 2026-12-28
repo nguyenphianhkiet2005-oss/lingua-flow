@@ -1,5 +1,9 @@
 # Master Development Status
 
+## Native Files selection evidence (2026-12-28 Eastern)
+
+- Exact 1bd19987 [retry 52346851154](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52346851154): portable and both unsigned builds/host tests pass; both iPhone and iPad actual Files import fail at first WAV selection (enabled icon-coordinate tap, picker remains after 90s, no completion). Both starter/screenshot, consent recovery, seeded study and YouTube no-caption recovery stages pass; ASR returned interruption, not recognition. Listing skipped. Add persistent real-device-screen XCTest attachment and post-timeout picker enabled/hittable/frame diagnostics before hierarchy dump; retain the failure unchanged, no simulated selection or timeout relaxation. Local Python compile and 31 runner tests PASS, including screenshot allowlist/path traversal rejection; native XCTest/attachment export still unverified. Next CI must inspect this screenshot and callback state, not count test as pass. No production fix or signing/live YouTube/automatic EN–VI/hardware evidence yet.
+
 ## Native bounded evidence checkpoint (2026-12-28 Eastern)
 
 - Exact `ce3b582f` [CI 52315015741](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52315015741): portable PASS; iPad [161795051030](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52315015741/job/161795051030) generated speech fixture, unsigned simulator build and unsigned device Release inspection PASS, but learner step CANCELLED at the overall job limit. Job log retrieval twice returned 404 BlobNotFound; cannot identify a picker or playback failure, and cannot count UI as pass. iPhone [161795051196](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52315015741/job/161795051196) remains running after the same build steps PASS. Keep existing matrix serial.

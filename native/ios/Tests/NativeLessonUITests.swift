@@ -790,6 +790,14 @@ final class FilesImportUITests: XCTestCase {
                     }
                     RunLoop.current.run(until: Date().addingTimeInterval(3))
                 }
+                // Both iPhone and iPad failed after the same icon-coordinate tap
+                // on 52346851154 attempt 2. Preserve visual evidence of the real
+                // system picker before the failure hierarchy query changes it.
+                let screenshot = XCTAttachment(screenshot: XCUIDevice.shared.screenshot())
+                screenshot.name = "Files-picker-still-present-" + stem
+                screenshot.lifetime = .keepAlways
+                add(screenshot)
+                print("NATIVE_FILES_PICKER_STILL_PRESENT \\(stem) enabled=\\(pickerCell.isEnabled) hittable=\\(pickerCell.isHittable) frame=\\(pickerCell.frame)")
                 XCTFail("Picker did not dismiss after selection within 90 seconds. UI: " + app.debugDescription,
                         file: file, line: line)
                 return

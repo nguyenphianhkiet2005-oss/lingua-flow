@@ -106,6 +106,14 @@ jobs:
           path: /tmp/lf-native-stage-journal.jsonl
           if-no-files-found: ignore
           retention-days: 3
+      - name: Retain actual Files picker failure screenshots only
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-files-picker-diagnostics-${{ github.sha }}-${{ matrix.family }}
+          path: /tmp/lf-files-picker-diagnostics/*.png
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Retain original starter screenshot candidates only
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@v4

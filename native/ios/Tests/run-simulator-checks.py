@@ -34,6 +34,33 @@ class SimulatorBudget:
         return limit
 
 
+def retain_files_picker_screenshots(source, destination):
+    """Retain only named failure attachments from the authored Files test."""
+    source = pathlib.Path(source)
+    allowed = ("LF-import-audio", "LF-import-oversized", "LF-import-English", "LF-import-Vietnamese")
+    manifest = json.loads((source / "manifest.json").read_text())
+    for test in manifest:
+        if "FilesImportUITests/testActualFilesImportRejectsOversizeAndRestoresBilingualLesson" not in test.get("testIdentifier", ""):
+            continue
+        for entry in test.get("attachments", []):
+            name = entry.get("suggestedHumanReadableName", "")
+            for stem in allowed:
+                prefix = "Files-picker-still-present-" + stem
+                if not (name == prefix or name.startswith(prefix + "_") or name == prefix + ".png"):
+                    continue
+                filename = entry.get("exportedFileName", "")
+                if not filename or pathlib.Path(filename).name != filename:
+                    raise ValueError("Invalid picker screenshot path")
+                item = source / filename
+                if item.is_symlink() or not item.is_file() or item.stat().st_size > 8 * 1024 * 1024:
+                    raise ValueError("Missing or oversized picker screenshot")
+                data = item.read_bytes()
+                if not data.startswith(bytes.fromhex("89504e470d0a1a0a")):
+                    raise ValueError("Expected picker PNG")
+                out = pathlib.Path(destination)
+                out.mkdir(parents=True, exist_ok=True)
+                (out / (prefix + ".png")).write_bytes(data)
+
 def stage_journal(path):
     """Record only test stage names/status/times, not commands or learner data."""
     if path is None:
@@ -378,7 +405,20 @@ def main(listing=False):
         run("python3", "native/ios/Tests/prepare-files-fixture-host.py", "--install", udid, fixture_app)
         sim("ui", "appearance", appearance)
         try:
-            test_command(prebuilt_test_command(command, ["-only-testing:NativeLessonUITests/FilesImportUITests"]), 900)
+            files_result = "/tmp/lf-files-" + family + ".xcresult"
+            test_command(prebuilt_test_command(command, ["-resultBundlePath", files_result,
+                "-only-testing:NativeLessonUITests/FilesImportUITests"]), 900)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            # Export only explicitly named screenshots of the disposable fixture
+            # picker, never the full xcresult or automatic attachments.
+            try:
+                with tempfile.TemporaryDirectory() as tmp:
+                    run("xcrun", "xcresulttool", "export", "attachments", "--path",
+                        files_result, "--output-path", tmp, timeout=30)
+                    retain_files_picker_screenshots(tmp, "/tmp/lf-files-picker-diagnostics")
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError, ValueError) as error:
+                print("NATIVE_FILES_SCREENSHOT_EXPORT_UNAVAILABLE", type(error).__name__, flush=True)
+            raise
         finally:
             # Only opt-in, numeric/boolean fixture diagnostics; no learner content.
             collect_fixture_diagnostics(sim)
@@ -444,6 +484,26 @@ def main(listing=False):
 
 
 class StageTests(unittest.TestCase):
+    def test_files_picker_evidence_allowlist(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            out = root / "out"
+            data = b"\x89PNG\r\n\x1a\nfixture"
+            (root / "screen.png").write_bytes(data)
+            manifest = [{"testIdentifier": "FilesImportUITests/testActualFilesImportRejectsOversizeAndRestoresBilingualLesson",
+                         "attachments": [{"suggestedHumanReadableName": "Files-picker-still-present-LF-import-audio_1.png",
+                                          "exportedFileName": "screen.png"},
+                                         {"suggestedHumanReadableName": "automatic screenshot",
+                                          "exportedFileName": "secret.png"}]}]
+            (root / "manifest.json").write_text(json.dumps(manifest))
+            retain_files_picker_screenshots(root, out)
+            self.assertEqual([p.name for p in out.iterdir()], ["Files-picker-still-present-LF-import-audio.png"])
+            self.assertEqual(next(out.iterdir()).read_bytes(), data)
+            manifest[0]["attachments"][0]["exportedFileName"] = "../screen.png"
+            (root / "manifest.json").write_text(json.dumps(manifest))
+            with self.assertRaises(ValueError):
+                retain_files_picker_screenshots(root, out)
+
     def test_budget_caps_default_and_explicit_timeouts(self):
         values = iter((100, 125, 200))
         budget = SimulatorBudget(200, now=lambda: next(values))
