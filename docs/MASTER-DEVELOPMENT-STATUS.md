@@ -1,5 +1,10 @@
 # Master Development Status
 
+## Native DEBUG OSLog compiler regression (2026-12-27 Eastern)
+
+- Exact `98beba6` [CI 52194927679](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52194927679): portable Release diagnostic contract PASS; both simulator Debug builds FAIL before UI, same compiler error "escaping autoclosure captures non-escaping parameter 'message'" at OSLog interpolation. Evaluate the non-escaping closure once into a String **after** DEBUG opt-in and pass the value to OSLog instead. Release still never evaluates the message, even with opt-in.
+- Extend the same exact-source contract to check both launch modes in Release and compile/run with actual OSLog under DEBUG on macOS (normal launch evaluates zero, opted-in fixture exactly once). Required unsigned device Release and both real simulator UI checks remain mandatory. This addresses the observed compile error; no new UI evidence, no hardware/ASR success/automatic EN–VI/live YouTube/signing/upload verified. Linux host lacks Swift/Xcode, so CI must establish both configurations.
+
 ## Native Release build regression (2026-12-27 Eastern)
 
 - Exact `2240d37` [CI 52188003761](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52188003761): portable passed, both Debug simulator builds compiled, both mandatory unsigned device Release builds failed with `cannot find nativeFixtureDiagnostic in scope`; no new Files or playback UI evidence. The five newly added call sites were outside the DEBUG conditional. Keep a single helper signature in both configurations, with a lazy message autoclosure and all logging/opt-in evaluation under DEBUG. Release is a no-op. Add a portable Swift regression compiling the exact helper with DEBUG undefined and asserting that a side-effecting message is never evaluated and no logs are emitted. Mandatory full Release build and both simulator gates remain unchanged; no merge until verified. Local host lacks Swift/Xcode; regression will run in CI. Hardware, ASR success, auto EN–VI, live YouTube, signing/upload still unverified.

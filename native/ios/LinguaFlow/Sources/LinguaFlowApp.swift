@@ -13,7 +13,10 @@ import OSLog
 private func nativeFixtureDiagnostic(_ message: @autoclosure () -> String) {
     #if DEBUG
     guard ProcessInfo.processInfo.arguments.contains("--lf-ui-diagnostics") else { return }
-    Logger(subsystem: "org.linguaflow.candidate.diagnostics", category: "fixture").notice("\(message(), privacy: .public)")
+    // OSLog interpolation itself captures values in an escaping autoclosure.
+    // Resolve our caller's non-escaping closure once, only after opt-in.
+    let resolvedMessage = message()
+    Logger(subsystem: "org.linguaflow.candidate.diagnostics", category: "fixture").notice("\(resolvedMessage, privacy: .public)")
     #endif
 }
 
