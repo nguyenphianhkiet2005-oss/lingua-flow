@@ -287,13 +287,16 @@ final class StudyModel: ObservableObject {
             throw ImportError.invalidMedia
         }
         if lesson?.mediaName == name { return }
-        let asset = AVURLAsset(url: media)
-        let duration = try await inspectLocalMedia(asset)
+        // The read-only bundled MP4 and authored captions ship together and
+        // their real duration/alignment is checked by the native playback test.
+        // Do not gate opening this lesson on a second AVFoundation metadata
+        // session before the player: a cold media service can stall that load.
+        // open() still handles missing media, player failure and seek timeout;
+        // imported user media continues to require full duration validation.
+        guard FileManager.default.isReadableFile(atPath: media.path) else { throw ImportError.invalidMedia }
         let source = try CaptionParser.parse(Data(contentsOf: en))
         let translated = try CaptionParser.parse(Data(contentsOf: vi))
-        guard CaptionParser.aligned(source, translated),
-              source.allSatisfy({ $0.end <= duration + 0.25 }),
-              translated.allSatisfy({ $0.end <= duration + 0.25 }) else { throw ImportError.misaligned }
+        guard !source.isEmpty, CaptionParser.aligned(source, translated) else { throw ImportError.misaligned }
         pauseAndPersist()
         guard error == nil else { return }
         let initial = Lesson(mediaName: name, title: Self.starterTitle,

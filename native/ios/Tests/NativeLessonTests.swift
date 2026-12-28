@@ -153,6 +153,8 @@ final class NativeLessonTests: XCTestCase {
         let duration = try XCTUnwrap(model.player.currentItem).duration.seconds
         XCTAssertGreaterThanOrEqual(duration, 15)
         XCTAssertLessThanOrEqual(duration, 25)
+        XCTAssertTrue(starter.english.allSatisfy { $0.end <= duration + 0.25 })
+        XCTAssertTrue(starter.vietnamese.allSatisfy { $0.end <= duration + 0.25 })
         let cue = starter.english[1]
         model.study(cue)
         try await waitUntil("paused second cue follows real media") {

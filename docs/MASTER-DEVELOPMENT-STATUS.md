@@ -1,5 +1,9 @@
 # Master Development Status
 
+## Cold bundled lesson opening (2026-12-28 Eastern)
+
+- Exact `0b4c9bd7` CI 52256533198: portable, iPhone and iPad functional simulator jobs PASS; supplemental large iPhone listing initially failed AX initialization. Failed-job retry [161663732352](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52256533198/job/161663732352) reached actual starter tap but lesson did not open within 30s; UI hierarchy showed import progress with disabled controls. Avoid redundant metadata session before opening the immutable bundled asset, retaining genuine AVPlayer readiness/failure/seek timeout and user-import media validation; actual duration and both caption end bounds asserted in host test. No test timeout relaxation or synthetic playback. Native exact-SHA test pending, no Xcode locally. Retain all release gates, medium iPhone screenshots do not fit required large listing slot. ASR, automatic EN–VI, live YouTube, hardware, owner metadata and signing remain unverified.
+
 ## Stable native caption geometry during repeated seeks (2026-12-28 Eastern)
 
 - Exact b8435a9 [CI 52239295620](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52239295620) terminal: portable and [iPad](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52239295620/job/161545104222) full PASS (actual Files WAV/SRT/VTT, oversized rejection/cancel, second cue repeat/study, save/reopen, review, seeded and YouTube source-empty recovery). Actual paused seek requested 4.203s, actual 4.2016667s. iPad original screenshot artifact 18029429158 independently verified unchanged opaque RGB 2064×2752/2752×2064, visible bilingual cue 2 and saved word/context; review intentionally has no personal word meaning yet. Simulator Debug evidence, not final Store screenshots.
