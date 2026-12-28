@@ -24,6 +24,7 @@ jobs:
       - name: Portable Swift and embedded-player contracts
         run: |
           swiftc --version
+          python3 native/ios/Tests/verify-release-diagnostics.py
           swiftc -swift-version 5 native/ios/LinguaFlow/Sources/Lesson.swift native/ios/LinguaFlow/Sources/YouTubeLesson.swift native/ios/Tests/main.swift -o /tmp/linguaflow-contracts
           /tmp/linguaflow-contracts
           node native/ios/Tests/verify-youtube-player.mjs

@@ -1,5 +1,9 @@
 # Master Development Status
 
+## Native Release build regression (2026-12-27 Eastern)
+
+- Exact `2240d37` [CI 52188003761](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52188003761): portable passed, both Debug simulator builds compiled, both mandatory unsigned device Release builds failed with `cannot find nativeFixtureDiagnostic in scope`; no new Files or playback UI evidence. The five newly added call sites were outside the DEBUG conditional. Keep a single helper signature in both configurations, with a lazy message autoclosure and all logging/opt-in evaluation under DEBUG. Release is a no-op. Add a portable Swift regression compiling the exact helper with DEBUG undefined and asserting that a side-effecting message is never evaluated and no logs are emitted. Mandatory full Release build and both simulator gates remain unchanged; no merge until verified. Local host lacks Swift/Xcode; regression will run in CI. Hardware, ASR success, auto EN–VI, live YouTube, signing/upload still unverified.
+
 ## Native acceptance — Files restored empty folder (2026-12-27 Eastern)
 
 - Exact `168a7c1` [CI 52173696519](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52173696519): portable PASS; iPad FAIL; iPhone cancelled after host, starter and normal speech-consent stages passed. iPhone Files first failure hierarchy was the app's own empty LinguaFlow folder, with real BackButton labeled On My iPhone. Navigate once to its parent when empty, then require real fixture selection and durable lesson as before. iPad picker stayed open after WAV tap with no callback; add DEBUG opt-in picker and sentence sheet action/presentation diagnostics, no paths/content. iPad repeat engaged but next sheet AX deadline missed; require paused-study actual hittability within 35s, without retries. Native exact-SHA validation pending; Linux lacks Xcode. No hardware, successful ASR, automatic EN–VI, live YouTube or signing/upload verified.

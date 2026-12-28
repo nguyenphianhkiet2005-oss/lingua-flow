@@ -6,13 +6,16 @@ import UIKit
 import Speech
 #if DEBUG
 import OSLog
+#endif
 
 // Opt-in for disposable UI-test fixtures only; never log paths, titles or text.
-private func nativeFixtureDiagnostic(_ message: String) {
+// The call surface exists in both configurations; Release never evaluates the message.
+private func nativeFixtureDiagnostic(_ message: @autoclosure () -> String) {
+    #if DEBUG
     guard ProcessInfo.processInfo.arguments.contains("--lf-ui-diagnostics") else { return }
-    Logger(subsystem: "org.linguaflow.candidate.diagnostics", category: "fixture").notice("\(message, privacy: .public)")
+    Logger(subsystem: "org.linguaflow.candidate.diagnostics", category: "fixture").notice("\(message(), privacy: .public)")
+    #endif
 }
-#endif
 
 // Bound the AVFoundation metadata operation without waiting for a cancelled
 // child task to finish. An obsolete result must not continue an import.
