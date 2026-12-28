@@ -9,6 +9,7 @@ import pathlib
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 
@@ -252,13 +253,15 @@ def main():
                 "--predicate", 'subsystem == "org.linguaflow.candidate.diagnostics"', check=False)
 
     def files_import():
+        if fixture_build_error is not None:
+            raise fixture_build_error
         # Xcode host tests finished but the next UI runner sometimes could not
         # initialize AX. Reboot before the first UI gate, never retry an assertion.
         prepare_first_ui(recover, fresh)
         # Stage original fixture files in a separate simulator-only app.
         # The learner selects them via the actual system Files picker, not
         # an import from LinguaFlow's own provider or a callback bypass.
-        run("python3", "native/ios/Tests/prepare-files-fixture-host.py", udid)
+        run("python3", "native/ios/Tests/prepare-files-fixture-host.py", "--install", udid, fixture_app)
         sim("ui", "appearance", appearance)
         try:
             run_test_command(prebuilt_test_command(command, ["-only-testing:NativeLessonUITests/FilesImportUITests"]), 900)
@@ -275,6 +278,17 @@ def main():
         finally:
             sim("spawn", "log", "show", "--last", "20m", "--style", "compact",
                 "--predicate", 'subsystem == "org.linguaflow.candidate.diagnostics"', check=False)
+
+    # Compile before simulator boot. A build failure stays red for
+    # Files while independent learner checks still run.
+    fixture_workspace = tempfile.TemporaryDirectory()
+    fixture_app = str(pathlib.Path(fixture_workspace.name) / "FixtureHost.app")
+    fixture_build_error = None
+    try:
+        run("python3", "native/ios/Tests/prepare-files-fixture-host.py", "--build", fixture_app, timeout=360)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+        fixture_build_error = error
+        print("NATIVE_FILES_FIXTURE_HOST_BUILD_FAILED", error, flush=True)
 
     print("SIMULATOR SMOKE", device["name"], udid, flush=True)
     try:
@@ -295,6 +309,7 @@ def main():
         if failures:
             raise SystemExit("Native simulator failures: " + ", ".join(failures))
     finally:
+        fixture_workspace.cleanup()
         try:
             sim("shutdown", check=False, timeout=90)
         except subprocess.TimeoutExpired:

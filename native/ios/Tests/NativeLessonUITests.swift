@@ -182,6 +182,7 @@ final class NativeLessonUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
+        app.launchArguments.append("--lf-ui-diagnostics")
         app.launch()
         let detail = app.buttons["detail-cue-1"]
         XCTAssertTrue(detail.waitForExistence(timeout: 15))
@@ -196,8 +197,11 @@ final class NativeLessonUITests: XCTestCase {
         revealDetail(field, in: app)
         field.tap()
         field.typeText(" (2 m)")
-        XCTAssertTrue((field.value as? String)?.contains("2 m") == true,
-                      "The editor must actually accept keyboard input before saving")
+        let inputAccepted = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            (field.value as? String)?.contains("2 m") == true
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [inputAccepted], timeout: 20), .completed,
+                       "The editor must actually accept keyboard input before saving; actual fixture value: \(String(describing: field.value)). UI: " + app.debugDescription)
         let save = app.buttons["cue-translation-save"]
         revealDetail(save, in: app)
         XCTAssertTrue(save.isHittable)

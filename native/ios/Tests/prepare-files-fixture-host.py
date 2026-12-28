@@ -62,7 +62,23 @@ def stage(container, fixture):
         out.write(inputs["LF-import-English.srt"])
         out.write(b" " * 2_000_001)
 
-def main(udid):
+def build(app):
+    app.mkdir()
+    (app / "Info.plist").write_bytes(plistlib.dumps(info()))
+    with tempfile.TemporaryDirectory() as folder:
+        source = pathlib.Path(folder) / "FixtureHost.swift"
+        source.write_text(SWIFT)
+        sdk = subprocess.check_output(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-path"], text=True, timeout=45).strip()
+        arch = platform.machine()
+        if arch not in ("arm64", "x86_64"):
+            raise ValueError("Unsupported simulator host architecture")
+        subprocess.run(["xcrun", "--sdk", "iphonesimulator", "swiftc", "-parse-as-library",
+                        "-sdk", sdk, "-target", arch + "-apple-ios18.0-simulator",
+                        str(source), "-o", str(app / "FixtureHost")], check=True, timeout=300)
+
+    print("NATIVE_FILES_FIXTURE_HOST_BUILT", flush=True)
+
+def main(udid, prebuilt=None):
     import json
     devices = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "booted", "-j"], text=True))["devices"]
     matches = [d for runtime, ds in devices.items() if "iOS" in runtime for d in ds
@@ -71,18 +87,11 @@ def main(udid):
         raise ValueError("Refuse anything other than selected booted iOS simulator")
     with tempfile.TemporaryDirectory() as temp:
         root = pathlib.Path(temp)
-        app = root / "FixtureHost.app"
-        app.mkdir()
-        (app / "Info.plist").write_bytes(plistlib.dumps(info()))
-        source = root / "FixtureHost.swift"
-        source.write_text(SWIFT)
-        sdk = subprocess.check_output(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-path"], text=True).strip()
-        arch = platform.machine()
-        if arch not in ("arm64", "x86_64"):
-            raise ValueError("Unsupported simulator host architecture")
-        subprocess.run(["xcrun", "--sdk", "iphonesimulator", "swiftc", "-parse-as-library",
-                        "-sdk", sdk, "-target", arch + "-apple-ios18.0-simulator",
-                        str(source), "-o", str(app / "FixtureHost")], check=True, timeout=120)
+        app = pathlib.Path(prebuilt) if prebuilt is not None else root / "FixtureHost.app"
+        if prebuilt is None:
+            build(app)
+        if plistlib.loads((app / "Info.plist").read_bytes()) != info() or not (app / "FixtureHost").is_file():
+            raise ValueError("Expected exact simulator-only fixture host")
         subprocess.run(["xcrun", "simctl", "install", udid, str(app)], check=True, timeout=90)
         # Let UIKit register the ordinary Files provider; no direct import or app hook.
         subprocess.run(["xcrun", "simctl", "launch", udid, BUNDLE], check=True, timeout=90)
@@ -106,6 +115,31 @@ class Contracts(unittest.TestCase):
                 main("not-selected")
             query.assert_called_once()
             action.assert_not_called()
+
+    def test_prebuild_compiles_without_simulator(self):
+        with tempfile.TemporaryDirectory() as folder, patch("subprocess.check_output", return_value="/fake/sdk") as query, patch("subprocess.run") as execute, patch("platform.machine", return_value="arm64"):
+            app = pathlib.Path(folder) / "FixtureHost.app"
+            build(app)
+            query.assert_called_once()
+            args, options = execute.call_args
+            self.assertEqual(args[0][:4], ["xcrun", "--sdk", "iphonesimulator", "swiftc"])
+            self.assertIn("arm64-apple-ios18.0-simulator", args[0])
+            self.assertEqual(options["timeout"], 300)
+            self.assertEqual(plistlib.loads((app / "Info.plist").read_bytes()), info())
+
+    def test_install_reuses_prebuilt_host(self):
+        payload = '{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-26-0":[{"udid":"selected","state":"Booted"}]}}'
+        with tempfile.TemporaryDirectory() as folder:
+            app = pathlib.Path(folder) / "FixtureHost.app"
+            app.mkdir()
+            (app / "Info.plist").write_bytes(plistlib.dumps(info()))
+            (app / "FixtureHost").touch()
+            with patch("subprocess.check_output", side_effect=[payload, "/fake/container"]), patch("subprocess.run") as execute, patch(__name__ + ".build") as rebuild, patch(__name__ + ".stage") as stage_files:
+                main("selected", app)
+                rebuild.assert_not_called()
+                self.assertEqual(execute.call_args_list[0].args[0], ["xcrun", "simctl", "install", "selected", str(app)])
+                self.assertEqual(execute.call_count, 3)
+                stage_files.assert_called_once()
 
     def test_bad_input_leaves_provider_empty(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -150,7 +184,11 @@ class Contracts(unittest.TestCase):
 if __name__ == "__main__":
     if sys.argv[1:] == ["--self-test"]:
         unittest.main(argv=[sys.argv[0]])
+    elif len(sys.argv) == 3 and sys.argv[1] == "--build":
+        build(pathlib.Path(sys.argv[2]))
+    elif len(sys.argv) == 4 and sys.argv[1] == "--install":
+        main(sys.argv[2], sys.argv[3])
     elif len(sys.argv) == 2:
         main(sys.argv[1])
     else:
-        raise SystemExit("usage: prepare-files-fixture-host.py [simulator UUID | --self-test]")
+        raise SystemExit("usage: prepare-files-fixture-host.py [simulator UUID | --build APP | --install UUID APP | --self-test]")

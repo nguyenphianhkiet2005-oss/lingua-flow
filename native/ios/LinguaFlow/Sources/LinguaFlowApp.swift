@@ -1251,6 +1251,8 @@ struct CueTranslationEditor: View {
                     .lineLimit(2...5).textFieldStyle(.roundedBorder)
                     .focused($draftFocused)
                     .accessibilityIdentifier("cue-translation-input")
+                    .onChange(of: draft) { _, value in nativeFixtureDiagnostic("translation editor length=\(value.count)") }
+                    .onChange(of: draftFocused) { _, value in nativeFixtureDiagnostic("translation editor focused=\(value)") }
                     .task {
                         // Focus only once the editor is mounted, not while its sheet is changing size.
                         await Task.yield()
