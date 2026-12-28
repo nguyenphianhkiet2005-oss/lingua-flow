@@ -793,7 +793,7 @@ final class FilesImportUITests: XCTestCase {
                 // Both iPhone and iPad failed after the same icon-coordinate tap
                 // on 52346851154 attempt 2. Preserve visual evidence of the real
                 // system picker before the failure hierarchy query changes it.
-                let screenshot = XCTAttachment(screenshot: XCUIDevice.shared.screenshot())
+                let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
                 screenshot.name = "Files-picker-still-present-" + stem
                 screenshot.lifetime = .keepAlways
                 add(screenshot)

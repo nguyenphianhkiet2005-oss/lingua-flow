@@ -1,5 +1,9 @@
 # Master Development Status
 
+## Fix screenshot test compilation (2026-12-28 Eastern)
+
+- Exact 1d771054 [CI 52389456832](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52389456832): portable PASS; both iPad 162050365349 and iPhone 162050365387 fail before UI at Swift compile, NativeLessonUITests.swift:796 `XCUIDevice` has no screenshot member; follow-on attachment lifetime inference error. Use `XCUIScreen.main.screenshot()`, the same API already compiled in prior starter and UI diagnostic tests. The Files selection assertion, named attachment allowlist and functional matrix remain unchanged. Local Python compile and runner tests 31/31 PASS; Xcode unavailable locally; new CI must validate compilation and actual Files selection/callback or retain failure screenshot. No product fix, successful ASR, automatic bilingual translation, live YouTube, hardware or signed release inferred.
+
 ## Native Files selection evidence (2026-12-28 Eastern)
 
 - Exact 1bd19987 [retry 52346851154](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52346851154): portable and both unsigned builds/host tests pass; both iPhone and iPad actual Files import fail at first WAV selection (enabled icon-coordinate tap, picker remains after 90s, no completion). Both starter/screenshot, consent recovery, seeded study and YouTube no-caption recovery stages pass; ASR returned interruption, not recognition. Listing skipped. Add persistent real-device-screen XCTest attachment and post-timeout picker enabled/hittable/frame diagnostics before hierarchy dump; retain the failure unchanged, no simulated selection or timeout relaxation. Local Python compile and 31 runner tests PASS, including screenshot allowlist/path traversal rejection; native XCTest/attachment export still unverified. Next CI must inspect this screenshot and callback state, not count test as pass. No production fix or signing/live YouTube/automatic EN–VI/hardware evidence yet.
