@@ -764,11 +764,20 @@ final class FilesImportUITests: XCTestCase {
                               iconFrame.width > 0 && iconFrame.height > 0 &&
                               cellFrame.contains(iconFrame),
                               "Document icon must lie inside the enabled file cell", file: file, line: line)
-                let offset = CGVector(dx: (iconFrame.midX - cellFrame.minX) / cellFrame.width,
-                                      dy: (iconFrame.midY - cellFrame.minY) / cellFrame.height)
+                // 52398684534 iPad failure image confirms the WAV icon is
+                // actually visible and eligible while SRTs are dimmed. Its
+                // remote accessibility cell coordinate tap did not select it.
+                // Anchor the same observed on-screen point to the app frame
+                // instead of the remote Files cell; no synthetic URL callback.
+                let appFrame = app.frame
+                XCTAssertTrue(appFrame.width > 0 && appFrame.height > 0 &&
+                              appFrame.contains(iconFrame),
+                              "Visible picker icon must be within the app screen", file: file, line: line)
+                let offset = CGVector(dx: (iconFrame.midX - appFrame.minX) / appFrame.width,
+                                      dy: (iconFrame.midY - appFrame.minY) / appFrame.height)
                 let fileView = app.collectionViews["File View"]
-                print("NATIVE_FILES_PICKER_ICON_TARGET \(stem) mode=\(fileView.value ?? "unknown") cell=\(cellFrame) icon=\(iconFrame) offset=\(offset)")
-                document.coordinate(withNormalizedOffset: offset).tap()
+                print("NATIVE_FILES_PICKER_SCREEN_TARGET \(stem) mode=\(fileView.value ?? "unknown") app=\(appFrame) cell=\(cellFrame) icon=\(iconFrame) offset=\(offset)")
+                app.coordinate(withNormalizedOffset: offset).tap()
                 print("NATIVE_FILES_PICKER_CELL " + stem)
                 print("NATIVE_FILES_PICKER_TAPPED " + stem)
                 let pickerTarget = NSCompoundPredicate(andPredicateWithSubpredicates: [
@@ -797,7 +806,7 @@ final class FilesImportUITests: XCTestCase {
                 screenshot.name = "Files-picker-still-present-" + stem
                 screenshot.lifetime = .keepAlways
                 add(screenshot)
-                print("NATIVE_FILES_PICKER_STILL_PRESENT \\(stem) enabled=\\(pickerCell.isEnabled) hittable=\\(pickerCell.isHittable) frame=\\(pickerCell.frame)")
+                print("NATIVE_FILES_PICKER_STILL_PRESENT \(stem) enabled=\(pickerCell.isEnabled) hittable=\(pickerCell.isHittable) frame=\(pickerCell.frame)")
                 XCTFail("Picker did not dismiss after selection within 90 seconds. UI: " + app.debugDescription,
                         file: file, line: line)
                 return
