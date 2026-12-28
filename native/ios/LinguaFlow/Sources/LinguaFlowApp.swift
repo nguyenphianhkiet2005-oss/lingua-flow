@@ -728,6 +728,7 @@ struct StudyView: View {
     @State private var attachToMedia: String?
     @State private var selected: Cue?
     @State private var detailDetent: PresentationDetent = .medium
+    @State private var lastFollowedCaption: String?
     @State private var review = false
     @State private var showInformation = false
     @State private var showYouTube = false
@@ -859,7 +860,7 @@ struct StudyView: View {
                     }.scrollDismissesKeyboard(.never)
                         .accessibilityIdentifier("detail-scroll")
                 }.presentationDetents([.medium, .large], selection: $detailDetent)
-                    .onAppear { nativeFixtureDiagnostic("sentence detail sheet appeared") }
+                    .onAppear { nativeFixtureDiagnostic("sentence detail sheet appeared cue=\(cue.id)") }
             }
             .sheet(isPresented: $review) {
                 NavigationStack {
@@ -1124,7 +1125,7 @@ struct StudyView: View {
                                 }.frame(maxWidth: .infinity, alignment: .leading)
                             }.buttonStyle(.plain).accessibilityIdentifier("seek-cue-\(cue.id)")
                             Button {
-                                nativeFixtureDiagnostic("sentence detail action")
+                                nativeFixtureDiagnostic("sentence detail action cue=\(cue.id)")
                                 selected = cue
                             } label: { Image(systemName: "text.bubble").frame(width: 44, height: 44) }
                                 .accessibilityLabel("Xem nghĩa câu: \(cue.text)").accessibilityIdentifier("detail-cue-\(cue.id)")
@@ -1135,7 +1136,17 @@ struct StudyView: View {
             }
             .accessibilityIdentifier("lesson-transcript")
             .frame(maxHeight: .infinity)
-            .onChange(of: model.active) { _, value in if let value { proxy.scrollTo(value, anchor: .center) } }
+            .onChange(of: lesson.mediaName) { _, _ in lastFollowedCaption = nil }
+            .onChange(of: model.active) { _, value in
+                // AVPlayer can briefly land in the gap just before a repeated
+                // cue. Do not reposition tappable rows on every loop or while
+                // a learner is reading a sentence sheet.
+                guard selected == nil, let value else { return }
+                let key = lesson.mediaName + ":" + value
+                guard lastFollowedCaption != key else { return }
+                lastFollowedCaption = key
+                proxy.scrollTo(value, anchor: .center)
+            }
         }
     }
 }

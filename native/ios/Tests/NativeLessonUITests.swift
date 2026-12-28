@@ -322,6 +322,8 @@ final class OfflineStarterUITests: XCTestCase {
         }
         XCTAssertEqual(ready, .completed,
                        "Repeat must be reachable without scrolling. UI: " + app.debugDescription)
+        XCTAssertEqual(app.staticTexts["detail-source"].label, "If someone only reads reports, give them read access, not admin access.",
+                       "Repeat must target the selected transcript row")
         XCTAssertTrue(app.frame.insetBy(dx: -1, dy: -1).contains(repeatButton.frame),
                       "Repeat must fit within the app frame")
         XCTAssertGreaterThanOrEqual(repeatButton.frame.height, 44)
@@ -344,6 +346,8 @@ final class OfflineStarterUITests: XCTestCase {
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [studyReady], timeout: 35), .completed,
                        "Paused study must be reachable without scrolling the sheet. UI: " + app.debugDescription)
+        XCTAssertEqual(app.staticTexts["detail-source"].label, "If someone only reads reports, give them read access, not admin access.",
+                       "The row must not move under the tap during repeat")
         study.tap()
         let portraitCaption = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "If someone only reads reports, give them read access, not admin access."), object: active)
         XCTAssertEqual(XCTWaiter.wait(for: [portraitCaption], timeout: 8), .completed,
