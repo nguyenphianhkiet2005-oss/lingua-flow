@@ -1058,27 +1058,40 @@ struct StudyView: View {
                 .frame(height: max(1, videoHeight))
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel("Video học")
+                .overlay(alignment: .top) {
+                    // A loop seek may finish between touch-down and touch-up.
+                    // Show transient progress over the local player, never
+                    // insert a row that moves the transcript under the finger.
+                    if model.seeking && model.playbackIssue == nil {
+                        ProgressView("Đang mở hoặc tua video…").font(.footnote)
+                            .padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+                            .accessibilityIdentifier("playback-loading")
+                            .allowsHitTesting(false)
+                    }
+                }
             if let issue = model.playbackIssue {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(issue).font(.footnote).accessibilityIdentifier("playback-issue")
                     Button("Thử phát lại") { model.retryPlayback() }
                         .frame(minHeight: 44).accessibilityIdentifier("retry-playback")
                 }.frame(maxWidth: .infinity, alignment: .leading)
-            } else if model.seeking {
-                ProgressView("Đang mở hoặc tua video…").font(.footnote)
-                    .accessibilityIdentifier("playback-loading")
             }
             if lesson.englishSource == "apple-on-device-speech" { Text("Phụ đề Anh tự nhận dạng — có thể sai").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("asr-source-label") }
-            if let cue = lesson.english.first(where: { $0.id == model.active }) {
-                // Keep a long or large-type caption from taking the entire transcript viewport.
-                ScrollView {
-                    VStack(spacing: 4) {
-                        Text(cue.text).font(.headline).accessibilityIdentifier("active-caption")
-                        Text(lesson.translationText(for: cue) ?? "Chưa có bản dịch cho câu này.")
-                            .foregroundStyle(.primary).accessibilityIdentifier("active-translation")
-                    }.frame(maxWidth: .infinity)
-                }.frame(height: 88)
-            } else { Text("Chạm một câu để nghe").foregroundStyle(.secondary) }
+            Group {
+                if let cue = lesson.english.first(where: { $0.id == model.active }) {
+                    // Keep a long or large-type caption from taking the entire transcript viewport.
+                    ScrollView {
+                        VStack(spacing: 4) {
+                            Text(cue.text).font(.headline).accessibilityIdentifier("active-caption")
+                            Text(lesson.translationText(for: cue) ?? "Chưa có bản dịch cho câu này.")
+                                .foregroundStyle(.primary).accessibilityIdentifier("active-translation")
+                        }.frame(maxWidth: .infinity)
+                    }
+                } else {
+                    // A real caption gap must not resize the controls or transcript.
+                    Text("Chạm một câu để nghe").foregroundStyle(.secondary)
+                }
+            }.frame(height: 88)
             HStack {
                 Button { if model.player.rate == 0 { model.player.rate = model.rate } else { model.pauseAndPersist() } } label: { Image(systemName: "playpause.fill").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("Phát hoặc tạm dừng").disabled(model.seeking || model.playbackIssue != nil)
                 Menu("Tốc độ \(model.rate, specifier: "%.2g")×") {

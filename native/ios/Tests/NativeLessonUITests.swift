@@ -301,6 +301,7 @@ final class OfflineStarterUITests: XCTestCase {
         let activeTranslation = app.staticTexts["active-translation"]
         XCTAssertTrue(activeTranslation.waitForExistence(timeout: 5))
         XCTAssertEqual(activeTranslation.label, "Nếu một người chỉ đọc báo cáo, hãy cấp quyền đọc, không cấp quyền quản trị.")
+        let transcriptTopBeforeRepeat = scroll.frame.minY
         for _ in 0..<3 where !detail.isHittable { scroll.swipeUp() }
         XCTAssertTrue(detail.isHittable)
         detail.tap()
@@ -336,6 +337,10 @@ final class OfflineStarterUITests: XCTestCase {
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [repeatDismissed], timeout: 10), .completed,
                        "Repeat sheet did not dismiss. UI: " + app.debugDescription)
+        // The repeat seek can round to just before the cue. The empty
+        // caption and transient loading states must reserve stable layout.
+        XCTAssertEqual(scroll.frame.minY, transcriptTopBeforeRepeat, accuracy: 2,
+                       "Starting repeat must not move the transcript vertically")
         // The learner can switch from repeat to deliberate paused study.
         // This also keeps the two real captions stable during screen capture.
         for _ in 0..<3 where !detail.isHittable { scroll.swipeUp() }
@@ -613,7 +618,8 @@ final class FilesImportUITests: XCTestCase {
         app.launchArguments.append("--lf-ui-diagnostics")
         app.launch()
         let scroll = app.scrollViews["local-import-scroll"]
-        XCTAssertTrue(scroll.waitForExistence(timeout: 20))
+        XCTAssertTrue(scroll.waitForExistence(timeout: 20),
+                      "Fresh Files import screen not ready; picker has not been opened. App state: \(app.state.rawValue). UI: " + app.debugDescription)
         let media = app.buttons["choose-local-media"]
         let english = app.buttons["choose-local-english"]
         let vietnamese = app.buttons["choose-local-vietnamese"]
