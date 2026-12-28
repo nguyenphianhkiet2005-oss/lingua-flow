@@ -87,10 +87,18 @@ def collect_fixture_diagnostics(sim):
         print("NATIVE_DIAGNOSTICS_TIMEOUT", flush=True)
 
 
-def run_stages(stages, recover, run_log=print, checkpoint=lambda name, status: None):
-    """Keep every failure; recover the disposable simulator before the next stage."""
+def run_stages(stages, recover, run_log=print, checkpoint=lambda name, status: None,
+               host_only=(), requires_success=None):
+    """Keep every failure; only simulator failures require simulator recovery."""
     failures = []
+    passed = set()
+    requires_success = requires_success or {}
     for index, (name, action) in enumerate(stages):
+        if name in requires_success and requires_success[name] not in passed:
+            checkpoint(name, "not_run")
+            failures.append(f"{name} (not run)")
+            run_log(f"NATIVE_STAGE_NOT_RUN {name}: prerequisite did not pass")
+            continue
         checkpoint(name, "started")
         run_log(f"NATIVE_STAGE_STARTED {name}")
         try:
@@ -99,7 +107,7 @@ def run_stages(stages, recover, run_log=print, checkpoint=lambda name, status: N
             checkpoint(name, "failed")
             run_log(f"NATIVE_STAGE_FAILED {name}: {error}")
             failures.append(name)
-            if index + 1 < len(stages):
+            if index + 1 < len(stages) and name not in host_only:
                 try:
                     checkpoint("simulator recovery", "started")
                     recover()
@@ -113,6 +121,7 @@ def run_stages(stages, recover, run_log=print, checkpoint=lambda name, status: N
                     failures.extend(f"{remaining} (not run)" for remaining, _ in stages[index + 1:])
                     break
         else:
+            passed.add(name)
             checkpoint(name, "passed")
             run_log(f"NATIVE_STAGE_PASSED {name}")
     return failures
@@ -468,11 +477,14 @@ def main(listing=False):
             # Run Files on the fresh simulator before lengthy UI/ASR stages.
             # Never omit the subsequent independent learning and consent checks.
             ("actual Files document import UI", files_import),
-            ("fresh offline starter and screenshot export", starter_with_evidence),
+            ("fresh offline starter UI", starter),
+            ("starter screenshot export", screenshots),
             ("normal speech consent UI", consent),
             *((name, lambda filters=filters, timeout=timeout: seeded(filters, timeout))
               for name, filters, timeout in seeded_stage_specs()),
-        ], recover, lambda message: print(message, flush=True), checkpoint)
+        ], recover, lambda message: print(message, flush=True), checkpoint,
+            host_only=("starter screenshot export",),
+            requires_success={"starter screenshot export": "fresh offline starter UI"})
         if failures:
             raise SystemExit("Native simulator failures: " + ", ".join(failures))
     finally:
@@ -484,6 +496,37 @@ def main(listing=False):
 
 
 class StageTests(unittest.TestCase):
+    def test_host_screenshot_failure_stays_red_without_reboot(self):
+        events = []
+        def capture():
+            raise subprocess.TimeoutExpired(["export"], 120)
+        failures = run_stages([("starter", lambda: events.append("learned")),
+                               ("export", capture),
+                               ("consent", lambda: events.append("consent"))],
+                              lambda: self.fail("host-only export must not reboot simulator"),
+                              lambda _: None,
+                              lambda name, status: events.append((name, status)),
+                              host_only=("export",), requires_success={"export": "starter"})
+        self.assertEqual(failures, ["export"])
+        self.assertIn(("starter", "passed"), events)
+        self.assertIn(("export", "failed"), events)
+        self.assertIn(("consent", "passed"), events)
+
+    def test_no_export_after_failed_starter_and_independent_stage_runs(self):
+        events = []
+        def fail():
+            raise subprocess.CalledProcessError(65, ["starter"])
+        failures = run_stages([("starter", fail),
+                               ("export", lambda: self.fail("failed starter cannot export")),
+                               ("consent", lambda: events.append("consent"))],
+                              lambda: events.append("recovered"), lambda _: None,
+                              lambda name, status: events.append((name, status)),
+                              host_only=("export",), requires_success={"export": "starter"})
+        self.assertEqual(failures, ["starter", "export (not run)"])
+        self.assertIn("recovered", events)
+        self.assertIn(("export", "not_run"), events)
+        self.assertIn(("consent", "passed"), events)
+
     def test_files_picker_evidence_allowlist(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
