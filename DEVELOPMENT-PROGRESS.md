@@ -1,5 +1,9 @@
 # LinguaFlow development progress
 
+## Original speech fixture regression (2026-12-28 Eastern)
+
+- While exact `ce3b582f` CI 52315015741 is still running serially (portable PASS, iPad fixture/unsigned simulator/unsigned device Release inspection PASS, iPad learner flow running, iPhone pending), prepare detached test-only follow-up, not a competing CI push. `LINGUAFLOW_TEST_FLITE=1 python3 native/ios/Tests/test-generate-fixture.py` passed 3/3 on Linux: both timeout engines, nonzero converter failure with no new outputs, actual synthesized non-silent PCM and aligned bilingual cue boundaries/gap/duration. Fault cases mock the subprocess exception; real timing uses actual audio. No native UI, ASR, automatic EN–VI, live playback, hardware or submission claim. Keep current branch untouched until exact jobs terminal; if candidate fails, carry regression forward with the evidenced fix.
+
 ## Bounded original-speech fixture generation (2026-12-28 Eastern)
 
 - `db288fbe` [CI 52285295315](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52285295315): iPhone full pass, iPad attempt 1 failed at actual visible WAV tap (picker remained open). Failed-job retry [161759623493](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52285295315/job/161759623493) terminal failure, with logs unavailable (404 BlobNotFound); step metadata reached fixture generation after portable contracts, but no subsequent build/UI result. Do not infer that the picker was retested or that speech generation caused the failure.
