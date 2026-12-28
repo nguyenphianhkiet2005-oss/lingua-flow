@@ -1,5 +1,10 @@
 # LinguaFlow development progress
 
+## Native iPad Files and landscape acceptance (2026-12-27 Eastern)
+
+- Exact `309e20be` [CI 52202156375](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52202156375): portable PASS; both Debug simulator and unsigned device Release builds PASS, including actual macOS OSLog contract. [iPad](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52202156375/job/161426459400) actual Files UI passed WAV/cancel/oversize/English/Vietnamese picker selections, seek/save/relaunch; seeded and YouTube recovery UI passed. Fresh offline starter reached portrait repeat, real bilingual caption, word save/reopen/review, then failed line 401 combined 12s rotation+toolbar wait despite interface orientation notification. Neither failure cause nor landscape screenshot is established. Normal speech consent passed but ASR timed out with explicit fallback.
+- Separate post-review modal dismissal, actual landscape window frame and reachable review button into mandatory bounded checks (35/45/35s), including failure frame/hittability and hierarchy diagnostics. No retry, no bypass of landscape caption/side-by-side checks, no altered screenshot. iPhone still running when prepared; do not start overlapping CI. Require both devices on exact candidate SHA before merge. No successful automatic EN–VI, live YouTube, physical hardware, signing/upload verified.
+
 ## Native DEBUG OSLog compiler regression (2026-12-27 Eastern)
 
 - Exact `98beba6` [CI 52194927679](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52194927679): portable Release diagnostic contract PASS; both simulator Debug builds FAIL before UI, same compiler error "escaping autoclosure captures non-escaping parameter 'message'" at OSLog interpolation. Evaluate the non-escaping closure once into a String **after** DEBUG opt-in and pass the value to OSLog instead. Release still never evaluates the message, even with opt-in.

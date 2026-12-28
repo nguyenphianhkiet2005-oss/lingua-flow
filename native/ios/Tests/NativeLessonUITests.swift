@@ -394,12 +394,34 @@ final class OfflineStarterUITests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
         app.buttons["Đóng"].tap()
-        XCUIDevice.shared.orientation = .landscapeLeft
-        let landscapeReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            app.frame.width > app.frame.height && self.reviewButtonIsReachable(app)
+        // A tap returning does not prove modal dismissal. Establish the
+        // ordinary portrait learning surface before issuing the rotation.
+        let reviewWord = app.staticTexts["review-word-someone"]
+        let reviewDismissed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            !reviewWord.exists && self.reviewButtonIsReachable(app)
         }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [landscapeReady], timeout: 12), .completed,
-                       "App frame and toolbar must settle in landscape before capture")
+        XCTAssertEqual(XCTWaiter.wait(for: [reviewDismissed], timeout: 35), .completed,
+                       "Review must dismiss and return to the portrait lesson. UI: " + app.debugDescription)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        // Separate actual window rotation from toolbar accessibility. The
+        // combined 12-second check hid which condition failed on a loaded iPad.
+        let rotated = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let frame = app.frame
+            return frame.width > frame.height
+        }, object: nil)
+        let rotationResult = XCTWaiter.wait(for: [rotated], timeout: 45)
+        XCTAssertEqual(rotationResult, .completed,
+                       "The app window must actually rotate. Frame: \(app.frame). UI: " + app.debugDescription)
+        let landscapeReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            self.reviewButtonIsReachable(app)
+        }, object: nil)
+        let toolbarResult = XCTWaiter.wait(for: [landscapeReady], timeout: 35)
+        if toolbarResult != .completed {
+            print("NATIVE_STARTER_LANDSCAPE_TOOLBAR window=\(app.frame) exists=\(review.exists)")
+            if review.exists { print("NATIVE_STARTER_LANDSCAPE_TOOLBAR frame=\(review.frame) hittable=\(review.isHittable)") }
+        }
+        XCTAssertEqual(toolbarResult, .completed,
+                       "Review must remain reachable in landscape without scrolling. UI: " + app.debugDescription)
         XCTAssertTrue(scroll.waitForExistence(timeout: 8))
         for _ in 0..<4 where !seek.isHittable { scroll.swipeUp() }
         XCTAssertTrue(seek.exists && seek.isHittable, "Second starter caption must be reachable after rotation")
