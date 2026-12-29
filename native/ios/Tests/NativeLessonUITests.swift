@@ -178,6 +178,70 @@ final class NativeLessonUITests: XCTestCase {
             XCUIDevice.shared.orientation = .portrait
         }
         print("NATIVE_YOUTUBE_LINK_FLOW playlist rejected; lesson reopened source-empty; adaptive layout checked; live playback not asserted")
+
+        // Test-only authored text: deliberately not represented as captions of the
+        // remote video. This exercises the learner-input and persistence UI, not
+        // live playback, remote caption rights, or machine translation.
+        let pasteEN = app.buttons["youtube-paste-english"]
+        let pasteVI = app.buttons["youtube-paste-vietnamese"]
+        let field = app.textViews["youtube-caption-paste-text"]
+        let submit = app.buttons["youtube-caption-paste-save"]
+        func reveal(_ element: XCUIElement) {
+            for _ in 0..<5 where !element.isHittable {
+                if element.exists && element.frame.midY < captionScroll.frame.midY { captionScroll.swipeDown() }
+                else { captionScroll.swipeUp() }
+            }
+            XCTAssertTrue(element.isHittable)
+        }
+        func enter(_ value: String) {
+            XCTAssertTrue(field.waitForExistence(timeout: 10))
+            XCTAssertFalse(submit.isEnabled, "Empty pasted text cannot be saved")
+            field.tap()
+            field.typeText(value)
+            XCTAssertTrue((field.value as? String)?.contains(value.trimmingCharacters(in: .whitespacesAndNewlines)) == true,
+                          "The system editor must receive the entire timed text")
+            let done = app.buttons["youtube-caption-paste-keyboard-done"]
+            if done.exists && done.isHittable { done.tap() }
+            XCTAssertTrue(submit.isHittable)
+            submit.tap()
+        }
+        reveal(pasteEN)
+        pasteEN.tap()
+        enter("untimed text")
+        XCTAssertTrue(app.staticTexts["youtube-caption-paste-error"].waitForExistence(timeout: 10))
+        XCTAssertEqual(field.value as? String, "untimed text", "Validation must preserve the typed draft")
+        app.buttons["Hủy"].tap()
+        reveal(pasteEN)
+        pasteEN.tap()
+        enter("1\n00:00:01,000 --> 00:00:03,000\nThe video is for Anna.")
+        XCTAssertTrue(pasteVI.waitForExistence(timeout: 15), "Source-only state should offer an explicit translation path")
+        reveal(pasteVI)
+        pasteVI.tap()
+        enter("WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nVideo cho Anna.")
+        let cue = app.buttons["youtube-cue-0"]
+        XCTAssertTrue(cue.waitForExistence(timeout: 15))
+        reveal(cue)
+        XCTAssertTrue(cue.label.contains("The video is for Anna."))
+        XCTAssertTrue(cue.label.contains("Video cho Anna."))
+        cue.tap()
+        let save = app.buttons["youtube-save-0"]
+        reveal(save)
+        save.tap()
+        XCTAssertEqual(save.label, "Bỏ lưu")
+        app.terminate()
+        app.launch()
+        if library.waitForExistence(timeout: 5) { library.tap() }
+        XCTAssertTrue(link.waitForExistence(timeout: 10))
+        link.tap()
+        XCTAssertTrue(saved.waitForExistence(timeout: 10))
+        saved.tap()
+        let savedOnly = app.switches["youtube-saved-only"]
+        XCTAssertTrue(savedOnly.waitForExistence(timeout: 15))
+        reveal(savedOnly)
+        savedOnly.tap()
+        XCTAssertTrue(cue.waitForExistence(timeout: 10))
+        XCTAssertTrue(cue.label.contains("Video cho Anna."))
+        print("NATIVE_YOUTUBE_PASTED_CAPTIONS rejected untimed draft, entered SRT/VTT, saved and reopened bilingual cue (authored test only)")
     }
 
     @MainActor

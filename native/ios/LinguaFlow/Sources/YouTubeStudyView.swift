@@ -172,6 +172,7 @@ private struct CaptionPasteSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     @State private var error: String?
+    @FocusState private var editing: Bool
     let request: CaptionPasteRequest
     let commit: (String) throws -> Void
 
@@ -181,6 +182,7 @@ private struct CaptionPasteSheet: View {
                 Text("Dán nội dung SRT/VTT có mốc thời gian mà bạn được phép sử dụng.")
                     .font(.callout)
                 TextEditor(text: $text)
+                    .focused($editing)
                     .font(.body)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -193,6 +195,7 @@ private struct CaptionPasteSheet: View {
                         .accessibilityIdentifier("youtube-caption-paste-error")
                 }
                 Button("Lưu phụ đề") {
+                    editing = false
                     do { try commit(text); dismiss() }
                     catch { self.error = error.localizedDescription }
                 }
@@ -203,7 +206,14 @@ private struct CaptionPasteSheet: View {
             .padding()
             .navigationTitle(request.target ? "Dán phụ đề Việt" : "Dán phụ đề Anh")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Hủy") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Hủy") { dismiss() } }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Xong") { editing = false }
+                        .accessibilityIdentifier("youtube-caption-paste-keyboard-done")
+                }
+            }
         }
     }
 }
@@ -477,6 +487,7 @@ struct YouTubeStudyView: View {
                             Text("Phụ đề có mốc vượt quá thời lượng video. Hãy kiểm tra đúng phiên bản.").foregroundStyle(.orange)
                         }
                         Toggle("Ôn câu và từ đã lưu", isOn: $savedOnly)
+                            .accessibilityIdentifier("youtube-saved-only")
                         if savedOnly {
                             Text("Từ đã lưu").font(.headline)
                             if (lesson.wordNotes ?? []).isEmpty { Text("Chưa có từ đã lưu.") }
@@ -506,6 +517,7 @@ struct YouTubeStudyView: View {
                                     if let vi = lesson.translationText(for: cue) { Text(vi) }
                                 }.frame(maxWidth: .infinity, alignment: .leading)
                             }.buttonStyle(.plain)
+                                .accessibilityIdentifier("youtube-cue-" + cue.id)
                             if selection?.id == cue.id {
                                 Text(lesson.translationLabel(for: cue)).font(.caption).foregroundStyle(.secondary)
                                 Button("Dừng tại câu này") {
@@ -525,7 +537,7 @@ struct YouTubeStudyView: View {
                                         var next = lesson
                                         if next.saved.contains(cue.id) { next.saved.remove(cue.id) } else { next.saved.insert(cue.id) }
                                         do { try save(next) } catch { self.error = error.localizedDescription }
-                                    }
+                                    }.accessibilityIdentifier("youtube-save-" + cue.id)
                                     Button("Lặp câu") { loop = cue; player.repeatFrom(cue.start) }.disabled(!player.ready)
                                 }.buttonStyle(.bordered)
                                 CueWordPanel(cue: cue, notes: lesson.wordNotes ?? []) { term, expected, meaning in

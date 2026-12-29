@@ -1,5 +1,12 @@
 # Master Development Status
 
+## Native caption entry keyboard and end-to-end UI gate (2026-12-29 Eastern)
+
+- Branch `ce4d4d51`, [CI 52552126618](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52552126618): portable PASS (explicit SRT/VTT malformed, oversized, aligned/stale and durable Swift cases passed) and iPad unsigned simulator PASS. iPad actual Files WAV/SRT selections dismissed successfully, oversized input rejected, authored EN–VI lesson seek/save/relaunch passed; starter and OCR, seeded learning and link recovery/adaptive layout passed. Speech consent worked but recognition timed out: ASR remains unverified. iPhone still in progress when this change was prepared; wait for all jobs including listing before updating branch.
+- Improve the caption paste sheet with a standard keyboard Done action and dismiss keyboard on submission, so retained validation errors and save are accessible. Add stable accessibility identifiers to caption selection, save and saved-only review.
+- Extend the existing native YouTube link/recovery test (same job, no new worker) to type malformed text, assert retained draft, cancel/retry valid SRT + VTT, assert bilingual cue, save, terminate/reopen and filter saved cues. Authored test strings only, not actual remote-video captions, automatic translation or live playback. Local Node bridge regression PASS; new SwiftUI/XCTest code not compiled here because Swift/Xcode unavailable. Pending exact-head macOS simulator test. Do not claim hardware, signed release, store listing, or review submission.
+- Prepared as a detached descendant of current branch; keep main unchanged, compare refs and only fast-forward after active CI is terminal. No paid/signing operations.
+
 ## Explicit learner-supplied timed text fallback for YouTube lessons (2026-12-29 Eastern)
 
 - Exact `893bc482` CI 52520047470: iPhone hosted 10/10 including retry callback test PASS; actual Files WAV tap again remained open past 90s (enabled and hittable), starter UI and screenshot export PASS, normal speech consent but recognition timed out, seeded local UI 3/3 and YouTube link/reopen/layout PASS. iPad remains red as recorded below. Supplemental 17 Pro Max listing still active, so do not push/restart while it runs.
