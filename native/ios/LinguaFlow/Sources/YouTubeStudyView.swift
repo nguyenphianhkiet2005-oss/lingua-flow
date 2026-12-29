@@ -88,6 +88,10 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
             if self.message != nil { self.message = nil }
             ready = true
             sample = Sample(videoID: id, time: time, duration: duration, state: state)
+        case "sampleUnavailable":
+            // Temporary uncertainty is not a fatal player error. Suppress
+            // the old cue and progress sample until valid time arrives again.
+            sample = nil
         case "differentVideo":
             ready = false
             sample = nil
@@ -357,6 +361,10 @@ struct YouTubeStudyView: View {
                         else { Text("Chưa có bản dịch cho câu này.").foregroundStyle(.secondary) }
                     }.frame(maxWidth: .infinity)
                 }.frame(height: 88)
+            } else if player.ready && currentSample == nil && !lesson.english.isEmpty {
+                Text("Đang chờ mốc phát từ YouTube…").font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("youtube-caption-clock-waiting")
             }
             HStack {
                 Menu("Tốc độ") {

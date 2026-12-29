@@ -11,11 +11,12 @@ const script = html.match(/<script>([\s\S]*?)<\/script>/)[1]
   .replaceAll("__START__", "9");
 const events = [], calls = [];
 let config, changed = false;
+let unknownVideo = false, reportedTime = 10.25, reportedDuration = 60, reportedState = 1, readError = false;
 const player = {
-  getVideoUrl: () => "https://www.youtube.com/watch?v=" + (changed ? "aaaaaaaaaaa" : "M7lc1UVf-VE"),
-  getCurrentTime: () => 10.25,
-  getDuration: () => 60,
-  getPlayerState: () => 1,
+  getVideoUrl: () => unknownVideo ? "" : "https://www.youtube.com/watch?v=" + (changed ? "aaaaaaaaaaa" : "M7lc1UVf-VE"),
+  getCurrentTime: () => { if (readError) throw Error('temporarily unavailable'); return reportedTime; },
+  getDuration: () => reportedDuration,
+  getPlayerState: () => reportedState,
   seekTo: (...args) => calls.push(["seek", ...args]),
   pauseVideo: () => calls.push(["pause"]),
   playVideo: () => calls.push(["play"]),
@@ -40,6 +41,26 @@ assert.equal(timeoutCleared,true);
 assert.equal(events.at(-1).event,"ready");
 timer();
 assert.deepEqual(events.at(-1), {event:"time",time:10.25,duration:60,state:1,videoID:"M7lc1UVf-VE"});
+// The iframe may temporarily lose the current URL or usable metadata after
+// a valid sample. Never keep showing the preceding caption in that gap.
+for (const [breakSample, restoreSample] of [
+  [() => {unknownVideo = true}, () => {unknownVideo = false}],
+  [() => {reportedDuration = 0}, () => {reportedDuration = 60}],
+  [() => {reportedTime = -1}, () => {reportedTime = 10.25}],
+  [() => {reportedTime = 62}, () => {reportedTime = 10.25}],
+  [() => {reportedState = NaN}, () => {reportedState = 1}],
+  [() => {readError = true}, () => {readError = false}],
+]) {
+  breakSample();
+  const before = events.length;
+  timer();
+  assert.deepEqual(events.at(-1), {event:"sampleUnavailable",videoID:"M7lc1UVf-VE"});
+  timer();
+  assert.equal(events.length, before + 1, "one invalidation per contiguous missing-sample gap");
+  restoreSample();
+  timer();
+  assert.deepEqual(events.at(-1), {event:"time",time:10.25,duration:60,state:1,videoID:"M7lc1UVf-VE"});
+}
 context.studySeek(12);
 context.studyRate(1.25);
 context.studyRate(0.75);

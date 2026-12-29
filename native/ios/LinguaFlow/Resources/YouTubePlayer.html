@@ -49,16 +49,34 @@ function videoID() {
   try { return new URL(player.getVideoUrl()).searchParams.get("v"); }
   catch (_) { return null; }
 }
+// Report a missing playback sample once per gap so native captions never
+// stay highlighted against obsolete time data during a player transition.
+let lastSampleStatus;
+function invalidateSample(event) {
+  if (lastSampleStatus === event) return;
+  lastSampleStatus = event;
+  send({event});
+}
 function sample() {
   if (terminal || !player || !player.getPlayerState) return;
   const video = videoID();
   if (video && video !== expectedVideo) {
-    send({event:"differentVideo"}); return;
+    invalidateSample("differentVideo"); return;
   }
-  if (video !== expectedVideo) return;
-  const time = player.getCurrentTime(), duration = player.getDuration(), state = player.getPlayerState();
-  if (Number.isFinite(time) && Number.isFinite(duration) && duration > 0)
+  if (video !== expectedVideo) {
+    invalidateSample("sampleUnavailable"); return;
+  }
+  try {
+    const time = player.getCurrentTime(), duration = player.getDuration(), state = player.getPlayerState();
+    if (!Number.isFinite(time) || !Number.isFinite(duration) || duration <= 0 ||
+        time < 0 || time > duration + 1 || ![-1, 0, 1, 2, 3, 5].includes(state)) {
+      invalidateSample("sampleUnavailable"); return;
+    }
+    lastSampleStatus = "time";
     send({event:"time", time, duration, state});
+  } catch (_) {
+    invalidateSample("sampleUnavailable");
+  }
 }
 function studySeek(seconds) {
   if (!terminal && videoID() === expectedVideo && Number.isFinite(seconds) && seconds >= 0 && seconds <= 86400)
