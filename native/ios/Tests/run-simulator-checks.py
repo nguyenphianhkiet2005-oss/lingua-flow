@@ -234,16 +234,16 @@ def prepare_host_install(boot, install):
 
 
 def prepare_first_ui(reboot, reinstall):
-    """Start Files UI from a new simulator session, not host-test AX state."""
+    """Start Files UI from a new simulator session, not earlier test AX state."""
     reboot()
     reinstall()
 
 
-# Keep the slow WebKit/rotation probe independent of the local learning suite.
-# The local suite includes any new tests added to its class unless explicitly
-# selected for another mandatory stage.
+# Keep the WebKit/rotation and keyboard-note regressions independent of
+# the local learning suite. New class tests default to the local suite.
 SEEDED_CLASS = "NativeLessonUITests/NativeLessonUITests"
 YOUTUBE_TEST = SEEDED_CLASS + "/testYouTubeLinkEntryAndReopenWithoutCaptions"
+NOTEBOOK_TEST = SEEDED_CLASS + "/testWordNotebookReviewAfterRelaunch"
 
 
 def prebuilt_test_command(base, filters):
@@ -253,10 +253,32 @@ def prebuilt_test_command(base, filters):
 
 def seeded_stage_specs():
     return [
-        ("seeded local learning UI",
-         ["-only-testing:" + SEEDED_CLASS, "-skip-testing:" + YOUTUBE_TEST], 720),
         ("YouTube link recovery and layout UI",
          ["-only-testing:" + YOUTUBE_TEST], 480),
+        ("seeded keyboard and word notebook UI",
+         ["-only-testing:" + NOTEBOOK_TEST], 480),
+        ("seeded local learning UI",
+         ["-only-testing:" + SEEDED_CLASS, "-skip-testing:" + YOUTUBE_TEST,
+          "-skip-testing:" + NOTEBOOK_TEST], 720),
+    ]
+
+
+def functional_stage_plan(preflight, host, files_import, starter, screenshots, consent, seeded):
+    """Prioritize changed features without omitting any mandatory stage."""
+    youtube_stage, notebook_stage, local_stage = [
+        (name, lambda filters=filters, timeout=timeout: seeded(filters, timeout))
+        for name, filters, timeout in seeded_stage_specs()
+    ]
+    return [
+        ("simulator install preflight", preflight),
+        ("host", host),
+        youtube_stage,
+        notebook_stage,
+        ("actual Files document import UI", files_import),
+        local_stage,
+        ("fresh offline starter UI", starter),
+        ("starter screenshot export", screenshots),
+        ("normal speech consent UI", consent),
     ]
 
 
@@ -416,8 +438,8 @@ def main(listing=False):
     def files_import():
         if fixture_build_error is not None:
             raise fixture_build_error
-        # Xcode host tests finished but the next UI runner sometimes could not
-        # initialize AX. Reboot before the first UI gate, never retry an assertion.
+        # Earlier Xcode tests can leave AX in a bad state. Reboot before
+        # the Files gate, never retry a learner assertion.
         prepare_first_ui(recover, fresh)
         # Stage original fixture files in a separate simulator-only app.
         # The learner selects them via the actual system Files picker, not
@@ -482,18 +504,11 @@ def main(listing=False):
         # Hosted XCTest and learner UI stages perform actual app launches.
         # A separate simctl launch/terminate was redundant and could time out
         # before run_stages had a chance to preserve independent evidence.
-        failures = run_stages([
-            ("simulator install preflight", preflight),
-            ("host", host),
-            # Run Files on the fresh simulator before lengthy UI/ASR stages.
-            # Never omit the subsequent independent learning and consent checks.
-            ("actual Files document import UI", files_import),
-            ("fresh offline starter UI", starter),
-            ("starter screenshot export", screenshots),
-            ("normal speech consent UI", consent),
-            *((name, lambda filters=filters, timeout=timeout: seeded(filters, timeout))
-              for name, filters, timeout in seeded_stage_specs()),
-        ], recover, lambda message: print(message, flush=True), checkpoint,
+        # Exact-SHA runs repeatedly exhausted their job budget before the
+        # changed YouTube/keyboard regressions. Move those gates ahead of
+        # long Files and export/ASR stages; every gate is still mandatory.
+        failures = run_stages(functional_stage_plan(preflight, host, files_import, starter,
+            screenshots, consent, seeded), recover, lambda message: print(message, flush=True), checkpoint,
             host_only=("starter screenshot export",),
             requires_success={"starter screenshot export": "fresh offline starter UI"})
         if failures:
@@ -885,21 +900,46 @@ class StageTests(unittest.TestCase):
             recover_device(lambda: "Booted", fail)
 
     def test_seeded_stages_cover_local_and_youtube_without_duplicate(self):
-        local, youtube = seeded_stage_specs()
+        youtube, notebook, local = seeded_stage_specs()
         self.assertEqual(local[1], ["-only-testing:" + SEEDED_CLASS,
-                                    "-skip-testing:" + YOUTUBE_TEST])
+                                    "-skip-testing:" + YOUTUBE_TEST,
+                                    "-skip-testing:" + NOTEBOOK_TEST])
         self.assertEqual(youtube[1], ["-only-testing:" + YOUTUBE_TEST])
-        self.assertEqual((local[2], youtube[2]), (720, 480))
-        # A failed local stage must still run the independent YouTube stage,
-        # but leave the original failure in the final gate.
+        self.assertEqual(notebook[1], ["-only-testing:" + NOTEBOOK_TEST])
+        self.assertEqual((youtube[2], notebook[2], local[2]), (480, 480, 720))
+        # A failed priority stage must leave the gate red even when both
+        # independent stages succeed. Never retry the learner assertion.
         events = []
         def fail():
-            raise subprocess.TimeoutExpired(["local"], local[2])
+            raise subprocess.TimeoutExpired(["youtube"], youtube[2])
         failures = run_stages([
-            (local[0], fail), (youtube[0], lambda: events.append("youtube")),
+            (youtube[0], fail), (notebook[0], lambda: events.append("notebook")),
+            (local[0], lambda: events.append("local")),
         ], lambda: events.append("recovery"), lambda _: None)
-        self.assertEqual(failures, [local[0]])
-        self.assertEqual(events, ["recovery", "youtube"])
+        self.assertEqual(failures, [youtube[0]])
+        self.assertEqual(events, ["recovery", "notebook", "local"])
+
+    def test_functional_stage_plan_prioritizes_new_regressions_and_keeps_all_gates(self):
+        calls = []
+        def action(name):
+            return lambda: calls.append(name)
+        plan = functional_stage_plan(action("preflight"), action("host"),
+                                     action("Files"), action("starter"),
+                                     action("export"), action("consent"),
+                                     lambda filters, timeout: calls.append((filters, timeout)))
+        self.assertEqual([name for name, _ in plan], [
+            "simulator install preflight", "host",
+            "YouTube link recovery and layout UI", "seeded keyboard and word notebook UI",
+            "actual Files document import UI", "seeded local learning UI",
+            "fresh offline starter UI", "starter screenshot export", "normal speech consent UI",
+        ])
+        self.assertEqual(run_stages(plan, lambda: self.fail("no recovery"), lambda _: None), [])
+        self.assertEqual(calls, ["preflight", "host",
+            (["-only-testing:" + YOUTUBE_TEST], 480),
+            (["-only-testing:" + NOTEBOOK_TEST], 480),
+            "Files", (["-only-testing:" + SEEDED_CLASS, "-skip-testing:" + YOUTUBE_TEST,
+                       "-skip-testing:" + NOTEBOOK_TEST], 720),
+            "starter", "export", "consent"])
 
     def test_success_does_not_recover(self):
         events = []
