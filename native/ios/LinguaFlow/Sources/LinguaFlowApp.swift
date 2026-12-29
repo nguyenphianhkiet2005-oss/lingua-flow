@@ -845,7 +845,9 @@ struct StudyView: View {
                         Text(lesson.translationLabel(for: cue)).font(.caption).foregroundStyle(.secondary)
                     }
                     if let lesson = model.lesson {
-                        CueWordPanel(cue: cue, notes: lesson.wordNotes ?? []) { term, expected, meaning in
+                        CueWordPanel(cue: cue, notes: lesson.wordNotes ?? [], translation: lesson.translationText(for: cue), onBeginEditing: {
+                            if UIDevice.current.userInterfaceIdiom == .phone { detailDetent = .large }
+                        }) { term, expected, meaning in
                             try model.setWordNote(mediaName: lesson.mediaName, cue: cue, term: term, expected: expected, meaning: meaning)
                         }.id(lesson.mediaName + ":" + cue.id)
                     }
@@ -1318,6 +1320,8 @@ struct CueTranslationEditor: View {
 struct CueWordPanel: View {
     let cue: Cue
     let notes: [WordNote]
+    let translation: String?
+    var onBeginEditing: () -> Void = {}
     let commit: (String, WordNote?, String?) throws -> Void
     @State private var expanded = false
     @State private var selectedTerm: String?
@@ -1325,10 +1329,12 @@ struct CueWordPanel: View {
     @State private var meaning = ""
     @State private var error: String?
     @State private var dictionaryOpen = false
+    @FocusState private var meaningFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button(expanded ? "Ẩn từ trong câu" : "Tra và lưu từ") {
+                meaningFocused = false
                 expanded.toggle()
             }.buttonStyle(.bordered).frame(minHeight: 44)
                 .accessibilityIdentifier("cue-word-open")
@@ -1339,6 +1345,7 @@ struct CueWordPanel: View {
                     HStack {
                         ForEach(terms, id: \.self) { term in
                             Button(term) {
+                                meaningFocused = false
                                 selectedTerm = term
                                 original = notes.first { $0.cueID == cue.id && $0.term == term }
                                 meaning = original?.meaning ?? ""
@@ -1351,7 +1358,14 @@ struct CueWordPanel: View {
                 if let term = selectedTerm {
                     Text(term).font(.headline)
                     Text("Ví dụ trong video: " + cue.text).font(.subheadline)
+                    if let translation {
+                        Text("Bản dịch cả câu (không phải nghĩa riêng của từ)").font(.caption).foregroundStyle(.secondary)
+                        Text(translation).font(.subheadline).accessibilityIdentifier("cue-word-context-vi")
+                    } else {
+                        Text("Chưa có bản dịch cả câu.").font(.caption).foregroundStyle(.secondary)
+                    }
                     Button("Tra từ điển hệ thống") {
+                        meaningFocused = false
                         if UIReferenceLibraryViewController.dictionaryHasDefinition(forTerm: term) {
                             dictionaryOpen = true
                             error = nil
@@ -1362,10 +1376,18 @@ struct CueWordPanel: View {
                     Text("Ngôn ngữ và nội dung từ điển phụ thuộc vào thiết bị. Không phải bản dịch theo ngữ cảnh.")
                         .font(.caption).foregroundStyle(.secondary)
                     TextField("Nghĩa / ghi chú tiếng Việt (tùy chọn)", text: $meaning, axis: .vertical)
-                        .textFieldStyle(.roundedBorder).accessibilityIdentifier("cue-word-meaning")
+                        .lineLimit(2...4).textFieldStyle(.roundedBorder)
+                        .focused($meaningFocused)
+                        .accessibilityIdentifier("cue-word-meaning")
+                        .onChange(of: meaningFocused) { _, focused in if focused { onBeginEditing() } }
+                    if meaningFocused {
+                        Button("Xong nhập ghi chú") { meaningFocused = false }
+                            .frame(minHeight: 44).accessibilityIdentifier("cue-word-meaning-done")
+                    }
                     if let error { Text(error).font(.footnote).foregroundStyle(.red) }
                     HStack {
                         Button(original == nil ? "Lưu từ" : "Cập nhật từ") {
+                            meaningFocused = false
                             do {
                                 try commit(term, original, meaning)
                                 original = WordNote(cueID: cue.id, term: term, meaning: meaning.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -1375,6 +1397,7 @@ struct CueWordPanel: View {
                             .accessibilityIdentifier("cue-word-save")
                         if original != nil {
                             Button("Bỏ lưu") {
+                                meaningFocused = false
                                 do { try commit(term, original, nil); original = nil; meaning = ""; error = nil }
                                 catch { self.error = error.localizedDescription }
                             }.buttonStyle(.bordered).frame(minHeight: 44)
@@ -1413,6 +1436,7 @@ struct SavedWordRow: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(note.term).font(.headline).accessibilityIdentifier("review-word-" + note.term)
             Text(note.meaning.isEmpty ? "Chưa ghi nghĩa" : note.meaning)
+                .accessibilityIdentifier("review-word-meaning-" + note.term)
             Text(cue.text).font(.subheadline)
             if let translation { Text(translation).foregroundStyle(.primary) }
             Button("Nghe lại câu") { replay() }.frame(minHeight: 44)

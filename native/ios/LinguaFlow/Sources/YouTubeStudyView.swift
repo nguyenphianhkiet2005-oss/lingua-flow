@@ -540,7 +540,7 @@ struct YouTubeStudyView: View {
                                     }.accessibilityIdentifier("youtube-save-" + cue.id)
                                     Button("Lặp câu") { loop = cue; player.repeatFrom(cue.start) }.disabled(!player.ready)
                                 }.buttonStyle(.bordered)
-                                CueWordPanel(cue: cue, notes: lesson.wordNotes ?? []) { term, expected, meaning in
+                                CueWordPanel(cue: cue, notes: lesson.wordNotes ?? [], translation: lesson.translationText(for: cue)) { term, expected, meaning in
                                     guard activeID == lesson.videoID else { throw ImportError.staleTranslation }
                                     var next = shelf
                                     try next.setWordNote(videoID: lesson.videoID, cue: cue, term: term, expected: expected, meaning: meaning)

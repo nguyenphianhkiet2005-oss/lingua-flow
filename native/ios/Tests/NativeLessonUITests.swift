@@ -299,6 +299,8 @@ final class NativeLessonUITests: XCTestCase {
         XCTAssertTrue(detail.waitForExistence(timeout: 15))
         if !detail.isHittable { app.swipeUp() }
         detail.tap()
+        let expectedContext = app.staticTexts["detail-translation"].label
+        XCTAssertTrue(expectedContext.hasPrefix("Sợi cáp dài đúng hai mét."))
         let open = app.buttons["cue-word-open"]
         XCTAssertTrue(open.waitForExistence(timeout: 5))
         revealDetail(open, in: app)
@@ -307,8 +309,25 @@ final class NativeLessonUITests: XCTestCase {
         revealDetail(word, in: app)
         XCTAssertTrue(word.waitForExistence(timeout: 5))
         word.tap()
-        // Save an unresolved word without fabricating a translation or invoking
-        // the system dictionary, whose data varies by simulator/device.
+        // Use the authored sentence translation as context, not a fabricated
+        // word definition. Type a learner note through the actual editor.
+        let context = app.staticTexts["cue-word-context-vi"]
+        revealDetail(context, in: app)
+        XCTAssertEqual(context.label, expectedContext, "Word context must follow the current sentence translation, including learner edits")
+        let field = app.descendants(matching: .any)["cue-word-meaning"].firstMatch
+        revealDetail(field, in: app)
+        field.tap()
+        field.typeText("day cap")
+        let typed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            (field.value as? String)?.contains("day cap") == true
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 20), .completed,
+                       "The note must actually accept text before saving")
+        let done = app.buttons["cue-word-meaning-done"]
+        if done.exists {
+            revealDetail(done, in: app)
+            done.tap()
+        }
         let save = app.buttons["cue-word-save"]
         revealDetail(save, in: app)
         XCTAssertTrue(save.waitForExistence(timeout: 5))
@@ -322,7 +341,9 @@ final class NativeLessonUITests: XCTestCase {
         let saved = app.staticTexts["review-word-cable"]
         if !saved.isHittable { app.swipeUp() }
         XCTAssertTrue(saved.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Chưa ghi nghĩa"].exists)
+        let meaning = app.staticTexts["review-word-meaning-cable"]
+        XCTAssertTrue(meaning.waitForExistence(timeout: 5))
+        XCTAssertEqual(meaning.label, "day cap", "Learner note must survive a real relaunch")
     }
 }
 
