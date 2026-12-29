@@ -1375,14 +1375,24 @@ struct CueWordPanel: View {
                     }.buttonStyle(.bordered).frame(minHeight: 44)
                     Text("Ngôn ngữ và nội dung từ điển phụ thuộc vào thiết bị. Không phải bản dịch theo ngữ cảnh.")
                         .font(.caption).foregroundStyle(.secondary)
-                    TextField("Nghĩa / ghi chú tiếng Việt (tùy chọn)", text: $meaning, axis: .vertical)
-                        .lineLimit(2...4).textFieldStyle(.roundedBorder)
-                        .focused($meaningFocused)
-                        .accessibilityIdentifier("cue-word-meaning")
-                        .onChange(of: meaningFocused) { _, focused in if focused { onBeginEditing() } }
-                    if meaningFocused {
-                        Button("Xong nhập ghi chú") { meaningFocused = false }
-                            .frame(minHeight: 44).accessibilityIdentifier("cue-word-meaning-done")
+                    // Keep the keyboard-dismiss action in the same row as the
+                    // focused editor. On compact phones the keyboard can cover
+                    // controls below the field even when the sheet is expanded.
+                    HStack(alignment: .top, spacing: 8) {
+                        TextField("Nghĩa / ghi chú tiếng Việt (tùy chọn)", text: $meaning, axis: .vertical)
+                            .lineLimit(2...4).textFieldStyle(.roundedBorder)
+                            .focused($meaningFocused)
+                            .accessibilityIdentifier("cue-word-meaning")
+                            .onChange(of: meaningFocused) { _, focused in if focused { onBeginEditing() } }
+                            .frame(minHeight: 44, alignment: .topLeading)
+                        Button { meaningFocused = false } label: {
+                            Image(systemName: "keyboard.chevron.compact.down")
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityLabel("Xong nhập ghi chú")
+                        .accessibilityIdentifier("cue-word-meaning-done")
                     }
                     if let error { Text(error).font(.footnote).foregroundStyle(.red) }
                     HStack {

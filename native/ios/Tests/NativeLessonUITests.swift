@@ -323,11 +323,29 @@ final class NativeLessonUITests: XCTestCase {
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 20), .completed,
                        "The note must actually accept text before saving")
+        // The first iPhone regression typed successfully but could not reach
+        // Done even after six scroll attempts with the keyboard present.
+        // Require the action beside the visible field, not another scroll.
         let done = app.buttons["cue-word-meaning-done"]
-        if done.exists {
-            revealDetail(done, in: app)
-            done.tap()
+        let reachable = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            done.exists && done.isHittable
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [reachable], timeout: 10), .completed,
+                       "Keyboard dismissal must be reachable alongside the focused note editor")
+        XCTAssertGreaterThanOrEqual(done.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(done.frame.height, 44)
+        XCTAssertLessThan(abs(done.frame.minY - field.frame.minY), 44,
+                          "Dismissal belongs on the same editor row")
+        let softwareKeyboardWasVisible = app.keyboards.firstMatch.exists
+        done.tap()
+        if softwareKeyboardWasVisible {
+            let hidden = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                !app.keyboards.firstMatch.exists
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [hidden], timeout: 10), .completed)
         }
+        XCTAssertTrue((field.value as? String)?.contains("day cap") == true,
+                      "Dismissing the keyboard must retain the typed draft")
         let save = app.buttons["cue-word-save"]
         revealDetail(save, in: app)
         XCTAssertTrue(save.waitForExistence(timeout: 5))
