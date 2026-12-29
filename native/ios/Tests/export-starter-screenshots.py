@@ -97,7 +97,7 @@ def collect(source, family):
                     raise ValueError("Missing or oversized screenshot")
                 width, height, orientation = png_geometry(item)
                 selected[slug] = (item, width, height, orientation, portrait)
-                print(f"RAW_STARTER_SCREENSHOT {family}-{slug} {width}x{height} orientation={orientation}")
+                print(f"RAW_STARTER_SCREENSHOT {family}-{slug} {width}x{height} orientation={orientation}", flush=True)
     if len(selected) != len(NAMES):
         raise ValueError(f"Expected all three starter screenshots, found {sorted(selected)}")
     return selected
@@ -124,14 +124,23 @@ def validate_content(slug, text):
         raise ValueError("Missing authored slide or learning context in " + slug)
 
 
-def validate_on_mac(path, slug):
+def validate_batch_on_mac(items):
     helper = Path(__file__).with_name("read-screen-text.swift")
-    result = subprocess.check_output(["xcrun", "swift", str(helper), str(path)], text=True)
-    validate_content(slug, result)
-    print(f"STARTER_SCREENSHOT_CONTENT {slug} authored visual check passed", flush=True)
+    print("STARTER_SCREENSHOT_OCR_STARTED", flush=True)
+    result = subprocess.check_output(["xcrun", "swift", str(helper), *[str(path) for path, _ in items]], text=True)
+    validate_batch_result(items, result)
 
 
-def export(source, destination, family, normalize=normalize_on_mac, validate=None):
+def validate_batch_result(items, result):
+    texts = json.loads(result)
+    if not isinstance(texts, list) or len(texts) != len(items) or not all(isinstance(t, str) for t in texts):
+        raise ValueError("OCR must return one text for each screenshot")
+    for (_, slug), text in zip(items, texts):
+        validate_content(slug, text)
+        print(f"STARTER_SCREENSHOT_CONTENT {slug} authored visual check passed", flush=True)
+
+
+def export(source, destination, family, normalize=normalize_on_mac, validate=None, validate_batch=None):
     selected = collect(source, family)
     destination = Path(destination)
     # EXIF-aware display geometry must match the intended orientation before
@@ -143,6 +152,7 @@ def export(source, destination, family, normalize=normalize_on_mac, validate=Non
             raise ValueError(f"Unexpected displayed screenshot geometry: {slug} {w}x{h} from orientation {orientation}")
     with tempfile.TemporaryDirectory() as tmp:
         staged = Path(tmp)
+        items = []
         for slug, (path, width, height, orientation, _) in selected.items():
             out = staged / f"{family}-{slug}.png"
             if orientation == 1:
@@ -154,7 +164,10 @@ def export(source, destination, family, normalize=normalize_on_mac, validate=Non
                 raise ValueError("Orientation normalization changed dimensions or retained rotation metadata")
             if validate is not None:
                 validate(out, slug)
-            print(f"STARTER_SCREENSHOT {out.name} {expected[0]}x{expected[1]}")
+            items.append((out, slug))
+            print(f"STARTER_SCREENSHOT {out.name} {expected[0]}x{expected[1]}", flush=True)
+        if validate_batch is not None:
+            validate_batch(items)
         destination.mkdir(parents=True, exist_ok=True)
         for out in staged.iterdir():
             shutil.copyfile(out, destination / out.name)
@@ -273,6 +286,15 @@ def self_test():
             pass
         else:
             raise AssertionError("Misaligned starter screenshot accepted")
+    items = [(Path("a"), "lesson-portrait"), (Path("b"), "review-portrait"), (Path("c"), "lesson-landscape")]
+    validate_batch_result(items, json.dumps([correct, "someone\nIf someone only reads reports", correct]))
+    for bad in ([correct, correct], [correct, None, correct], [correct, correct, "wrong slide"]):
+        try:
+            validate_batch_result(items, json.dumps(bad))
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Incomplete or misaligned OCR batch accepted")
     print("Starter screenshot exporter self-test passed (synthetic PNGs and OCR strings only)")
 
 
@@ -282,6 +304,6 @@ if __name__ == "__main__":
     elif len(sys.argv) == 5 and sys.argv[1] == "--quarantine":
         quarantine(*sys.argv[2:])
     elif len(sys.argv) == 4:
-        export(*sys.argv[1:], validate=validate_on_mac)
+        export(*sys.argv[1:], validate_batch=validate_batch_on_mac)
     else:
         raise SystemExit("usage: export-starter-screenshots.py ATTACHMENTS OUTPUT iPhone|iPad")

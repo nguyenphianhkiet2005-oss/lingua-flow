@@ -297,6 +297,23 @@ def promote_listing_screenshots(candidate, output, family, run):
     source.rename(destination)
 
 
+def export_starter_evidence(run, result, attachments, candidate_output, diagnostics, family, listing=False):
+    """Retain only named original attachments on a host-side exporter failure."""
+    try:
+        run("xcrun", "xcresulttool", "export", "attachments", "--path",
+            result, "--output-path", attachments)
+        run("python3", "native/ios/Tests/export-starter-screenshots.py",
+            attachments, candidate_output, family, timeout=240 if listing else 120)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        try:
+            run("python3", "native/ios/Tests/export-starter-screenshots.py",
+                "--quarantine", attachments, diagnostics,
+                family, check=False, timeout=30)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as error:
+            print("NATIVE_STARTER_QUARANTINE_UNAVAILABLE", type(error).__name__, flush=True)
+        raise
+
+
 def main(listing=False):
     family = os.environ["LF_FAMILY"]
     deadline = os.environ.get("LF_UI_DEADLINE")
@@ -376,16 +393,7 @@ def main(listing=False):
 
     # Export only after a passing starter test. Failure remains a gate.
     def screenshots():
-        try:
-            run("xcrun", "xcresulttool", "export", "attachments", "--path",
-                result, "--output-path", attachments)
-            run("python3", "native/ios/Tests/export-starter-screenshots.py",
-                attachments, candidate_output, family)
-        except subprocess.CalledProcessError:
-            run("python3", "native/ios/Tests/export-starter-screenshots.py",
-                "--quarantine", attachments, diagnostics,
-                family, check=False)
-            raise
+        export_starter_evidence(run, result, attachments, candidate_output, diagnostics, family, listing)
 
     def starter_with_evidence():
         starter()
@@ -496,6 +504,23 @@ def main(listing=False):
 
 
 class StageTests(unittest.TestCase):
+    def test_starter_export_timeout_quarantines_and_stays_red(self):
+        calls = []
+        original = subprocess.TimeoutExpired(["export"], 240)
+        def fake(*args, **kwargs):
+            calls.append((args, kwargs))
+            if "candidate" in args:
+                raise original
+            if "--quarantine" in args:
+                raise subprocess.TimeoutExpired(["quarantine"], 30)
+        with self.assertRaises(subprocess.TimeoutExpired) as failure:
+            export_starter_evidence(fake, "result", "attachments", "candidate", "diagnostics", "iPhone", True)
+        self.assertIs(failure.exception, original)
+        self.assertEqual(calls[1][1]["timeout"], 240)
+        self.assertIn("--quarantine", calls[2][0])
+        self.assertEqual(calls[2][1]["timeout"], 30)
+
+
     def test_host_screenshot_failure_stays_red_without_reboot(self):
         events = []
         def capture():
