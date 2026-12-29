@@ -12,7 +12,7 @@ struct Cue: Codable, Identifiable, Equatable {
 }
 
 enum ImportError: LocalizedError {
-    case invalidCaption, misaligned, oversized, invalidMedia, mediaInspectionTimedOut, captionBeyondMedia, incompleteTranslation, staleTranslation
+    case invalidCaption, misaligned, oversized, invalidMedia, mediaInspectionTimedOut, captionBeyondMedia, incompleteTranslation, changedDecimal, staleTranslation
     var errorDescription: String? {
         switch self {
         case .invalidCaption: return "Không đọc được phụ đề SRT/VTT có mốc thời gian."
@@ -22,6 +22,7 @@ enum ImportError: LocalizedError {
         case .mediaInspectionTimedOut: return "Kiểm tra tệp quá lâu. Hãy thử lại hoặc chọn tệp đã tải về thiết bị."
         case .captionBeyondMedia: return "Mốc phụ đề vượt quá thời lượng video/audio."
         case .incompleteTranslation: return "Bản dịch thiếu câu hoặc còn nguyên tiếng Anh. Phụ đề gốc vẫn được giữ."
+        case .changedDecimal: return "Bản dịch tự động không giữ rõ số thập phân. Phụ đề gốc và tiến độ vẫn được giữ. Bạn có thể thử lại hoặc tự bổ sung bản dịch."
         case .staleTranslation: return "Bài học đã thay đổi. Hãy thử dịch lại bài đang mở."
         }
     }
@@ -156,6 +157,29 @@ struct Lesson: Codable, EditableTranslations, WordNotebook {
 }
 
 enum TranslationResult {
+    // A narrow safety check, not semantic validation: explicit English decimal
+    // numerals should survive in the Vietnamese track. Accept comma/period,
+    // redundant zeros and common negative markers. Grouped numerals, spelled-out
+    // quantities and unit conversions require human review, not guessed values.
+    private static let englishDecimals = try! NSRegularExpression(
+        pattern: #"(?<![\p{L}\p{N}.,])(?:(minus|negative|[-−])\s*)?([0-9]+\.[0-9]+)(?![0-9]|[.,][0-9])"#,
+        options: [.caseInsensitive])
+    private static let vietnameseDecimals = try! NSRegularExpression(
+        pattern: #"(?<![\p{L}\p{N}.,])(?:(âm|[-−])\s*)?([0-9]+[.,][0-9]+)(?![0-9]|[.,][0-9])"#,
+        options: [.caseInsensitive])
+
+    private static func decimalValues(_ text: String, using regex: NSRegularExpression) -> [String] {
+        regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match in
+            guard let range = Range(match.range(at: 2), in: text) else { return nil }
+            let parts = text[range].replacingOccurrences(of: ",", with: ".").split(separator: ".")
+            guard parts.count == 2 else { return nil }
+            let whole = String(parts[0].drop(while: { $0 == "0" }))
+            let fraction = String(parts[1].reversed().drop(while: { $0 == "0" }).reversed())
+            let negative = match.range(at: 1).location != NSNotFound && (!whole.isEmpty || !fraction.isEmpty)
+            return (negative ? "-" : "") + (whole.isEmpty ? "0" : whole) + "." + fraction
+        }.sorted()
+    }
+
     // No inferred timestamps, source fallback, or silent incomplete translations.
     static func alignedCues(source: [Cue], responses: [(String, String)]) throws -> [Cue] {
         var byID: [String: String] = [:]
@@ -168,6 +192,11 @@ enum TranslationResult {
             guard let text = byID[cue.id], !text.isEmpty,
                   text.compare(cue.text.trimmingCharacters(in: .whitespacesAndNewlines), options: [.caseInsensitive]) != .orderedSame else {
                 throw ImportError.incompleteTranslation
+            }
+            let expectedDecimals = decimalValues(cue.text, using: englishDecimals)
+            if !expectedDecimals.isEmpty,
+               expectedDecimals != decimalValues(text, using: vietnameseDecimals) {
+                throw ImportError.changedDecimal
             }
             return Cue(id: cue.id, start: cue.start, end: cue.end, text: text)
         }

@@ -189,6 +189,46 @@ precondition(translatedShelf.current?.translationSource == "apple-device")
 precondition(translatedShelf.current?.position == 3.2 && translatedShelf.current?.saved == [en[1].id])
 print("YouTube translation fixture contract: stale, source-echo and manual overwrite rejection; aligned translation and progress restore passed")
 
+// Simulated provider responses to unseen measurement captions: no network/model
+// result is claimed. A numerically wrong result must not become a durable track.
+let decimalSource = [
+    Cue(id: "decimal-0", start: 1, end: 4, text: "Do not cool the sample below minus 2.5 degrees at 7:15."),
+    Cue(id: "decimal-1", start: 4, end: 8, text: "The calibrated sensor reads 03.20 kg and 1.25 kg.")
+]
+let decimalGood = [(decimalSource[0].id, "Đừng làm lạnh mẫu xuống dưới âm 2,50 độ lúc 7 giờ 15."),
+                   (decimalSource[1].id, "Cảm biến đã hiệu chuẩn đọc 3,2 kg và 1.25 kg.")]
+let decimalResult = try TranslationResult.alignedCues(source: decimalSource, responses: decimalGood)
+precondition(decimalResult.map(\.text) == decimalGood.map { $0.1 })
+precondition(decimalResult.map(\.start) == decimalSource.map(\.start))
+var decimalShelf = YouTubeShelf()
+try decimalShelf.open(ytID)
+var decimalLesson = decimalShelf.current!
+try decimalLesson.attach(decimalSource, vietnamese: false, duration: 10)
+decimalLesson.position = 5
+decimalLesson.saved = [decimalSource[0].id]
+decimalShelf.lessons[ytID] = decimalLesson
+for bad in ["Đừng làm lạnh mẫu xuống dưới âm 5,2 độ lúc 7 giờ 15.",
+            "Đừng làm lạnh mẫu xuống dưới 2,5 độ lúc 7 giờ 15.",
+            "Đừng làm lạnh mẫu quá mức lúc 7 giờ 15."] {
+    do {
+        try decimalShelf.applyDeviceTranslation(videoID: ytID, source: decimalSource,
+            responses: [(decimalSource[0].id, bad), decimalGood[1]])
+        fatalError("Changed explicit decimal accepted")
+    } catch ImportError.changedDecimal {}
+    precondition(decimalShelf.current == decimalLesson)
+}
+do {
+    try decimalShelf.applyDeviceTranslation(videoID: ytID, source: decimalSource,
+        responses: [decimalGood[0], (decimalSource[1].id, "Cảm biến đọc 3,2 kg và 3,2 kg.")])
+    fatalError("Changed second quantity accepted")
+} catch ImportError.changedDecimal {}
+precondition(decimalShelf.current == decimalLesson)
+try decimalShelf.applyDeviceTranslation(videoID: ytID, source: decimalSource, responses: decimalGood)
+let decimalReload = try JSONDecoder().decode(YouTubeShelf.self, from: JSONEncoder().encode(decimalShelf))
+precondition(decimalReload.current?.vietnamese == decimalResult)
+precondition(decimalReload.current?.position == 5 && decimalReload.current?.saved == decimalLesson.saved)
+print("Explicit decimal guard fixture: sign, changed/missing/replaced quantity, locale normalization, preserved progress and reload passed")
+
 // Partial learner correction, late generated track and stale edits.
 // Existing Codable records still decode without the optional edits field.
 var editedLocal = Lesson(mediaName: "manual", title: "Source only", english: en, vietnamese: [])
