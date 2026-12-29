@@ -41,6 +41,22 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
         webView.loadHTMLString(html, baseURL: base)
     }
 
+    var canRetry: Bool { !ready && message != nil }
+
+    // A retry replaces the WebView rather than reloading its document: queued
+    // messages for the same video from the old view must not affect the new one.
+    @discardableResult
+    func prepareRetry() -> Bool {
+        guard canRetry else { return false }
+        pause()
+        webView = nil
+        loadedID = nil
+        sample = nil
+        ready = false
+        message = nil
+        return true
+    }
+
     func seek(_ seconds: Double) {
         guard ready, seconds.isFinite, seconds >= 0, seconds <= 86400 else { return }
         webView?.evaluateJavaScript("studySeek(\(seconds))")
@@ -82,7 +98,7 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
             let code = body["code"] as? Int ?? -1
             self.message = "YouTube không phát được video (\(code)). Hãy thử mở trên YouTube hoặc chọn video khác."
         case "networkError": ready = false; sample = nil; self.message = "Không kết nối được với YouTube."
-        case "loadingTimeout": ready = false; sample = nil; self.message = "YouTube chưa phản hồi. Thử kiểm tra mạng hoặc đóng rồi mở lại video."
+        case "loadingTimeout": ready = false; sample = nil; self.message = "YouTube chưa phản hồi. Kiểm tra mạng rồi thử lại."
         case "autoplayBlocked": self.message = "Chạm nút phát trực tiếp trong player."
         default: break
         }
@@ -103,7 +119,8 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
         } else { decisionHandler(.allow) }
     }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        ready = false; sample = nil; message = "Player đã dừng. Hãy đóng rồi mở lại video."
+        guard self.webView === webView else { return }
+        ready = false; sample = nil; message = "Player đã dừng. Hãy thử lại video."
     }
 }
 
@@ -156,6 +173,7 @@ struct YouTubeStudyView: View {
     @State private var selection: Cue?
     @State private var loop: Cue?
     @State private var savedOnly = false
+    @State private var playerAttempt = 0
     private var record: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("LinguaFlow/YouTube", isDirectory: true).appendingPathComponent("shelf.json")
@@ -316,10 +334,19 @@ struct YouTubeStudyView: View {
         VStack(spacing: 6) {
             if layout.canEmbed {
                 OfficialYouTubePlayer(controller: player, id: lesson.videoID, position: lesson.position)
-                    .frame(width: CGFloat(layout.playerWidth), height: CGFloat(layout.playerHeight)).id(lesson.videoID)
+                    .frame(width: CGFloat(layout.playerWidth), height: CGFloat(layout.playerHeight)).id("\(lesson.videoID):\(playerAttempt)")
             } else { Text("Mở rộng cửa sổ để phát video.") }
             if let message = player.message {
                 Text(message).font(.footnote)
+                if player.canRetry && layout.canEmbed {
+                    Button("Thử lại video") {
+                        if player.prepareRetry() {
+                            loop = nil
+                            playerAttempt += 1
+                        }
+                    }.buttonStyle(.bordered).frame(minHeight: 44)
+                        .accessibilityIdentifier("youtube-retry-player")
+                }
                 if let url = lesson.watchURL { Link("Mở trên YouTube", destination: url) }
             } else if !player.ready { ProgressView("Đang mở YouTube…") }
             if let value = currentSample, let cue = lesson.active(at: value.time) {

@@ -2,9 +2,33 @@ import XCTest
 import AVFoundation
 import Translation
 import Speech
+import WebKit
 @testable import LinguaFlow
 
 final class NativeLessonTests: XCTestCase {
+    @MainActor
+    func testYouTubeRetryInvalidatesOldWebViewAndIgnoresLateTermination() {
+        let controller = YouTubePlayerController()
+        let original = WKWebView()
+        controller.attach(original)
+        XCTAssertFalse(controller.prepareRetry(), "A healthy/loading player must not be replaced")
+        controller.webViewWebContentProcessDidTerminate(original)
+        XCTAssertTrue(controller.canRetry)
+        XCTAssertTrue(controller.prepareRetry())
+        XCTAssertNil(controller.webView)
+        XCTAssertNil(controller.loadedID)
+        XCTAssertNil(controller.sample)
+        XCTAssertFalse(controller.ready)
+        XCTAssertNil(controller.message)
+        let replacement = WKWebView()
+        controller.attach(replacement)
+        controller.webViewWebContentProcessDidTerminate(original)
+        XCTAssertNil(controller.message, "Late termination from old player must not corrupt retry")
+        XCTAssertFalse(controller.canRetry)
+        controller.webViewWebContentProcessDidTerminate(replacement)
+        XCTAssertTrue(controller.canRetry, "Current player failure remains recoverable")
+    }
+
     @MainActor
     func testMissingLocalMediaRetainsProgressAndRetriesActualPlayback() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
