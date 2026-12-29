@@ -160,6 +160,54 @@ struct OfficialYouTubePlayer: UIViewRepresentable {
     }
 }
 
+private struct CaptionPasteRequest: Identifiable {
+    let id = UUID()
+    let videoID: String
+    let target: Bool
+}
+
+// Standard system text editing/paste only; do not read the clipboard
+// automatically, fetch publisher caption files or upload learner text.
+private struct CaptionPasteSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @State private var error: String?
+    let request: CaptionPasteRequest
+    let commit: (String) throws -> Void
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Dán nội dung SRT/VTT có mốc thời gian mà bạn được phép sử dụng.")
+                    .font(.callout)
+                TextEditor(text: $text)
+                    .font(.body)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.secondary.opacity(0.5)))
+                    .accessibilityLabel("Nội dung phụ đề có mốc thời gian")
+                    .accessibilityIdentifier("youtube-caption-paste-text")
+                if let error {
+                    Text(error).foregroundStyle(.primary).font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("youtube-caption-paste-error")
+                }
+                Button("Lưu phụ đề") {
+                    do { try commit(text); dismiss() }
+                    catch { self.error = error.localizedDescription }
+                }
+                .buttonStyle(.borderedProminent).frame(minHeight: 44)
+                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityIdentifier("youtube-caption-paste-save")
+            }
+            .padding()
+            .navigationTitle(request.target ? "Dán phụ đề Việt" : "Dán phụ đề Anh")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Hủy") { dismiss() } } }
+        }
+    }
+}
+
 @MainActor
 struct YouTubeStudyView: View {
     @Environment(\.dismiss) private var dismiss
@@ -174,6 +222,7 @@ struct YouTubeStudyView: View {
     @State private var storageFailed = false
     @State private var picking = false
     @State private var target = false
+    @State private var pasteRequest: CaptionPasteRequest?
     @State private var selection: Cue?
     @State private var loop: Cue?
     @State private var savedOnly = false
@@ -263,6 +312,15 @@ struct YouTubeStudyView: View {
                     try next.attach(cues, vietnamese: target, duration: currentSample?.duration)
                     try save(next)
                 } catch { self.error = error.localizedDescription }
+            }
+            .sheet(item: $pasteRequest) { request in
+                CaptionPasteSheet(request: request) { text in
+                    guard activeID == request.videoID else { throw ImportError.staleTranslation }
+                    var next = shelf
+                    try next.attachPastedCaption(videoID: request.videoID, text: text,
+                                                 target: request.target, duration: currentSample?.duration)
+                    try persist(next)
+                }
             }
             .alert("LinguaFlow", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK") { error = nil }
@@ -387,6 +445,11 @@ struct YouTubeStudyView: View {
                         Button("Thêm phụ đề Anh (SRT/VTT)") { player.pause(); target = false; picking = true }
                             .buttonStyle(.bordered).frame(minHeight: 44)
                             .accessibilityIdentifier("youtube-add-english")
+                        Button("Dán nội dung phụ đề Anh") {
+                            player.pause()
+                            pasteRequest = CaptionPasteRequest(videoID: lesson.videoID, target: false)
+                        }.buttonStyle(.bordered).frame(minHeight: 44)
+                            .accessibilityIdentifier("youtube-paste-english")
                     } else if lesson.vietnamese.isEmpty {
                         if #available(iOS 18.0, *) {
                             DeviceTranslationPanel(source: lesson.english) { responses in
@@ -400,6 +463,11 @@ struct YouTubeStudyView: View {
                         }
                         Button("Thêm phụ đề Việt cùng mốc") { player.pause(); target = true; picking = true }
                             .buttonStyle(.bordered).frame(minHeight: 44)
+                        Button("Dán nội dung phụ đề Việt") {
+                            player.pause()
+                            pasteRequest = CaptionPasteRequest(videoID: lesson.videoID, target: true)
+                        }.buttonStyle(.bordered).frame(minHeight: 44)
+                            .accessibilityIdentifier("youtube-paste-vietnamese")
                     } else if lesson.translationSource == "apple-device" {
                         Text("Dịch tự động trên thiết bị — hãy đối chiếu với câu gốc.")
                             .font(.footnote).foregroundStyle(.secondary)

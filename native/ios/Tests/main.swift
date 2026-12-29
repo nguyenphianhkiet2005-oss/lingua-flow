@@ -92,6 +92,52 @@ try restoredShelf.open(ytID)
 precondition(restoredShelf.current == yt && restoredShelf.current?.active(at: yt.position) == en[0])
 precondition(restoredShelf.lessons.count == 2)
 print("YouTube link validation, paired caption attachment, independent storage and restore passed")
+
+// Original learner-supplied timed text, not a live caption retrieval result.
+var pastedShelf = YouTubeShelf()
+try pastedShelf.open(ytID)
+let beforePaste = pastedShelf.current!
+let pasteEN = "1\n00:00:01,000 --> 00:00:04,000\nDo not reset the sensor before 7:15.\n"
+let pasteVI = "WEBVTT\n\n00:01.000 --> 00:04.000\nĐừng đặt lại cảm biến trước 7 giờ 15.\n"
+do {
+    try pastedShelf.attachPastedCaption(videoID: ytID, text: "No timestamps", target: false, duration: 8)
+    fatalError("Accepted untimed text")
+} catch ImportError.invalidCaption {}
+do {
+    try pastedShelf.attachPastedCaption(videoID: ytID, text: String(repeating: "a", count: CaptionParser.maximumBytes + 1), target: false, duration: 8)
+    fatalError("Accepted oversized pasted caption")
+} catch ImportError.oversized {}
+precondition(pastedShelf.current == beforePaste)
+try pastedShelf.attachPastedCaption(videoID: ytID, text: pasteEN, target: false, duration: 8)
+let englishOnly = pastedShelf.current!
+precondition(englishOnly.english.first?.text == "Do not reset the sensor before 7:15.")
+do {
+    try pastedShelf.attachPastedCaption(videoID: ytID, text: pasteVI.replacingOccurrences(of: "00:04.000", with: "00:06.000"), target: true, duration: 8)
+    fatalError("Accepted mismatched translated timestamps")
+} catch ImportError.misaligned {}
+precondition(pastedShelf.current == englishOnly)
+try pastedShelf.open(separate.videoID)
+do {
+    try pastedShelf.attachPastedCaption(videoID: ytID, text: pasteVI, target: true, duration: 8)
+    fatalError("Attached pasted caption to inactive lesson")
+} catch ImportError.staleTranslation {}
+try pastedShelf.open(ytID)
+var withProgress = pastedShelf.current!
+withProgress.position = 2
+withProgress.saved.insert("0")
+pastedShelf.lessons[ytID] = withProgress
+try pastedShelf.attachPastedCaption(videoID: ytID, text: pasteVI, target: true, duration: 8)
+let pastedReload = try JSONDecoder().decode(YouTubeShelf.self, from: JSONEncoder().encode(pastedShelf))
+precondition(pastedReload.current?.active(at: 2)?.text == "Do not reset the sensor before 7:15.")
+precondition(pastedReload.current?.translationText(for: withProgress.english[0]) == "Đừng đặt lại cảm biến trước 7 giờ 15.")
+precondition(pastedReload.current?.position == 2 && pastedReload.current?.saved == ["0"])
+do {
+    try pastedShelf.attachPastedCaption(videoID: ytID, text: pasteVI, target: true, duration: 8)
+    fatalError("Overwrote pasted translation track")
+} catch YouTubeImportError.captionsAlreadyExist {}
+precondition(pastedShelf.current == pastedReload.current)
+print("Explicit SRT/VTT pasted captions: invalid and oversized rejection, aligned attachment, stale request and durable restore passed")
+
 for (width, height) in [(390.0, 844.0), (360.0, 800.0), (768.0, 1024.0), (834.0, 1194.0)] {
     let layout = YouTubeStudyLayout(width: width, height: height)
     precondition(!layout.sideBySide && layout.canEmbed && layout.playerWidth == width)

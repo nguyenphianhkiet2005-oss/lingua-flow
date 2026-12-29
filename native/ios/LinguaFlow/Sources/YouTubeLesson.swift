@@ -112,6 +112,15 @@ struct YouTubeShelf: Codable {
         if lessons[id] == nil { lessons[id] = YouTubeLesson(videoID: id) }
         currentID = id
     }
+    // Learner explicitly supplies timed text they may use. Parse and validate
+    // before modifying the shelf; keep the original track and learner progress.
+    mutating func attachPastedCaption(videoID: String, text: String, target: Bool, duration: Double?) throws {
+        guard currentID == videoID, var next = lessons[videoID] else { throw ImportError.staleTranslation }
+        guard text.utf8.count <= CaptionParser.maximumBytes else { throw ImportError.oversized }
+        let cues = try CaptionParser.parse(Data(text.utf8))
+        try next.attach(cues, vietnamese: target, duration: duration)
+        lessons[videoID] = next
+    }
     // Apply against the latest shelf, never against a snapshot taken before translation.
     // This preserves recently saved cues/position and rejects stale or manual-caption races.
     mutating func applyDeviceTranslation(videoID: String, source: [Cue], responses: [(String, String)]) throws {
