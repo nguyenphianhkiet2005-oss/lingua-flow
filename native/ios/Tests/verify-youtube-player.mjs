@@ -63,6 +63,37 @@ context.studyRepeat(15);
 assert.equal(calls.length, 7);
 context.studyPause();
 assert.deepEqual(calls.at(-1), ["pause"]);
+// A fatal embed error must stay visible even if the IFrame API leaves a
+// callable player and a queued interval callback behind. Test the same video
+// ID, otherwise the different-video guard would mask this regression.
+changed = false;
+const beforeFatal = calls.length;
+const beforeError = events.length;
 config.events.onError({data:153});
 assert.deepEqual(events.at(-1), {event:"error",code:153,videoID:"M7lc1UVf-VE"});
+timer();
+context.studySeek(15);
+context.studyHold(15);
+context.studyRepeat(15);
+context.studyRate(1.25);
+config.events.onReady();
+config.events.onAutoplayBlocked();
+assert.equal(events.length, beforeError + 1, "fatal error must not be replaced by stale ready/time/autoplay events");
+assert.equal(calls.length, beforeFatal, "study controls must not act on a failed player");
+context.failPlayer({event:"networkError"});
+assert.equal(events.length, beforeError + 1, "first fatal error wins");
+// Exercise the actual script tag network-error callback before the API loads.
+const networkEvents = [];
+let constructions = 0;
+const networkContext = vm.createContext({
+  window: {webkit:{messageHandlers:{studyPlayer:{postMessage: x => networkEvents.push({...x})}}}, addEventListener(){}},
+  URL, YT:{Player: function(){ constructions++; return player; }},
+  setTimeout: () => 2, clearTimeout(){}, setInterval(){throw Error("must not poll");}, clearInterval(){}
+});
+vm.runInContext(script, networkContext);
+const networkHandler = html.match(/<script src="https:\/\/www\.youtube\.com\/iframe_api" onerror="([^"]+)"/)[1];
+vm.runInContext(networkHandler, networkContext);
+networkContext.onYouTubeIframeAPIReady();
+assert.equal(constructions, 0);
+assert.deepEqual(networkEvents, [{event:"networkError",videoID:"M7lc1UVf-VE"}]);
 console.log("Official iframe bridge contract passed (mock player; not live playback)");

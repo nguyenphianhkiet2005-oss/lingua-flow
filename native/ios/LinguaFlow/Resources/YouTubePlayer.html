@@ -16,22 +16,32 @@ const expectedVideo = "__VIDEO_ID__";
 const origin = "__ORIGIN__";
 const resumeSeconds = __START__;
 let player, timer;
+let terminal = false;
 const readyTimeout = setTimeout(() => send({event:"loadingTimeout"}), 15000);
 function send(payload) {
   window.webkit?.messageHandlers?.studyPlayer?.postMessage({...payload, videoID: expectedVideo});
 }
+function failPlayer(event) {
+  if (terminal) return;
+  terminal = true;
+  clearTimeout(readyTimeout);
+  clearInterval(timer);
+  send(event);
+}
 function onYouTubeIframeAPIReady() {
+  if (terminal || player) return;
   player = new YT.Player("player", {
     width: "100%", height: "100%", videoId: expectedVideo,
     playerVars: {playsinline: 1, controls: 1, autoplay: 0, origin, start: resumeSeconds},
     events: {
       onReady() {
+        if (terminal || timer !== undefined) return;
         clearTimeout(readyTimeout);
         send({event:"ready"});
         timer = setInterval(sample, 250);
       },
-      onError(e) { clearTimeout(readyTimeout); send({event:"error", code:e.data}); },
-      onAutoplayBlocked() { send({event:"autoplayBlocked"}); }
+      onError(e) { failPlayer({event:"error", code:e.data}); },
+      onAutoplayBlocked() { if (!terminal) send({event:"autoplayBlocked"}); }
     }
   });
 }
@@ -40,7 +50,7 @@ function videoID() {
   catch (_) { return null; }
 }
 function sample() {
-  if (!player || !player.getPlayerState) return;
+  if (terminal || !player || !player.getPlayerState) return;
   const video = videoID();
   if (video && video !== expectedVideo) {
     send({event:"differentVideo"}); return;
@@ -51,30 +61,30 @@ function sample() {
     send({event:"time", time, duration, state});
 }
 function studySeek(seconds) {
-  if (videoID() === expectedVideo && Number.isFinite(seconds) && seconds >= 0)
+  if (!terminal && videoID() === expectedVideo && Number.isFinite(seconds) && seconds >= 0 && seconds <= 86400)
     player.seekTo(seconds, true);
 }
 // Explicit learner controls only. seekTo by itself retains a paused state,
 // so starting a repeat must explicitly play. A paused study action must not
 // start playback, including when the video was previously ended or cued.
 function studyHold(seconds) {
-  if (videoID() !== expectedVideo || !Number.isFinite(seconds) || seconds < 0 || seconds > 86400) return;
+  if (terminal || videoID() !== expectedVideo || !Number.isFinite(seconds) || seconds < 0 || seconds > 86400) return;
   player.pauseVideo();
   player.seekTo(seconds, true);
   player.pauseVideo();
 }
 function studyRepeat(seconds) {
-  if (videoID() !== expectedVideo || !Number.isFinite(seconds) || seconds < 0 || seconds > 86400) return;
+  if (terminal || videoID() !== expectedVideo || !Number.isFinite(seconds) || seconds < 0 || seconds > 86400) return;
   player.seekTo(seconds, true);
   player.playVideo();
 }
 function studyPause() { if (player?.pauseVideo) player.pauseVideo(); }
 function studyRate(rate) {
-  if (videoID() === expectedVideo && player.getAvailablePlaybackRates()?.includes(rate))
+  if (!terminal && videoID() === expectedVideo && player.getAvailablePlaybackRates()?.includes(rate))
     player.setPlaybackRate(rate);
 }
 window.addEventListener("pagehide", () => {clearTimeout(readyTimeout); clearInterval(timer); studyPause();});
 </script>
-<script src="https://www.youtube.com/iframe_api" onerror="clearTimeout(readyTimeout); send({event:'networkError'})"></script>
+<script src="https://www.youtube.com/iframe_api" onerror="failPlayer({event:'networkError'})"></script>
 </body>
 </html>

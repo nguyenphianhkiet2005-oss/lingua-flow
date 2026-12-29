@@ -81,8 +81,8 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
             sample = nil
             let code = body["code"] as? Int ?? -1
             self.message = "YouTube không phát được video (\(code)). Hãy thử mở trên YouTube hoặc chọn video khác."
-        case "networkError": ready = false; self.message = "Không kết nối được với YouTube."
-        case "loadingTimeout": ready = false; self.message = "YouTube chưa phản hồi. Thử kiểm tra mạng hoặc đóng rồi mở lại video."
+        case "networkError": ready = false; sample = nil; self.message = "Không kết nối được với YouTube."
+        case "loadingTimeout": ready = false; sample = nil; self.message = "YouTube chưa phản hồi. Thử kiểm tra mạng hoặc đóng rồi mở lại video."
         case "autoplayBlocked": self.message = "Chạm nút phát trực tiếp trong player."
         default: break
         }
@@ -162,7 +162,7 @@ struct YouTubeStudyView: View {
     }
     private var lesson: YouTubeLesson? { activeID.flatMap { shelf.lessons[$0] } }
     private var currentSample: YouTubePlayerController.Sample? {
-        guard let sample = player.sample, sample.videoID == activeID else { return nil }
+        guard player.ready, let sample = player.sample, sample.videoID == activeID else { return nil }
         return sample
     }
     var body: some View {
