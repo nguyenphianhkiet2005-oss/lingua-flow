@@ -149,7 +149,14 @@ let timing = [
 ]
 try lateDuration.attach(timing, vietnamese: false, duration: nil)
 lateDuration.saved = ["crosses", "past"]
+try lateDuration.setWordNote(cue: timing[1], term: "valve", expected: nil, meaning: "van")
 let originalTiming = lateDuration
+var knownDuration = YouTubeLesson(videoID: ytID)
+do {
+    try knownDuration.attach(timing, vietnamese: false, duration: 5)
+    fatalError("Out-of-range timed track accepted despite known duration")
+} catch YouTubeImportError.invalidDuration {}
+precondition(knownDuration.english.isEmpty)
 precondition(lateDuration.playableCue(at: 1, duration: nil) == nil)
 precondition(lateDuration.playableCue(at: 1, duration: 5)?.id == "valid")
 precondition(lateDuration.playableCue(at: 4, duration: 5) == nil)
