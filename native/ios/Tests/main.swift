@@ -138,6 +138,33 @@ do {
 precondition(pastedShelf.current == pastedReload.current)
 print("Explicit SRT/VTT pasted captions: invalid and oversized rejection, aligned attachment, stale request and durable restore passed")
 
+// Authorized timed text may be attached before the real iframe reports its
+// duration. Later shorter-video evidence must prevent false synchronized
+// highlights/seek/repeat without erasing text or the learner's saved state.
+var lateDuration = YouTubeLesson(videoID: ytID)
+let timing = [
+    Cue(id: "valid", start: 0.5, end: 2.5, text: "Check the pressure."),
+    Cue(id: "crosses", start: 3, end: 9, text: "Do not open the valve."),
+    Cue(id: "past", start: 8, end: 10, text: "Record the result.")
+]
+try lateDuration.attach(timing, vietnamese: false, duration: nil)
+lateDuration.saved = ["crosses", "past"]
+let originalTiming = lateDuration
+precondition(lateDuration.playableCue(at: 1, duration: nil) == nil)
+precondition(lateDuration.playableCue(at: 1, duration: 5)?.id == "valid")
+precondition(lateDuration.playableCue(at: 4, duration: 5) == nil)
+precondition(lateDuration.playableCue(at: 8, duration: 5) == nil)
+precondition(!YouTubeLesson.canPlay(timing[1], duration: 5))
+precondition(!YouTubeLesson.canPlay(timing[2], duration: 5))
+precondition(!YouTubeLesson.canPlay(timing[0], duration: .infinity))
+precondition(!YouTubeLesson.canPlay(Cue(id: "at-end", start: 5, end: 5.2, text: "End."), duration: 5))
+precondition(YouTubeLesson.canPlay(Cue(id: "rounding", start: 4, end: 5.2, text: "Finish."), duration: 5))
+precondition(lateDuration.playableCue(at: 4, duration: 12)?.id == "crosses")
+let unchangedTiming = try JSONDecoder().decode(YouTubeLesson.self, from: JSONEncoder().encode(lateDuration))
+precondition(unchangedTiming == originalTiming)
+print("Late YouTube duration: unknown/shorter clocks block invalid cue playback; restored duration, valid cues and saved text preserved")
+
+
 for (width, height) in [(390.0, 844.0), (360.0, 800.0), (768.0, 1024.0), (834.0, 1194.0)] {
     let layout = YouTubeStudyLayout(width: width, height: height)
     precondition(!layout.sideBySide && layout.canEmbed && layout.playerWidth == width)

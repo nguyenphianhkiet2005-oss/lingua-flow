@@ -340,10 +340,14 @@ struct YouTubeStudyView: View {
             .onChange(of: phase) { _, value in if value != .active { flushPosition(); player.pause() } }
             .onChange(of: player.sample) { _, value in
                 guard let value, var next = lesson, value.videoID == next.videoID, [0, 1, 2].contains(value.state) else { return }
-                if let loop, (value.state == 1 && value.time >= loop.end) ||
-                    (value.state == 0 && value.time >= loop.start) {
-                    player.repeatFrom(loop.start)
-                    return
+                if let pendingLoop = loop {
+                    if !YouTubeLesson.canPlay(pendingLoop, duration: value.duration) {
+                        loop = nil
+                    } else if (value.state == 1 && value.time >= pendingLoop.end) ||
+                                (value.state == 0 && value.time >= pendingLoop.start) {
+                        player.repeatFrom(pendingLoop.start)
+                        return
+                    }
                 }
                 if abs(next.position - value.time) >= 1 {
                     next.position = value.time
@@ -402,6 +406,17 @@ struct YouTubeStudyView: View {
         try persist(updated)
     }
 
+    // Keep text lookup/save available when a real player clock is unavailable.
+    // Seek/hold/repeat depend on the current video's validated duration.
+    private func canPlay(_ cue: Cue) -> Bool {
+        player.ready && YouTubeLesson.canPlay(cue, duration: currentSample?.duration)
+    }
+
+    private func activeCue(_ lesson: YouTubeLesson) -> Cue? {
+        guard let value = currentSample else { return nil }
+        return lesson.playableCue(at: value.time, duration: value.duration)
+    }
+
     func playerPanel(_ lesson: YouTubeLesson, layout: YouTubeStudyLayout) -> some View {
         VStack(spacing: 6) {
             if layout.canEmbed {
@@ -421,7 +436,7 @@ struct YouTubeStudyView: View {
                 }
                 if let url = lesson.watchURL { Link("Mở trên YouTube", destination: url) }
             } else if !player.ready { ProgressView("Đang mở YouTube…") }
-            if let value = currentSample, let cue = lesson.active(at: value.time) {
+            if let cue = activeCue(lesson) {
                 ScrollView {
                     VStack(spacing: 4) {
                         Text(cue.text).font(.headline)
@@ -483,8 +498,11 @@ struct YouTubeStudyView: View {
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     if !lesson.english.isEmpty {
-                        if let duration = currentSample?.duration, lesson.english.contains(where: { $0.end > duration + 0.25 }) {
-                            Text("Phụ đề có mốc vượt quá thời lượng video. Hãy kiểm tra đúng phiên bản.").foregroundStyle(.orange)
+                        if let duration = currentSample?.duration,
+                           lesson.english.contains(where: { !YouTubeLesson.canPlay($0, duration: duration) }) {
+                            Text("Một số mốc phụ đề không vừa với thời lượng video. Bạn vẫn có thể đọc và lưu câu, nhưng không thể tua hoặc lặp câu sai mốc.")
+                                .font(.footnote).foregroundStyle(.primary)
+                                .accessibilityIdentifier("youtube-caption-duration-warning")
                         }
                         Toggle("Ôn câu và từ đã lưu", isOn: $savedOnly)
                             .accessibilityIdentifier("youtube-saved-only")
@@ -493,11 +511,11 @@ struct YouTubeStudyView: View {
                             if (lesson.wordNotes ?? []).isEmpty { Text("Chưa có từ đã lưu.") }
                             ForEach(lesson.wordNotes ?? []) { note in
                                 if let cue = lesson.english.first(where: { $0.id == note.cueID }) {
-                                    SavedWordRow(note: note, cue: cue, translation: lesson.translationText(for: cue)) {
+                                    SavedWordRow(note: note, cue: cue, translation: lesson.translationText(for: cue), replayAvailable: canPlay(cue)) {
                                         savedOnly = false
                                         selection = cue
                                         loop = nil
-                                        player.seek(cue.start)
+                                        if canPlay(cue) { player.seek(cue.start) }
                                     }
                                 }
                             }
@@ -509,7 +527,7 @@ struct YouTubeStudyView: View {
                             Button {
                                 selection = selection?.id == cue.id ? nil : cue
                                 loop = nil
-                                player.seek(cue.start)
+                                if canPlay(cue) { player.seek(cue.start) }
                             } label: {
                                 VStack(alignment: .leading) {
                                     Text(String(format: "%d:%02d", Int(cue.start)/60, Int(cue.start)%60)).font(.caption)
@@ -521,9 +539,11 @@ struct YouTubeStudyView: View {
                             if selection?.id == cue.id {
                                 Text(lesson.translationLabel(for: cue)).font(.caption).foregroundStyle(.secondary)
                                 Button("Dừng tại câu này") {
+                                    guard canPlay(cue), let duration = currentSample?.duration else { return }
                                     loop = nil
-                                    player.hold(cue.start + min(0.02, (cue.end - cue.start) / 2))
-                                }.buttonStyle(.borderedProminent).frame(minHeight: 44).disabled(!player.ready)
+                                    let offset = min(0.02, min((cue.end - cue.start) / 2, (duration - cue.start) / 2))
+                                    player.hold(cue.start + offset)
+                                }.buttonStyle(.borderedProminent).frame(minHeight: 44).disabled(!canPlay(cue))
                                     .accessibilityIdentifier("youtube-study-" + cue.id)
                                     .accessibilityHint("Tạm dừng tại câu; player YouTube có thể tìm tới keyframe gần nhất.")
                                 CueTranslationEditor(current: lesson.translationText(for: cue)) { expected, text in
@@ -538,7 +558,10 @@ struct YouTubeStudyView: View {
                                         if next.saved.contains(cue.id) { next.saved.remove(cue.id) } else { next.saved.insert(cue.id) }
                                         do { try save(next) } catch { self.error = error.localizedDescription }
                                     }.accessibilityIdentifier("youtube-save-" + cue.id)
-                                    Button("Lặp câu") { loop = cue; player.repeatFrom(cue.start) }.disabled(!player.ready)
+                                    Button("Lặp câu") {
+                                        guard canPlay(cue) else { return }
+                                        loop = cue; player.repeatFrom(cue.start)
+                                    }.disabled(!canPlay(cue))
                                 }.buttonStyle(.bordered)
                                 CueWordPanel(cue: cue, notes: lesson.wordNotes ?? [], translation: lesson.translationText(for: cue)) { term, expected, meaning in
                                     guard activeID == lesson.videoID else { throw ImportError.staleTranslation }
@@ -548,12 +571,12 @@ struct YouTubeStudyView: View {
                                 }.id(lesson.videoID + ":" + cue.id)
                             }
                         }.padding(10)
-                            .background(lesson.active(at: currentSample?.time ?? -1)?.id == cue.id ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+                            .background(activeCue(lesson)?.id == cue.id ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
                             .id(cue.id)
                     }
                 }
             }.accessibilityIdentifier("youtube-transcript")
-                .onChange(of: lesson.active(at: currentSample?.time ?? -1)?.id) { _, id in
+                .onChange(of: activeCue(lesson)?.id) { _, id in
                 if let id, !savedOnly, selection == nil { proxy.scrollTo(id, anchor: .center) }
             }
         }

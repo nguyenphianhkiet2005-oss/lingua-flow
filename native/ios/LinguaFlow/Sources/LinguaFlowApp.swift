@@ -1441,6 +1441,7 @@ struct SavedWordRow: View {
     let note: WordNote
     let cue: Cue
     let translation: String?
+    var replayAvailable: Bool = true
     let replay: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -1449,7 +1450,7 @@ struct SavedWordRow: View {
                 .accessibilityIdentifier("review-word-meaning-" + note.term)
             Text(cue.text).font(.subheadline)
             if let translation { Text(translation).foregroundStyle(.primary) }
-            Button("Nghe lại câu") { replay() }.frame(minHeight: 44)
+            Button("Nghe lại câu") { replay() }.frame(minHeight: 44).disabled(!replayAvailable)
         }
     }
 }

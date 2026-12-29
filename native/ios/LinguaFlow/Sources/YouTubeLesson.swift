@@ -85,7 +85,7 @@ struct YouTubeLesson: Codable, Equatable, EditableTranslations, WordNotebook {
 
     mutating func attach(_ cues: [Cue], vietnamese target: Bool, duration: Double?) throws {
         guard !cues.isEmpty else { throw ImportError.invalidCaption }
-        if let duration, duration > 0, cues.contains(where: { $0.end > duration + 0.25 }) {
+        if let duration, duration > 0, cues.contains(where: { !Self.canPlay($0, duration: duration) }) {
             throw YouTubeImportError.invalidDuration
         }
         if target {
@@ -99,8 +99,24 @@ struct YouTubeLesson: Codable, Equatable, EditableTranslations, WordNotebook {
             english = cues
         }
     }
+    // A stored timed track may have been supplied before the official player
+    // reported duration. Retain learner text and notes, but do not treat an
+    // impossible interval as synchronized or send playback commands for it.
+    static func canPlay(_ cue: Cue, duration: Double?) -> Bool {
+        guard let duration, duration.isFinite, duration > 0,
+              cue.start.isFinite, cue.end.isFinite else { return false }
+        return cue.start >= 0 && cue.start < duration && cue.end > cue.start &&
+            cue.end <= duration + 0.25
+    }
+
     func active(at time: Double) -> Cue? {
         english.first { $0.start <= time && time < $0.end }
+    }
+
+    func playableCue(at time: Double, duration: Double?) -> Cue? {
+        guard time.isFinite, let duration, time >= 0, time < duration,
+              let cue = active(at: time), Self.canPlay(cue, duration: duration) else { return nil }
+        return cue
     }
 }
 
