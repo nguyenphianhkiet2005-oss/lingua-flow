@@ -263,8 +263,11 @@ def seeded_stage_specs():
 # This is a device selection hint, never a substitute for measuring PNGs.
 # New display models must be added only after checking their actual size.
 LISTING_NAMES = {
-    "iPhone": ("iPhone 17 Pro Max", "iPhone 16 Pro Max", "iPhone 15 Pro Max",
-               "iPhone 16 Plus", "iPhone 15 Plus", "iPhone 14 Pro Max", "iPhone 14 Plus"),
+    # Prefer older accepted Plus models after the repeated 17 Pro Max
+    # CoreSimulator install/boot stall and listing test timeout. Availability
+    # and exact PNG geometry remain mandatory; no resize or retry-to-green.
+    "iPhone": ("iPhone 16 Plus", "iPhone 15 Plus", "iPhone 16 Pro Max",
+               "iPhone 15 Pro Max", "iPhone 17 Pro Max", "iPhone 14 Pro Max", "iPhone 14 Plus"),
     "iPad": ("iPad Pro 13-inch (M5)", "iPad Pro 13-inch (M4)",
              "iPad Pro (12.9-inch) (6th generation)"),
 }
@@ -629,6 +632,20 @@ class StageTests(unittest.TestCase):
         large["isAvailable"] = False
         with self.assertRaisesRegex(ValueError, "do not resize"):
             select_device(devices, "iPhone", listing=True)
+
+    def test_listing_prefers_accepted_plus_without_changing_functional_device(self):
+        devices = {"com.apple.CoreSimulator.SimRuntime.iOS-26-5": [
+            {"name": "iPhone 17 Pro", "udid": "functional", "isAvailable": True},
+            {"name": "iPhone 17 Pro Max", "udid": "max", "isAvailable": True},
+            {"name": "iPhone 15 Plus", "udid": "plus15", "isAvailable": True},
+            {"name": "iPhone 16 Plus", "udid": "plus16", "isAvailable": True},
+        ]}
+        self.assertEqual(select_device(devices, "iPhone")["udid"], "functional")
+        self.assertEqual(select_device(devices, "iPhone", listing=True)["udid"], "plus16")
+        devices[next(iter(devices))][-1]["isAvailable"] = False
+        self.assertEqual(select_device(devices, "iPhone", listing=True)["udid"], "plus15")
+        devices[next(iter(devices))][-2]["isAvailable"] = False
+        self.assertEqual(select_device(devices, "iPhone", listing=True)["udid"], "max")
 
     def test_listing_selection_rejects_wrong_runtime_and_unknown_family(self):
         large = {"name": "iPad Pro 13-inch (M5)", "udid": "tablet", "isAvailable": True}
