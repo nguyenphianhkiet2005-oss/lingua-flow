@@ -303,7 +303,7 @@ def export_starter_evidence(run, result, attachments, candidate_output, diagnost
         run("xcrun", "xcresulttool", "export", "attachments", "--path",
             result, "--output-path", attachments)
         run("python3", "native/ios/Tests/export-starter-screenshots.py",
-            attachments, candidate_output, family, timeout=240 if listing else 120)
+            attachments, candidate_output, family, timeout=240)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
         try:
             run("python3", "native/ios/Tests/export-starter-screenshots.py",
@@ -520,6 +520,13 @@ class StageTests(unittest.TestCase):
         self.assertIn("--quarantine", calls[2][0])
         self.assertEqual(calls[2][1]["timeout"], 30)
 
+
+    def test_functional_export_uses_same_bounded_host_budget(self):
+        calls = []
+        export_starter_evidence(lambda *args, **kwargs: calls.append((args, kwargs)),
+                                "result", "attachments", "candidate", "diagnostics", "iPhone")
+        self.assertEqual(calls[1][1]["timeout"], 240)
+        self.assertEqual(len(calls), 2)
 
     def test_host_screenshot_failure_stays_red_without_reboot(self):
         events = []
