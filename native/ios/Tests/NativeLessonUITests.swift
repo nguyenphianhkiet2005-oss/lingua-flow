@@ -103,22 +103,25 @@ final class NativeLessonUITests: XCTestCase {
         input.tap()
         input.typeText("https://www.youtube.com/playlist?list=example")
         app.buttons["youtube-open-link"].tap()
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "chưa nhập cả playlist")).firstMatch.exists)
-        alert.buttons["OK"].tap()
+        let validation = app.staticTexts["youtube-link-error"]
+        XCTAssertTrue(validation.waitForExistence(timeout: 5))
+        XCTAssertTrue(validation.label.contains("chưa nhập cả playlist"))
+        XCTAssertFalse(app.alerts.firstMatch.exists, "Link validation must not interrupt editing with a modal")
+        XCTAssertEqual(input.value as? String, "https://www.youtube.com/playlist?list=example", "Preserve rejected input for correction")
         // Official IFrame API documentation example; no captions fabricated.
         let clear = app.buttons["youtube-clear-link"]
         XCTAssertTrue(clear.waitForExistence(timeout: 5))
         clear.tap()
         let cleared = input.value as? String ?? ""
         XCTAssertTrue(cleared.isEmpty || cleared == "Dán liên kết video", "Clear must remove the previous link completely")
+        XCTAssertFalse(validation.exists, "Clear must remove the stale validation message")
         input.tap()
         let destination = "https://youtu.be/M7lc1UVf-VE"
         input.typeText(destination)
         XCTAssertEqual(input.value as? String, destination)
         app.buttons["youtube-open-link"].tap()
         XCTAssertFalse(app.alerts.firstMatch.exists, "A valid replacement video URL must not show an import error")
+        XCTAssertFalse(validation.exists, "A valid replacement must not retain rejected-link guidance")
         let captionButton = app.buttons["youtube-add-english"]
         XCTAssertTrue(captionButton.waitForExistence(timeout: 15))
         XCTAssertTrue(captionButton.isHittable, "Empty-caption recovery must be reachable without the keyboard")

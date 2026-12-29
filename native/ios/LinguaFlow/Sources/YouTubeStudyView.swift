@@ -149,6 +149,7 @@ struct YouTubeStudyView: View {
     @State private var input = ""
     @FocusState private var linkFocused: Bool
     @State private var error: String?
+    @State private var linkError: String?
     @State private var storageFailed = false
     @State private var picking = false
     @State private var target = false
@@ -193,12 +194,19 @@ struct YouTubeStudyView: View {
                                     .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
                                     .focused($linkFocused).submitLabel(.go)
                                     .onSubmit { openInput() }
+                                    .onChange(of: input) { _, _ in linkError = nil }
                                     .accessibilityIdentifier("youtube-link-input")
                                 if !input.isEmpty {
-                                    Button { input = ""; linkFocused = true } label: {
+                                    Button { input = ""; linkError = nil; linkFocused = true } label: {
                                         Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
                                     }.accessibilityLabel("Xóa liên kết").accessibilityIdentifier("youtube-clear-link")
                                 }
+                            }
+                            if let linkError {
+                                Text(linkError)
+                                    .font(.callout).foregroundStyle(.primary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("youtube-link-error")
                             }
                             Button("Mở video") { openInput() }
                                 .buttonStyle(.borderedProminent).disabled(storageFailed).frame(minHeight: 44)
@@ -276,10 +284,15 @@ struct YouTubeStudyView: View {
         shelf = next
     }
     func openInput() {
-        // Dismiss the keyboard even on validation failure. A new lesson must
-        // have the full viewport immediately, not the previous input form inset.
-        linkFocused = false
-        do { try open(YouTubeLink.sharedVideoID(input)) } catch { self.error = error.localizedDescription }
+        // A rejected link is an editable input error, not a modal interruption.
+        // Keep the entered text and its current keyboard focus for correction.
+        let id: String
+        do { id = try YouTubeLink.sharedVideoID(input) }
+        catch { linkError = error.localizedDescription; return }
+        linkError = nil
+        // Only a valid lesson needs the full player viewport. Other errors
+        // (storage and import) retain the existing alert and recovery behavior.
+        do { try open(id) } catch { self.error = error.localizedDescription }
     }
     func open(_ id: String) throws {
         guard !storageFailed else { throw YouTubeImportError.storageUnavailable }
@@ -287,6 +300,7 @@ struct YouTubeStudyView: View {
         try next.open(id)
         try persist(next)
         linkFocused = false
+        linkError = nil
         activeID = id
         selection = nil
         loop = nil
