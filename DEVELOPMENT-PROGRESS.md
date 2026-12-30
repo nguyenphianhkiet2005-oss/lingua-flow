@@ -1,5 +1,11 @@
 # LinguaFlow development progress
 
+## Direct transcript bookmark and correction gate — 2026-12-30 Eastern
+
+- Exact 37f3f8c [52812768119](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52812768119): portable PASS, iPad unsigned simulator/device builds and 11 hosted tests PASS (including player close). Word notebook, actual Files and native touch/reopen UI PASS. Authored YouTube paste reached actual invalid-draft recovery, both EN/VI inputs verified and bilingual row before timing out finding expanded save button. Correction test timed out polling AX although final observed field contained typed (2 m); save/relaunch was not executed. Link layout timed out. iPhone still running.
+- Move bookmark to a 44-point direct transcript-row control, independent of opening detail/seek; use latest matching lesson rather than captured state. Authored paste UI now bookmarks directly and still requires real authored bilingual offline and ordinary reopen after relaunch. Correction UI allows the final actual field snapshot if AX waiter deadline elapsed; still requires saved and relaunched translation. No live YouTube, ASR/dynamic translation or submission claim. Native CI pending, no parallel run while iPhone active.
+
+
 ### Native checkpoint continuation — 2026-12-30 Eastern
 
 - Exact previous run 52791465965 finished: portable PASS; iPhone and iPad unsigned simulator/device builds and 10 hosted tests each PASS. Both UI jobs failed: iPhone authored paste timed out; notebook AX initialization failed (XCTDaemonErrorDomain 18); Files timed out under remaining budget. iPad also exhausted budget before completing full UI gate. Listing skipped. Not evidence of live YouTube playback or a complete user flow.

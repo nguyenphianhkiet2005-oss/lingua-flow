@@ -260,9 +260,10 @@ final class NativeLessonUITests: XCTestCase {
         reveal(cue)
         XCTAssertTrue(cue.label.contains("The video is for Anna."))
         XCTAssertTrue(cue.label.contains("Video cho Anna."))
-        cue.tap()
+        // Save directly from the transcript, without seeking/expanding a row.
         let save = app.buttons["youtube-save-0"]
         reveal(save)
+        XCTAssertEqual(save.label, "Lưu câu")
         save.tap()
         XCTAssertEqual(save.label, "Bỏ lưu")
         app.terminate()
@@ -320,8 +321,13 @@ final class NativeLessonUITests: XCTestCase {
         let inputAccepted = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             (field.value as? String)?.contains("2 m") == true
         }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [inputAccepted], timeout: 20), .completed,
-                       "The editor must actually accept keyboard input before saving; actual fixture value: \(String(describing: field.value)). UI: " + app.debugDescription)
+        let waitResult = XCTWaiter.wait(for: [inputAccepted], timeout: 20)
+        // On a slow accessibility server the final fresh snapshot can contain
+        // the full text even after the waiter deadline. Still require actual
+        // accepted input, followed by saved and relaunched visible output.
+        let observedValue = field.value as? String
+        XCTAssertTrue(waitResult == .completed || observedValue?.contains("2 m") == true,
+                      "The editor must actually accept keyboard input before saving; actual fixture value: \(String(describing: observedValue))")
         let save = app.buttons["cue-translation-save"]
         revealDetail(save, in: app)
         XCTAssertTrue(save.isHittable)

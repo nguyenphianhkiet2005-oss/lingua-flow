@@ -618,6 +618,7 @@ struct YouTubeStudyView: View {
                     }
                     ForEach(lesson.english.filter { !savedOnly || lesson.saved.contains($0.id) }) { cue in
                         VStack(alignment: .leading, spacing: 5) {
+                            HStack(alignment: .top, spacing: 8) {
                             Button {
                                 selection = selection?.id == cue.id ? nil : cue
                                 loop = nil
@@ -630,6 +631,19 @@ struct YouTubeStudyView: View {
                                 }.frame(maxWidth: .infinity, alignment: .leading)
                             }.buttonStyle(.plain)
                                 .accessibilityIdentifier("youtube-cue-" + cue.id)
+                            // Saving does not require seeking, opening a detail panel,
+                            // or waiting for the remote player. Keep a full touch target.
+                            Button {
+                                guard var next = self.lesson, next.videoID == lesson.videoID else { return }
+                                if next.saved.contains(cue.id) { next.saved.remove(cue.id) } else { next.saved.insert(cue.id) }
+                                do { try save(next) } catch { self.error = error.localizedDescription }
+                            } label: {
+                                Image(systemName: lesson.saved.contains(cue.id) ? "bookmark.fill" : "bookmark")
+                                    .frame(width: 44, height: 44)
+                            }.buttonStyle(.bordered)
+                                .accessibilityLabel(lesson.saved.contains(cue.id) ? "Bỏ lưu" : "Lưu câu")
+                                .accessibilityIdentifier("youtube-save-" + cue.id)
+                            }
                             if selection?.id == cue.id {
                                 Text(lesson.translationLabel(for: cue)).font(.caption).foregroundStyle(.secondary)
                                 Button("Dừng tại câu này") {
@@ -646,17 +660,10 @@ struct YouTubeStudyView: View {
                                     try next.editTranslation(videoID: lesson.videoID, cue: cue, expected: expected, text: text)
                                     try persist(next)
                                 }.id(lesson.videoID + ":" + cue.id)
-                                HStack {
-                                    Button(lesson.saved.contains(cue.id) ? "Bỏ lưu" : "Lưu câu") {
-                                        var next = lesson
-                                        if next.saved.contains(cue.id) { next.saved.remove(cue.id) } else { next.saved.insert(cue.id) }
-                                        do { try save(next) } catch { self.error = error.localizedDescription }
-                                    }.accessibilityIdentifier("youtube-save-" + cue.id)
-                                    Button("Lặp câu") {
-                                        guard canPlay(cue) else { return }
-                                        loop = cue; player.repeatFrom(cue.start, cueEnd: cue.end)
-                                    }.disabled(!canPlay(cue))
-                                }.buttonStyle(.bordered)
+                                Button("Lặp câu") {
+                                    guard canPlay(cue) else { return }
+                                    loop = cue; player.repeatFrom(cue.start, cueEnd: cue.end)
+                                }.disabled(!canPlay(cue)).buttonStyle(.bordered).frame(minHeight: 44)
                                 CueWordPanel(cue: cue, notes: lesson.wordNotes ?? [], translation: lesson.translationText(for: cue)) { term, expected, meaning in
                                     guard activeID == lesson.videoID else { throw ImportError.staleTranslation }
                                     var next = shelf
