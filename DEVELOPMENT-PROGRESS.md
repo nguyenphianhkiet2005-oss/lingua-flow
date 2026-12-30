@@ -1,5 +1,11 @@
 # LinguaFlow development progress
 
+## Restore official iframe clock after WebKit page suspension (2026-12-30 Eastern)
+
+- Exact ef039153 [52730423480](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52730423480) remains unfinished: iPad CANCELLED after unsigned builds, GitHub log endpoint still returns 404 BlobNotFound and artifact list empty; iPhone UI still active. No duplicate runner. Retain pending Files ownership commit 6953e00f.
+- Reproduced a separate deterministic player bridge defect locally: after pagehide, previous code paused and cleared its interval but left the last caption sample active and no pageshow recovery. Added page lifecycle handling: invalidate stale clock, suppress queued sampling and seek/repeat/rate while suspended, no auto-play; restart exactly one interval and obtain a fresh valid sample on restoration, rearm a pending load timeout where needed. No media fetch or altered YouTube controls.
+- Actual Node VM regression against the unchanged bridge failed (expected sampleUnavailable, received stale time; exit 1); same new test against the fixed bridge PASS including hidden commands blocked, restored clock at a new paused time, duplicate pageshow and existing error/interval tests. This is an official-player mocked API contract, not proof of device/WebKit restoration or live playback. Save detached child only, test native/Swift next after current run finishes; no claim of signing or review.
+
 ## Bind delayed YouTube Files imports to the original lesson (2026-12-30 Eastern)
 
 - Exact `ef039153` [52730423480](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52730423480) portable PASS; iPad unsigned simulator and device release builds PASS, UI job still active, iPhone queued on serial matrix. Do not rerun or move the branch while that exact job is active. Prior 590ed7bb iPhone confirmed the removed global alert query itself stalled ~90s before the caption editor; both native jobs also failed actual waveform-file selection. No inference of invalid file or proof of a picker product failure.

@@ -23,10 +23,11 @@ const player = {
   getAvailablePlaybackRates: () => [1, 1.25],
   setPlaybackRate: (...args) => calls.push(["rate", ...args]),
 };
-let timer, timeout;
+let timer, timeout, intervalStarts = 0;
+const lifecycle = {};
 let timeoutCleared = false;
-const window = {webkit:{messageHandlers:{studyPlayer:{postMessage: x => events.push({...x})}}}, addEventListener(){}};
-const context = vm.createContext({window, URL, YT:{Player: function(_, args){config = args; return player;}}, setInterval: callback => {timer=callback;return 1;}, clearInterval(){}, setTimeout: callback => {timeout=callback; return 2;}, clearTimeout: id => {assert.equal(id,2); timeoutCleared=true;}});
+const window = {webkit:{messageHandlers:{studyPlayer:{postMessage: x => events.push({...x})}}}, addEventListener(name, callback){lifecycle[name] = callback;}};
+const context = vm.createContext({window, URL, YT:{Player: function(_, args){config = args; return player;}}, setInterval: callback => {timer=callback;intervalStarts++;return 1;}, clearInterval(){}, setTimeout: callback => {timeout=callback; return 2;}, clearTimeout: id => {assert.equal(id,2); timeoutCleared=true;}});
 vm.runInContext(script, context);
 timeout();
 assert.equal(events.at(-1).event, "loadingTimeout");
@@ -134,6 +135,34 @@ context.studyRepeat(15, 18);
 assert.equal(calls.length, 7);
 context.studyPause();
 assert.deepEqual(calls.at(-1), ["pause"]);
+// Reproduce WebKit page suspension/restoration using actual bridge callbacks.
+// No stale caption, commands or automatic playback while hidden; the same
+// iframe resumes clock sampling when shown, without duplicate intervals.
+changed = false;
+timer();
+const beforeHide = calls.length;
+lifecycle.pagehide();
+assert.equal(events.at(-1).event, "sampleUnavailable");
+assert.deepEqual(calls.slice(beforeHide), [["pause"]]);
+const hiddenEvents = events.length;
+const hiddenCalls = calls.length;
+const oldTimer = timer;
+oldTimer();
+context.studySeek(15, 18);
+context.studyHold(15, 18);
+context.studyRepeat(15, 18);
+context.studyRate(1.25);
+assert.equal(events.length, hiddenEvents);
+assert.equal(calls.length, hiddenCalls);
+reportedTime = 15;
+reportedState = 2;
+const beforeShowIntervals = intervalStarts;
+lifecycle.pageshow();
+assert.equal(intervalStarts, beforeShowIntervals + 1);
+assert.deepEqual(events.at(-1), {event:"time",time:15,duration:60,state:2,videoID:"M7lc1UVf-VE"});
+assert.equal(calls.length, hiddenCalls, "restoring page must not autoplay");
+lifecycle.pageshow();
+assert.equal(intervalStarts, beforeShowIntervals + 1, "duplicate pageshow cannot start another interval");
 // A fatal embed error must stay visible even if the IFrame API leaves a
 // callable player and a queued interval callback behind. Test the same video
 // ID, otherwise the different-video guard would mask this regression.

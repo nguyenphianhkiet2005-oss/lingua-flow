@@ -16,8 +16,23 @@ const expectedVideo = "__VIDEO_ID__";
 const origin = "__ORIGIN__";
 const resumeSeconds = __START__;
 let player, timer;
-let terminal = false;
-const readyTimeout = setTimeout(() => send({event:"loadingTimeout"}), 15000);
+let terminal = false, suspended = false, playerReady = false;
+let readyTimeout;
+function armReadyTimeout() {
+  clearTimeout(readyTimeout);
+  readyTimeout = setTimeout(() => {
+    if (!terminal && !suspended && !playerReady) send({event:"loadingTimeout"});
+  }, 15000);
+}
+function startSampling(sampleImmediately = true) {
+  if (!terminal && !suspended && playerReady && timer === undefined) {
+    if (sampleImmediately) sample();
+    timer = setInterval(sample, 250);
+  }
+}
+readyTimeout = setTimeout(() => {
+  if (!terminal && !suspended && !playerReady) send({event:"loadingTimeout"});
+}, 15000);
 function send(payload) {
   window.webkit?.messageHandlers?.studyPlayer?.postMessage({...payload, videoID: expectedVideo});
 }
@@ -35,10 +50,13 @@ function onYouTubeIframeAPIReady() {
     playerVars: {playsinline: 1, controls: 1, autoplay: 0, origin, start: resumeSeconds},
     events: {
       onReady() {
-        if (terminal || timer !== undefined) return;
+        if (terminal || playerReady) return;
+        playerReady = true;
         clearTimeout(readyTimeout);
-        send({event:"ready"});
-        timer = setInterval(sample, 250);
+        if (!suspended) {
+          send({event:"ready"});
+          startSampling(false);
+        }
       },
       onError(e) { failPlayer({event:"error", code:e.data}); },
       onAutoplayBlocked() { if (!terminal) send({event:"autoplayBlocked"}); }
@@ -58,7 +76,7 @@ function invalidateSample(event) {
   send({event});
 }
 function sample() {
-  if (terminal || !player || !player.getPlayerState) return;
+  if (terminal || suspended || !player || !player.getPlayerState) return;
   const video = videoID();
   if (video && video !== expectedVideo) {
     invalidateSample("differentVideo"); return;
@@ -90,7 +108,7 @@ function sample() {
 // but the official player's duration can change before this script executes.
 // Verify the full interval again against the live player before any command.
 function canStudy(seconds, cueEnd) {
-  if (terminal || videoID() !== expectedVideo || !Number.isFinite(seconds) ||
+  if (terminal || suspended || videoID() !== expectedVideo || !Number.isFinite(seconds) ||
       !Number.isFinite(cueEnd) || seconds < 0 || seconds > 86400 || cueEnd <= seconds) return false;
   try {
     const duration = player.getDuration();
@@ -117,10 +135,31 @@ function studyRepeat(seconds, cueEnd) {
 }
 function studyPause() { if (player?.pauseVideo) player.pauseVideo(); }
 function studyRate(rate) {
-  if (!terminal && videoID() === expectedVideo && player.getAvailablePlaybackRates()?.includes(rate))
+  if (!terminal && !suspended && videoID() === expectedVideo && player.getAvailablePlaybackRates()?.includes(rate))
     player.setPlaybackRate(rate);
 }
-window.addEventListener("pagehide", () => {clearTimeout(readyTimeout); clearInterval(timer); studyPause();});
+window.addEventListener("pagehide", () => {
+  if (suspended) return;
+  suspended = true;
+  clearTimeout(readyTimeout);
+  clearInterval(timer);
+  timer = undefined;
+  if (!terminal && playerReady) invalidateSample("sampleUnavailable");
+  studyPause();
+});
+window.addEventListener("pageshow", () => {
+  if (!suspended) return;
+  suspended = false;
+  if (terminal) return;
+  if (!playerReady) {
+    armReadyTimeout();
+    return;
+  }
+  // A WebKit history restoration can keep the same iframe but lose its
+  // interval. Resume sampling without starting playback or trusting old time.
+  send({event:"ready"});
+  startSampling();
+});
 </script>
 <script src="https://www.youtube.com/iframe_api" onerror="failPlayer({event:'networkError'})"></script>
 </body>
