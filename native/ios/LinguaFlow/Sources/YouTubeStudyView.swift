@@ -57,17 +57,17 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
         return true
     }
 
-    func seek(_ seconds: Double) {
-        guard ready, seconds.isFinite, seconds >= 0, seconds <= 86400 else { return }
-        webView?.evaluateJavaScript("studySeek(\(seconds))")
+    func seek(_ seconds: Double, cueEnd: Double) {
+        guard ready, seconds.isFinite, cueEnd.isFinite, seconds >= 0, seconds <= 86400, cueEnd > seconds else { return }
+        webView?.evaluateJavaScript("studySeek(\(seconds), \(cueEnd))")
     }
-    func hold(_ seconds: Double) {
-        guard ready, seconds.isFinite, seconds >= 0, seconds <= 86400 else { return }
-        webView?.evaluateJavaScript("studyHold(\(seconds))")
+    func hold(_ seconds: Double, cueEnd: Double) {
+        guard ready, seconds.isFinite, cueEnd.isFinite, seconds >= 0, seconds <= 86400, cueEnd > seconds else { return }
+        webView?.evaluateJavaScript("studyHold(\(seconds), \(cueEnd))")
     }
-    func repeatFrom(_ seconds: Double) {
-        guard ready, seconds.isFinite, seconds >= 0, seconds <= 86400 else { return }
-        webView?.evaluateJavaScript("studyRepeat(\(seconds))")
+    func repeatFrom(_ seconds: Double, cueEnd: Double) {
+        guard ready, seconds.isFinite, cueEnd.isFinite, seconds >= 0, seconds <= 86400, cueEnd > seconds else { return }
+        webView?.evaluateJavaScript("studyRepeat(\(seconds), \(cueEnd))")
     }
     func pause() { webView?.evaluateJavaScript("studyPause()") }
     func speed(_ rate: Double) {
@@ -345,7 +345,7 @@ struct YouTubeStudyView: View {
                         loop = nil
                     } else if (value.state == 1 && value.time >= pendingLoop.end) ||
                                 (value.state == 0 && value.time >= pendingLoop.start) {
-                        player.repeatFrom(pendingLoop.start)
+                        player.repeatFrom(pendingLoop.start, cueEnd: pendingLoop.end)
                         return
                     }
                 }
@@ -515,7 +515,7 @@ struct YouTubeStudyView: View {
                                         savedOnly = false
                                         selection = cue
                                         loop = nil
-                                        if canPlay(cue) { player.seek(cue.start) }
+                                        if canPlay(cue) { player.seek(cue.start, cueEnd: cue.end) }
                                     }
                                 }
                             }
@@ -527,7 +527,7 @@ struct YouTubeStudyView: View {
                             Button {
                                 selection = selection?.id == cue.id ? nil : cue
                                 loop = nil
-                                if canPlay(cue) { player.seek(cue.start) }
+                                if canPlay(cue) { player.seek(cue.start, cueEnd: cue.end) }
                             } label: {
                                 VStack(alignment: .leading) {
                                     Text(String(format: "%d:%02d", Int(cue.start)/60, Int(cue.start)%60)).font(.caption)
@@ -542,7 +542,7 @@ struct YouTubeStudyView: View {
                                     guard canPlay(cue), let duration = currentSample?.duration else { return }
                                     loop = nil
                                     let offset = min(0.02, min((cue.end - cue.start) / 2, (duration - cue.start) / 2))
-                                    player.hold(cue.start + offset)
+                                    player.hold(cue.start + offset, cueEnd: cue.end)
                                 }.buttonStyle(.borderedProminent).frame(minHeight: 44).disabled(!canPlay(cue))
                                     .accessibilityIdentifier("youtube-study-" + cue.id)
                                     .accessibilityHint("Tạm dừng tại câu; player YouTube có thể tìm tới keyframe gần nhất.")
@@ -560,7 +560,7 @@ struct YouTubeStudyView: View {
                                     }.accessibilityIdentifier("youtube-save-" + cue.id)
                                     Button("Lặp câu") {
                                         guard canPlay(cue) else { return }
-                                        loop = cue; player.repeatFrom(cue.start)
+                                        loop = cue; player.repeatFrom(cue.start, cueEnd: cue.end)
                                     }.disabled(!canPlay(cue))
                                 }.buttonStyle(.bordered)
                                 CueWordPanel(cue: cue, notes: lesson.wordNotes ?? [], translation: lesson.translationText(for: cue)) { term, expected, meaning in

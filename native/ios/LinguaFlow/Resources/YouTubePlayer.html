@@ -78,21 +78,32 @@ function sample() {
     invalidateSample("sampleUnavailable");
   }
 }
-function studySeek(seconds) {
-  if (!terminal && videoID() === expectedVideo && Number.isFinite(seconds) && seconds >= 0 && seconds <= 86400)
-    player.seekTo(seconds, true);
+// The native view checks its latest sample before enabling a cue action,
+// but the official player's duration can change before this script executes.
+// Verify the full interval again against the live player before any command.
+function canStudy(seconds, cueEnd) {
+  if (terminal || videoID() !== expectedVideo || !Number.isFinite(seconds) ||
+      !Number.isFinite(cueEnd) || seconds < 0 || seconds > 86400 || cueEnd <= seconds) return false;
+  try {
+    const duration = player.getDuration();
+    return Number.isFinite(duration) && duration > 0 &&
+      seconds < duration && cueEnd <= duration + 0.25;
+  } catch (_) { return false; }
+}
+function studySeek(seconds, cueEnd) {
+  if (canStudy(seconds, cueEnd)) player.seekTo(seconds, true);
 }
 // Explicit learner controls only. seekTo by itself retains a paused state,
 // so starting a repeat must explicitly play. A paused study action must not
 // start playback, including when the video was previously ended or cued.
-function studyHold(seconds) {
-  if (terminal || videoID() !== expectedVideo || !Number.isFinite(seconds) || seconds < 0 || seconds > 86400) return;
+function studyHold(seconds, cueEnd) {
+  if (!canStudy(seconds, cueEnd)) return;
   player.pauseVideo();
   player.seekTo(seconds, true);
   player.pauseVideo();
 }
-function studyRepeat(seconds) {
-  if (terminal || videoID() !== expectedVideo || !Number.isFinite(seconds) || seconds < 0 || seconds > 86400) return;
+function studyRepeat(seconds, cueEnd) {
+  if (!canStudy(seconds, cueEnd)) return;
   player.seekTo(seconds, true);
   player.playVideo();
 }

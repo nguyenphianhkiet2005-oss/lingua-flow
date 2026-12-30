@@ -11,11 +11,11 @@ const script = html.match(/<script>([\s\S]*?)<\/script>/)[1]
   .replaceAll("__START__", "9");
 const events = [], calls = [];
 let config, changed = false;
-let unknownVideo = false, reportedTime = 10.25, reportedDuration = 60, reportedState = 1, readError = false;
+let unknownVideo = false, reportedTime = 10.25, reportedDuration = 60, reportedState = 1, readError = false, readDurationError = false;
 const player = {
   getVideoUrl: () => unknownVideo ? "" : "https://www.youtube.com/watch?v=" + (changed ? "aaaaaaaaaaa" : "M7lc1UVf-VE"),
   getCurrentTime: () => { if (readError) throw Error('temporarily unavailable'); return reportedTime; },
-  getDuration: () => reportedDuration,
+  getDuration: () => { if (readDurationError) throw Error('duration unavailable'); return reportedDuration; },
   getPlayerState: () => reportedState,
   seekTo: (...args) => calls.push(["seek", ...args]),
   pauseVideo: () => calls.push(["pause"]),
@@ -61,26 +61,56 @@ for (const [breakSample, restoreSample] of [
   timer();
   assert.deepEqual(events.at(-1), {event:"time",time:10.25,duration:60,state:1,videoID:"M7lc1UVf-VE"});
 }
-context.studySeek(12);
+// A native clock sample can go stale between a tap and WebKit execution.
+// The current duration must cover the entire requested cue, not only its start.
+const beforeRace = calls.length;
+for (const duration of [0, NaN, Infinity, 9, 10, 11]) {
+  reportedDuration = duration;
+  context.studySeek(10, 13);
+  context.studyHold(10.02, 13);
+  context.studyRepeat(10, 13);
+}
+reportedDuration = 60;
+assert.equal(calls.length, beforeRace, "late duration shrink or missing clock must not seek/hold/repeat");
+for (const end of [undefined, 9, 10, NaN, Infinity, 60.26]) {
+  context.studySeek(10, end);
+  context.studyHold(10.02, end);
+  context.studyRepeat(10, end);
+}
+assert.equal(calls.length, beforeRace, "invalid interval end must not issue playback actions");
+// A metadata read failure cannot issue a command either.
+readDurationError = true;
+context.studySeek(10, 13);
+context.studyHold(10.02, 13);
+context.studyRepeat(10, 13);
+readDurationError = false;
+assert.equal(calls.length, beforeRace);
+// Same quarter-second tolerance as the native cue validator, but the target
+// itself must be strictly inside duration. Resume normal commands afterward.
+context.studySeek(60, 60.25);
+assert.equal(calls.length, beforeRace);
+context.studySeek(59.9, 60.25);
+assert.deepEqual(calls.splice(beforeRace), [["seek",59.9,true]]);
+context.studySeek(12, 14);
 context.studyRate(1.25);
 context.studyRate(0.75);
-context.studySeek(-1);
+context.studySeek(-1, 13);
 assert.deepEqual(calls, [["seek",12,true],["rate",1.25]]);
-context.studyHold(10.02);
+context.studyHold(10.02, 13);
 assert.deepEqual(calls.slice(2), [["pause"],["seek",10.02,true],["pause"]]);
-context.studyRepeat(10);
+context.studyRepeat(10, 13);
 assert.deepEqual(calls.slice(5), [["seek",10,true],["play"]]);
 for (const invalid of [-1, NaN, Infinity, 86401]) {
-  context.studyHold(invalid);
-  context.studyRepeat(invalid);
+  context.studyHold(invalid, 13);
+  context.studyRepeat(invalid, 13);
 }
 assert.equal(calls.length, 7);
 changed = true;
 timer();
-context.studySeek(15);
+context.studySeek(15, 18);
 assert.equal(events.at(-1).event, "differentVideo");
-context.studyHold(15);
-context.studyRepeat(15);
+context.studyHold(15, 18);
+context.studyRepeat(15, 18);
 assert.equal(calls.length, 7);
 context.studyPause();
 assert.deepEqual(calls.at(-1), ["pause"]);
@@ -93,9 +123,9 @@ const beforeError = events.length;
 config.events.onError({data:153});
 assert.deepEqual(events.at(-1), {event:"error",code:153,videoID:"M7lc1UVf-VE"});
 timer();
-context.studySeek(15);
-context.studyHold(15);
-context.studyRepeat(15);
+context.studySeek(15, 18);
+context.studyHold(15, 18);
+context.studyRepeat(15, 18);
 context.studyRate(1.25);
 config.events.onReady();
 config.events.onAutoplayBlocked();
