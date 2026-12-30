@@ -160,6 +160,16 @@ struct YouTubeShelf: Codable {
         next.translationSource = "apple-device"
         lessons[videoID] = next
     }
+    // The bookmark belongs to the exact selected video and retained timed cue.
+    // Work against the latest shelf so saving cannot roll back a translation,
+    // note, or position written since the transcript row was rendered.
+    mutating func toggleSavedCue(videoID: String, cue: Cue) throws {
+        guard currentID == videoID, var next = lessons[videoID],
+              next.english.contains(cue) else { throw ImportError.staleTranslation }
+        if next.saved.contains(cue.id) { next.saved.remove(cue.id) }
+        else { next.saved.insert(cue.id) }
+        lessons[videoID] = next
+    }
     mutating func editTranslation(videoID: String, cue: Cue, expected: String?, text: String) throws {
         guard currentID == videoID, var next = lessons[videoID] else { throw ImportError.staleTranslation }
         try next.editTranslation(cue: cue, expected: expected, text: text)

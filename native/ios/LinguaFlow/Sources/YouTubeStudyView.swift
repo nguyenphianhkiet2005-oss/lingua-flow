@@ -634,9 +634,12 @@ struct YouTubeStudyView: View {
                             // Saving does not require seeking, opening a detail panel,
                             // or waiting for the remote player. Keep a full touch target.
                             Button {
-                                guard var next = self.lesson, next.videoID == lesson.videoID else { return }
-                                if next.saved.contains(cue.id) { next.saved.remove(cue.id) } else { next.saved.insert(cue.id) }
-                                do { try save(next) } catch { self.error = error.localizedDescription }
+                                guard activeID == lesson.videoID else { return }
+                                var next = shelf
+                                do {
+                                    try next.toggleSavedCue(videoID: lesson.videoID, cue: cue)
+                                    try persist(next)
+                                } catch { self.error = error.localizedDescription }
                             } label: {
                                 Image(systemName: lesson.saved.contains(cue.id) ? "bookmark.fill" : "bookmark")
                                     .frame(width: 44, height: 44)

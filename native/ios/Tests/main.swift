@@ -124,14 +124,33 @@ do {
 try pastedShelf.open(ytID)
 var withProgress = pastedShelf.current!
 withProgress.position = 2
-withProgress.saved.insert("0")
 pastedShelf.lessons[ytID] = withProgress
+try pastedShelf.toggleSavedCue(videoID: ytID, cue: withProgress.english[0])
 try pastedShelf.attachPastedCaption(videoID: ytID, text: pasteVI, target: true, duration: 8)
 let pastedReload = try JSONDecoder().decode(YouTubeShelf.self, from: JSONEncoder().encode(pastedShelf))
 precondition(pastedReload.current?.active(at: 2)?.text == "Do not reset the sensor before 7:15.")
 precondition(pastedReload.current?.translationText(for: withProgress.english[0]) == "Đừng đặt lại cảm biến trước 7 giờ 15.")
 precondition(pastedReload.current?.position == 2 && pastedReload.current?.saved == ["0"])
 precondition(pastedReload.current?.hasSavedReview == true)
+var bookmarkShelf = pastedReload
+try bookmarkShelf.toggleSavedCue(videoID: ytID, cue: withProgress.english[0])
+precondition(bookmarkShelf.current?.saved.isEmpty == true && bookmarkShelf.current?.hasSavedReview == false)
+try bookmarkShelf.toggleSavedCue(videoID: ytID, cue: withProgress.english[0])
+precondition(bookmarkShelf.current == pastedReload.current, "Bookmark toggling preserves translated text and position")
+try bookmarkShelf.open(separate.videoID)
+let otherBeforeBookmark = bookmarkShelf.current
+do {
+    try bookmarkShelf.toggleSavedCue(videoID: ytID, cue: withProgress.english[0])
+    fatalError("Bookmarked inactive lesson")
+} catch ImportError.staleTranslation {}
+precondition(bookmarkShelf.current == otherBeforeBookmark && bookmarkShelf.lessons[ytID] == pastedReload.current)
+try bookmarkShelf.open(ytID)
+let beforeInvalidBookmark = bookmarkShelf.current
+do {
+    try bookmarkShelf.toggleSavedCue(videoID: ytID, cue: Cue(id: "0", start: 1, end: 4, text: "Changed cue"))
+    fatalError("Bookmarked stale cue sharing an ID")
+} catch ImportError.staleTranslation {}
+precondition(bookmarkShelf.current == beforeInvalidBookmark)
 precondition(!beforePaste.hasSavedReview && !englishOnly.hasSavedReview)
 var orphanReview = englishOnly
 orphanReview.saved = ["missing-cue"]

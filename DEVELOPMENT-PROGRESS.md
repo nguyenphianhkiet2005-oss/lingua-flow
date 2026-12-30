@@ -1,5 +1,11 @@
 # LinguaFlow development progress
 
+### Exact native matrix follow-up — 2026-12-30 Eastern
+
+- 37f3f8c run 52812768119 terminal: on iPhone unsigned simulator/device builds, 11 hosted tests, notebook, Files, touch/reopen, translation correction/relaunch, link recovery/layout, fresh starter, screenshot export, and normal speech consent UI passed. Authored paste did not start: XCTest runner timed out loading Accessibility. Speech consent passed the bounded error path; actual recognition ended with kAFAssistantErrorDomain 1107, not a successful transcript. iPad authored paste stopped before save and full matrix failed; no listing promotion. No live YouTube evidence.
+- Direct transcript bookmark now uses a shelf mutation guarded by exact active video and unchanged retained cue. Persist latest state atomically; regression uses actual user-supplied timed text parse + bookmark + translation + JSON reload, toggles off/on without losing text or position, rejects inactive video and changed same-ID cue. Swift verification pending on CI; previously local mock iframe and 40 orchestration tests passed. No change to desktop, no signing or submission.
+
+
 ## Direct transcript bookmark and correction gate — 2026-12-30 Eastern
 
 - Exact 37f3f8c [52812768119](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52812768119): portable PASS, iPad unsigned simulator/device builds and 11 hosted tests PASS (including player close). Word notebook, actual Files and native touch/reopen UI PASS. Authored YouTube paste reached actual invalid-draft recovery, both EN/VI inputs verified and bilingual row before timing out finding expanded save button. Correction test timed out polling AX although final observed field contained typed (2 m); save/relaunch was not executed. Link layout timed out. iPhone still running.
