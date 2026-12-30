@@ -87,7 +87,8 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
                   time >= 0, duration > 0, time <= duration + 1 else { return }
             if self.message != nil { self.message = nil }
             ready = true
-            sample = Sample(videoID: id, time: time, duration: duration, state: state)
+            let next = Sample(videoID: id, time: time, duration: duration, state: state)
+            if sample != next { sample = next }
         case "sampleUnavailable":
             // Temporary uncertainty is not a fatal player error. Suppress
             // the old cue and progress sample until valid time arrives again.
@@ -422,6 +423,10 @@ struct YouTubeStudyView: View {
             if layout.canEmbed {
                 OfficialYouTubePlayer(controller: player, id: lesson.videoID, position: lesson.position)
                     .frame(width: CGFloat(layout.playerWidth), height: CGFloat(layout.playerHeight)).id("\(lesson.videoID):\(playerAttempt)")
+                    // Keep the iframe and its position intact but prevent focus
+                    // escaping to background web controls while a modal editor
+                    // or document picker owns accessibility navigation.
+                    .accessibilityHidden(pasteRequest != nil || picking)
             } else { Text("Mở rộng cửa sổ để phát video.") }
             if let message = player.message {
                 Text(message).font(.footnote)

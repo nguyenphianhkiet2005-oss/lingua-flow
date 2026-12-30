@@ -41,6 +41,26 @@ assert.equal(timeoutCleared,true);
 assert.equal(events.at(-1).event,"ready");
 timer();
 assert.deepEqual(events.at(-1), {event:"time",time:10.25,duration:60,state:1,videoID:"M7lc1UVf-VE"});
+// A ready but stationary iframe (paused, cued, ended or buffering) must
+// not flood the native observable view with the same time sample every 250ms.
+// State, position and duration changes still publish immediately.
+for (const state of [2, 5, 0, 3, 1]) {
+  reportedState = state;
+  timer();
+  assert.equal(events.at(-1).state, state);
+  const count = events.length;
+  for (let i = 0; i < 40; i++) timer();
+  assert.equal(events.length, count, "identical stationary samples must be coalesced");
+}
+reportedTime = 10.5;
+timer();
+assert.equal(events.at(-1).time, 10.5);
+reportedDuration = 61;
+timer();
+assert.equal(events.at(-1).duration, 61);
+reportedTime = 10.25;
+reportedDuration = 60;
+timer();
 // The iframe may temporarily lose the current URL or usable metadata after
 // a valid sample. Never keep showing the preceding caption in that gap.
 for (const [breakSample, restoreSample] of [

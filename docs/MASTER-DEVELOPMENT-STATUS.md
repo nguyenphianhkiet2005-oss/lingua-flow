@@ -1,5 +1,12 @@
 # Master Development Status
 
+## Coalesce stationary iframe samples and isolate modal accessibility (2026-12-29 Eastern)
+
+- Exact `5dd87ed8` [run 52670640005](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52670640005): portable contracts PASS; iPad host 10/10, real Files bilingual import/reload, notebook, local touch and translation-correction UI PASS. Authored YouTube paste failed by 480s timeout during malformed text submit after text input and keyboard dismissal; log shows WebKit AX lookup repeatedly taking seconds and app animation completion missing. Later independent link/layout timed out with only 62.7s remaining. iPhone still active; no full pass.
+- Deduplicate identical time/duration/state samples in iframe bridge and native published state; preserve new state/time/duration and recovery after invalid sample. Keep player mounted and explicitly hide its accessibility elements while caption sheet/document picker is active, not while studying. This reduces redundant bridge messages and prevents background focus; simulator effect not yet verified.
+- Red→green Node VM regression: prior bridge emitted 40 additional copies of a stationary sample; now coalesces 200 repeated samples across five states and preserves actual transitions and gap recovery. Existing duration/identity/fatal-error guard tests pass. Native compilation and real UI rerun pending; no claim that timeout is resolved. No changes to test budget, source policy, desktop or signed-release state.
+- Prior listing gate on 5bfda90c captured six original-size RGB PNGs, ZIP CRC and visual inspection pass; not final-build captures. Review image lacks a saved sentence/meaning; improve before final listing. No verified live arbitrary YouTube paste-and-learn, actual automatic ASR/translation, physical device, signed upload or Apple submission.
+
 ## Isolate the learner paste/review gate from costly layout checks (2026-12-29 Eastern)
 
 - Exact `5bfda90c` [iPhone 162919673697](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52645997185/job/162919673697) terminal FAIL: host 10/10, independent keyboard word-notebook save/reopen PASS; link recovery/source-empty layout marker reached then 480s timeout before paste. Actual Files WAV eligible/hittable but system picker stayed visible after 90s; recovery ran out of remaining job budget, later gates not run. iPad evidence above: same YouTube timeout after layout/typing malformed input, but local learner flow PASS. Supplemental listing job 162973428875 still active. No combined pass.

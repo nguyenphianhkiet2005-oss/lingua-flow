@@ -51,7 +51,7 @@ function videoID() {
 }
 // Report a missing playback sample once per gap so native captions never
 // stay highlighted against obsolete time data during a player transition.
-let lastSampleStatus;
+let lastSampleStatus, lastTime, lastDuration, lastState;
 function invalidateSample(event) {
   if (lastSampleStatus === event) return;
   lastSampleStatus = event;
@@ -72,7 +72,15 @@ function sample() {
         time < 0 || time > duration + 1 || ![-1, 0, 1, 2, 3, 5].includes(state)) {
       invalidateSample("sampleUnavailable"); return;
     }
+    // Do not repeatedly invalidate SwiftUI and its accessibility tree
+    // while the iframe is stationary (especially during caption editing).
+    // A gap or state/duration/position transition must always publish.
+    if (lastSampleStatus === "time" && lastTime === time &&
+        lastDuration === duration && lastState === state) return;
     lastSampleStatus = "time";
+    lastTime = time;
+    lastDuration = duration;
+    lastState = state;
     send({event:"time", time, duration, state});
   } catch (_) {
     invalidateSample("sampleUnavailable");
