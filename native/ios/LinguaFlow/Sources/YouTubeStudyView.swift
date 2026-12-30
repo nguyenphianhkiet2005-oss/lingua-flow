@@ -166,7 +166,7 @@ struct OfficialYouTubePlayer: UIViewRepresentable {
     }
 }
 
-private struct CaptionPasteRequest: Identifiable {
+private struct CaptionImportRequest: Identifiable {
     let id = UUID()
     let videoID: String
     let target: Bool
@@ -179,7 +179,7 @@ private struct CaptionPasteSheet: View {
     @State private var text = ""
     @State private var error: String?
     @FocusState private var editing: Bool
-    let request: CaptionPasteRequest
+    let request: CaptionImportRequest
     let commit: (String) throws -> Void
 
     var body: some View {
@@ -248,8 +248,8 @@ struct YouTubeStudyView: View {
     @State private var linkError: String?
     @State private var storageFailed = false
     @State private var picking = false
-    @State private var target = false
-    @State private var pasteRequest: CaptionPasteRequest?
+    @State private var fileRequest: CaptionImportRequest?
+    @State private var pasteRequest: CaptionImportRequest?
     @State private var selection: Cue?
     @State private var loop: Cue?
     @State private var savedOnly = false
@@ -321,23 +321,28 @@ struct YouTubeStudyView: View {
             .navigationTitle("YouTube • LinguaFlow").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Đóng") { flushPosition(); player.pause(); dismiss() }
+                    Button("Đóng") { fileRequest = nil; flushPosition(); player.pause(); dismiss() }
                 }
                 if activeID != nil {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("Link khác") { flushPosition(); player.pause(); activeID = nil; selection = nil; loop = nil; savedOnly = false }
+                        Button("Link khác") { fileRequest = nil; flushPosition(); player.pause(); activeID = nil; selection = nil; loop = nil; savedOnly = false }
                     }
                 }
             }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.item]) { result in
+                guard let request = fileRequest else { return }
+                fileRequest = nil
+                // The document picker returns asynchronously. Never attach a
+                // file to whichever video happens to be active on its return.
+                guard activeID == request.videoID else { return }
                 do {
                     let url = try result.get()
                     let access = url.startAccessingSecurityScopedResource()
                     defer { if access { url.stopAccessingSecurityScopedResource() } }
-                    let cues = try CaptionParser.readFile(url)
-                    guard var next = lesson else { return }
-                    try next.attach(cues, vietnamese: target, duration: currentSample?.duration)
-                    try save(next)
+                    var next = shelf
+                    try next.attachCaptionFile(videoID: request.videoID, url: url,
+                                               target: request.target, duration: currentSample?.duration)
+                    try persist(next)
                 } catch { self.error = error.localizedDescription }
             }
             .sheet(item: $pasteRequest) { request in
@@ -412,6 +417,7 @@ struct YouTubeStudyView: View {
         try persist(next)
         linkFocused = false
         linkError = nil
+        fileRequest = nil
         activeID = id
         selection = nil
         loop = nil
@@ -489,12 +495,12 @@ struct YouTubeStudyView: View {
                     if lesson.english.isEmpty {
                         Text("Chưa có phụ đề tiếng Anh. Thêm tệp phụ đề có quyền sử dụng để bắt đầu học.")
                             .font(.footnote).foregroundStyle(.secondary)
-                        Button("Thêm phụ đề Anh (SRT/VTT)") { player.pause(); target = false; picking = true }
+                        Button("Thêm phụ đề Anh (SRT/VTT)") { player.pause(); fileRequest = CaptionImportRequest(videoID: lesson.videoID, target: false); picking = true }
                             .buttonStyle(.bordered).frame(minHeight: 44)
                             .accessibilityIdentifier("youtube-add-english")
                         Button("Dán nội dung phụ đề Anh") {
                             player.pause()
-                            pasteRequest = CaptionPasteRequest(videoID: lesson.videoID, target: false)
+                            pasteRequest = CaptionImportRequest(videoID: lesson.videoID, target: false)
                         }.buttonStyle(.bordered).frame(minHeight: 44)
                             .accessibilityIdentifier("youtube-paste-english")
                     } else if lesson.vietnamese.isEmpty {
@@ -508,11 +514,11 @@ struct YouTubeStudyView: View {
                         } else {
                             Text("Chưa có bản dịch Việt.").font(.footnote)
                         }
-                        Button("Thêm phụ đề Việt cùng mốc") { player.pause(); target = true; picking = true }
+                        Button("Thêm phụ đề Việt cùng mốc") { player.pause(); fileRequest = CaptionImportRequest(videoID: lesson.videoID, target: true); picking = true }
                             .buttonStyle(.bordered).frame(minHeight: 44)
                         Button("Dán nội dung phụ đề Việt") {
                             player.pause()
-                            pasteRequest = CaptionPasteRequest(videoID: lesson.videoID, target: true)
+                            pasteRequest = CaptionImportRequest(videoID: lesson.videoID, target: true)
                         }.buttonStyle(.bordered).frame(minHeight: 44)
                             .accessibilityIdentifier("youtube-paste-vietnamese")
                     } else if lesson.translationSource == "apple-device" {

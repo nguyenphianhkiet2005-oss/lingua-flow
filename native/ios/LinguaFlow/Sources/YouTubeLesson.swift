@@ -137,6 +137,14 @@ struct YouTubeShelf: Codable {
         try next.attach(cues, vietnamese: target, duration: duration)
         lessons[videoID] = next
     }
+    // A Files callback carries the original video and track. Reject a stale
+    // request before even opening the document; never overwrite another lesson.
+    mutating func attachCaptionFile(videoID: String, url: URL, target: Bool, duration: Double?) throws {
+        guard currentID == videoID, var next = lessons[videoID] else { throw ImportError.staleTranslation }
+        let cues = try CaptionParser.readFile(url)
+        try next.attach(cues, vietnamese: target, duration: duration)
+        lessons[videoID] = next
+    }
     // Apply against the latest shelf, never against a snapshot taken before translation.
     // This preserves recently saved cues/position and rejects stale or manual-caption races.
     mutating func applyDeviceTranslation(videoID: String, source: [Cue], responses: [(String, String)]) throws {

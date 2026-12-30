@@ -138,6 +138,40 @@ do {
 precondition(pastedShelf.current == pastedReload.current)
 print("Explicit SRT/VTT pasted captions: invalid and oversized rejection, aligned attachment, stale request and durable restore passed")
 
+// Actual temp documents, no picker bypass in the app. Delayed callback from A
+// after opening B must neither read an invalid URL nor attach subtitles to B.
+let fileEN = captionFolder.appendingPathComponent("source.srt")
+let fileVI = captionFolder.appendingPathComponent("translation.vtt")
+try Data(pasteEN.utf8).write(to: fileEN)
+try Data(pasteVI.utf8).write(to: fileVI)
+var fileShelf = YouTubeShelf()
+try fileShelf.open(ytID)
+try fileShelf.attachCaptionFile(videoID: ytID, url: fileEN, target: false, duration: 8)
+var fileProgress = fileShelf.current!
+fileProgress.position = 2
+fileProgress.saved.insert("0")
+fileShelf.lessons[ytID] = fileProgress
+try fileShelf.open(separate.videoID)
+let beforeOther = fileShelf.current!
+for delayed in [fileVI, URL(string: "https://example.invalid/captions.vtt")!] {
+    do {
+        try fileShelf.attachCaptionFile(videoID: ytID, url: delayed, target: true, duration: 8)
+        fatalError("Attached a delayed Files result to inactive lesson")
+    } catch ImportError.staleTranslation {}
+}
+precondition(fileShelf.current == beforeOther && fileShelf.lessons[ytID] == fileProgress)
+try fileShelf.open(ytID)
+try fileShelf.attachCaptionFile(videoID: ytID, url: fileVI, target: true, duration: 8)
+let fileReload = try JSONDecoder().decode(YouTubeShelf.self, from: JSONEncoder().encode(fileShelf))
+precondition(fileReload.current?.translationText(for: fileProgress.english[0]) == "Đừng đặt lại cảm biến trước 7 giờ 15.")
+precondition(fileReload.current?.position == 2 && fileReload.current?.saved == ["0"])
+do {
+    try fileShelf.attachCaptionFile(videoID: ytID, url: fileVI, target: true, duration: 8)
+    fatalError("Overwrote learner's translation from Files")
+} catch YouTubeImportError.captionsAlreadyExist {}
+precondition(fileShelf.current == fileReload.current)
+print("YouTube Files caption ownership: stale request rejected before read, progress preserved, valid retry and durable reload passed")
+
 // Authorized timed text may be attached before the real iframe reports its
 // duration. Later shorter-video evidence must prevent false synchronized
 // highlights/seek/repeat without erasing text or the learner's saved state.
