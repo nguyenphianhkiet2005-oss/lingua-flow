@@ -243,6 +243,7 @@ def prepare_first_ui(reboot, reinstall):
 # the local learning suite. New class tests default to the local suite.
 SEEDED_CLASS = "NativeLessonUITests/NativeLessonUITests"
 YOUTUBE_TEST = SEEDED_CLASS + "/testYouTubeLinkEntryAndReopenWithoutCaptions"
+YOUTUBE_PASTE_TEST = SEEDED_CLASS + "/testYouTubeAuthoredCaptionPasteAndReviewAfterRelaunch"
 NOTEBOOK_TEST = SEEDED_CLASS + "/testWordNotebookReviewAfterRelaunch"
 
 
@@ -253,29 +254,32 @@ def prebuilt_test_command(base, filters):
 
 def seeded_stage_specs():
     return [
+        ("YouTube authored bilingual paste and durable review UI",
+         ["-only-testing:" + YOUTUBE_PASTE_TEST], 480),
         ("YouTube link recovery and layout UI",
          ["-only-testing:" + YOUTUBE_TEST], 480),
         ("seeded keyboard and word notebook UI",
          ["-only-testing:" + NOTEBOOK_TEST], 480),
         ("seeded local learning UI",
          ["-only-testing:" + SEEDED_CLASS, "-skip-testing:" + YOUTUBE_TEST,
-          "-skip-testing:" + NOTEBOOK_TEST], 720),
+          "-skip-testing:" + YOUTUBE_PASTE_TEST, "-skip-testing:" + NOTEBOOK_TEST], 720),
     ]
 
 
 def functional_stage_plan(preflight, host, files_import, starter, screenshots, consent, seeded):
     """Prioritize changed features without omitting any mandatory stage."""
-    youtube_stage, notebook_stage, local_stage = [
+    youtube_paste_stage, youtube_stage, notebook_stage, local_stage = [
         (name, lambda filters=filters, timeout=timeout: seeded(filters, timeout))
         for name, filters, timeout in seeded_stage_specs()
     ]
     return [
         ("simulator install preflight", preflight),
         ("host", host),
-        youtube_stage,
+        youtube_paste_stage,
         notebook_stage,
         ("actual Files document import UI", files_import),
         local_stage,
+        youtube_stage,
         ("fresh offline starter UI", starter),
         ("starter screenshot export", screenshots),
         ("normal speech consent UI", consent),
@@ -900,24 +904,27 @@ class StageTests(unittest.TestCase):
             recover_device(lambda: "Booted", fail)
 
     def test_seeded_stages_cover_local_and_youtube_without_duplicate(self):
-        youtube, notebook, local = seeded_stage_specs()
+        paste, youtube, notebook, local = seeded_stage_specs()
         self.assertEqual(local[1], ["-only-testing:" + SEEDED_CLASS,
                                     "-skip-testing:" + YOUTUBE_TEST,
+                                    "-skip-testing:" + YOUTUBE_PASTE_TEST,
                                     "-skip-testing:" + NOTEBOOK_TEST])
+        self.assertEqual(paste[1], ["-only-testing:" + YOUTUBE_PASTE_TEST])
         self.assertEqual(youtube[1], ["-only-testing:" + YOUTUBE_TEST])
         self.assertEqual(notebook[1], ["-only-testing:" + NOTEBOOK_TEST])
-        self.assertEqual((youtube[2], notebook[2], local[2]), (480, 480, 720))
+        self.assertEqual((paste[2], youtube[2], notebook[2], local[2]), (480, 480, 480, 720))
         # A failed priority stage must leave the gate red even when both
         # independent stages succeed. Never retry the learner assertion.
         events = []
         def fail():
-            raise subprocess.TimeoutExpired(["youtube"], youtube[2])
+            raise subprocess.TimeoutExpired(["paste"], paste[2])
         failures = run_stages([
-            (youtube[0], fail), (notebook[0], lambda: events.append("notebook")),
+            (paste[0], fail), (notebook[0], lambda: events.append("notebook")),
             (local[0], lambda: events.append("local")),
+            (youtube[0], lambda: events.append("layout")),
         ], lambda: events.append("recovery"), lambda _: None)
-        self.assertEqual(failures, [youtube[0]])
-        self.assertEqual(events, ["recovery", "notebook", "local"])
+        self.assertEqual(failures, [paste[0]])
+        self.assertEqual(events, ["recovery", "notebook", "local", "layout"])
 
     def test_functional_stage_plan_prioritizes_new_regressions_and_keeps_all_gates(self):
         calls = []
@@ -929,17 +936,18 @@ class StageTests(unittest.TestCase):
                                      lambda filters, timeout: calls.append((filters, timeout)))
         self.assertEqual([name for name, _ in plan], [
             "simulator install preflight", "host",
-            "YouTube link recovery and layout UI", "seeded keyboard and word notebook UI",
+            "YouTube authored bilingual paste and durable review UI", "seeded keyboard and word notebook UI",
             "actual Files document import UI", "seeded local learning UI",
-            "fresh offline starter UI", "starter screenshot export", "normal speech consent UI",
+            "YouTube link recovery and layout UI", "fresh offline starter UI",
+            "starter screenshot export", "normal speech consent UI",
         ])
         self.assertEqual(run_stages(plan, lambda: self.fail("no recovery"), lambda _: None), [])
         self.assertEqual(calls, ["preflight", "host",
-            (["-only-testing:" + YOUTUBE_TEST], 480),
+            (["-only-testing:" + YOUTUBE_PASTE_TEST], 480),
             (["-only-testing:" + NOTEBOOK_TEST], 480),
             "Files", (["-only-testing:" + SEEDED_CLASS, "-skip-testing:" + YOUTUBE_TEST,
-                       "-skip-testing:" + NOTEBOOK_TEST], 720),
-            "starter", "export", "consent"])
+                       "-skip-testing:" + YOUTUBE_PASTE_TEST, "-skip-testing:" + NOTEBOOK_TEST], 720),
+            (["-only-testing:" + YOUTUBE_TEST], 480), "starter", "export", "consent"])
 
     def test_success_does_not_recover(self):
         events = []

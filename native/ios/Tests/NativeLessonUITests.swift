@@ -179,6 +179,34 @@ final class NativeLessonUITests: XCTestCase {
         }
         print("NATIVE_YOUTUBE_LINK_FLOW playlist rejected; lesson reopened source-empty; adaptive layout checked; live playback not asserted")
 
+    }
+
+    // Independent fresh-simulator stage: prioritize learner-entered bilingual
+    // captions and durable review before the slower rotation/layout scenario.
+    // No network caption access, fake media clock, or seeded YouTube shelf.
+    @MainActor
+    func testYouTubeAuthoredCaptionPasteAndReviewAfterRelaunch() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        let library = app.buttons["Thư viện"]
+        if library.waitForExistence(timeout: 5) { library.tap() }
+        let link = app.buttons["Học bằng link YouTube"]
+        XCTAssertTrue(link.waitForExistence(timeout: 10))
+        link.tap()
+        let input = app.textFields["youtube-link-input"]
+        XCTAssertTrue(input.waitForExistence(timeout: 10))
+        input.tap()
+        let destination = "https://youtu.be/M7lc1UVf-VE"
+        input.typeText(destination)
+        XCTAssertEqual(input.value as? String, destination)
+        app.buttons["youtube-open-link"].tap()
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        let captionScroll = app.scrollViews["youtube-transcript"]
+        XCTAssertTrue(captionScroll.waitForExistence(timeout: 15))
+        let saved = app.buttons["youtube-reopen-M7lc1UVf-VE"]
+
         // Test-only authored text: deliberately not represented as captions of the
         // remote video. This exercises the learner-input and persistence UI, not
         // live playback, remote caption rights, or machine translation.
