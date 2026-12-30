@@ -441,6 +441,18 @@ struct YouTubeStudyView: View {
         }
     }
 
+    // A learner who already opened the video can leave a slow player without
+    // abandoning the same lesson or losing the last sampled position.
+    private func prepareCurrentCaptions() {
+        guard mode.usesPlayer, lesson != nil else { return }
+        flushPosition()
+        player.closePlayer()
+        loop = nil
+        selection = nil
+        savedOnly = false
+        mode = .prepareCaptions
+    }
+
     func flushPosition() {
         guard mode.usesPlayer, var next = lesson, let value = player.sample, value.videoID == next.videoID,
               [0, 1, 2].contains(value.state) else { return }
@@ -603,6 +615,11 @@ struct YouTubeStudyView: View {
                     } else if lesson.translationSource == "apple-device" {
                         Text("Dịch tự động trên thiết bị — hãy đối chiếu với câu gốc.")
                             .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    if mode.usesPlayer && (lesson.english.isEmpty || lesson.vietnamese.isEmpty) {
+                        Button("Chuẩn bị phụ đề không tải video") { prepareCurrentCaptions() }
+                            .buttonStyle(.bordered).frame(minHeight: 44)
+                            .accessibilityIdentifier("youtube-prepare-current")
                     }
                     if !lesson.english.isEmpty {
                         if let duration = currentSample?.duration,

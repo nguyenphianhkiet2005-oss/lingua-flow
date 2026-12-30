@@ -177,7 +177,18 @@ final class NativeLessonUITests: XCTestCase {
             XCTAssertTrue(captionButton.isHittable)
             XCUIDevice.shared.orientation = .portrait
         }
-        print("NATIVE_YOUTUBE_LINK_FLOW playlist rejected; lesson reopened source-empty; adaptive layout checked; live playback not asserted")
+        // A learner who already tried the normal player can switch into
+        // caption preparation without leaving or creating another lesson.
+        let prepareCurrent = app.buttons["youtube-prepare-current"]
+        XCTAssertTrue(prepareCurrent.waitForExistence(timeout: 10))
+        if !prepareCurrent.isHittable { captionScroll.swipeUp() }
+        XCTAssertTrue(prepareCurrent.isHittable)
+        prepareCurrent.tap()
+        XCTAssertTrue(app.staticTexts["youtube-prepare-title"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.webViews.firstMatch.exists, "Current player must be detached in caption preparation")
+        XCTAssertTrue(captionButton.exists)
+        XCTAssertTrue(app.buttons["youtube-resume-player"].exists)
+        print("NATIVE_YOUTUBE_LINK_FLOW playlist rejected; lesson reopened source-empty; adaptive layout and in-place preparation checked; live playback not asserted")
 
     }
 

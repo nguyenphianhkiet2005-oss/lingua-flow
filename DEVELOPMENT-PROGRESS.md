@@ -1,5 +1,11 @@
 # LinguaFlow development progress
 
+### Native iPhone authored-caption milestone — 2026-12-30 Eastern
+
+- Exact ba4fd744 run 52833174530 terminal: iPhone unsigned build/device bundle and all 11 hosted tests PASS; direct YouTube authored UI PASS (invalid draft, EN/VI inputs, direct bookmark, relaunch saved offline and ordinary reopen verified), plus notebook, actual Files, touch/reopen, correction/relaunch, link/layout, fresh starter and screenshots. Speech consent UI PASS but actual recognition provider error kAFAssistantErrorDomain 1107; no successful ASR. iPad matrix incomplete as below; listing skipped. These are simulator results with learner-authored text, not live YouTube playback or remote automatic captions. Retain this exact successful evidence.
+- Complete optional caption preparation route: if learner has already opened a video and captions are incomplete, provide an in-place disconnect/prepare action, flush valid position first, close player, retain same shelf and return to real caption actions; explicitly reopen video when ready. Test in normal link/layout stage after geometry assertions, plus the separate preparation-first authored paste gate. Exact new CI pending, previous terminal before push. No signing, Apple submission or full mobile acceptance claimed.
+
+
 ## Prepare permitted captions independently of remote player — 2026-12-30 Eastern
 
 - Exact ba4fd744 [52833174530](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52833174530): portable PASS (including new guarded bookmark regression); iPad unsigned builds/11 hosted, notebook, touch/reopen and translation correction/relaunch PASS. Authored UI reached transcript and opened paste sheet, then repeated 60-second AX app-animation waits stopped it before entering text. Files picker failed to dismiss within 90s; link layout ran out of job budget. iPhone still active at checkpoint. No complete live flow.
