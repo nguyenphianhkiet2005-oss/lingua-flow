@@ -267,7 +267,23 @@ final class NativeLessonUITests: XCTestCase {
         XCTAssertTrue(field.exists, "Clearing the draft must not dismiss the editor")
         XCTAssertFalse(submit.isEnabled, "Clearing a rejected draft must disable Save")
         XCTAssertFalse(app.staticTexts["youtube-caption-paste-error"].exists, "Clear must remove stale validation")
-        enter("1\n00:00:01,000 --> 00:00:03,000\nThe video is for Anna.", stage: "english")
+        // The disposable simulator clipboard contains the authored SRT.
+        // Require the actual system-mediated paste gesture, not a test-only
+        // callback, and verify exact content before committing it.
+        let clipboard = app.buttons["youtube-caption-paste-clipboard"]
+        XCTAssertTrue(clipboard.waitForExistence(timeout: 10))
+        XCTAssertTrue(clipboard.isHittable)
+        clipboard.tap()
+        let expectedEnglish = "1\n00:00:01,000 --> 00:00:03,000\nThe video is for Anna."
+        let pastedEnglish = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            (field.value as? String) == expectedEnglish
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [pastedEnglish], timeout: 15), .completed,
+                       "System Paste must insert the authored clipboard SRT")
+        XCTAssertFalse(clipboard.isEnabled, "Paste must not replace a nonempty draft")
+        XCTAssertTrue(submit.isHittable && submit.isEnabled)
+        print("NATIVE_YOUTUBE_PASTE_STAGE english clipboard verified")
+        submit.tap()
         XCTAssertTrue(pasteVI.waitForExistence(timeout: 15), "Source-only state should offer an explicit translation path")
         reveal(pasteVI)
         pasteVI.tap()

@@ -211,6 +211,20 @@ private struct CaptionPasteSheet: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Dán nội dung SRT/VTT có mốc thời gian mà bạn được phép sử dụng.")
                     .font(.callout)
+                // Use a system-mediated, user-initiated paste instead of
+                // reading the clipboard automatically. Never replace an
+                // existing learner draft without their explicit clear/edit.
+                PasteButton(payloadType: String.self) { values in
+                    guard text.isEmpty, let value = values.first, !value.isEmpty else { return }
+                    text = value
+                    error = nil
+                    editing = false
+                }
+                .labelStyle(.titleAndIcon)
+                .frame(minHeight: 44)
+                .disabled(!text.isEmpty)
+                .accessibilityLabel("Dán phụ đề từ bộ nhớ tạm")
+                .accessibilityIdentifier("youtube-caption-paste-clipboard")
                 TextEditor(text: $text)
                     .focused($editing)
                     .font(.body)

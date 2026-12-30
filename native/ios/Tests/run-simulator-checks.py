@@ -446,6 +446,12 @@ def main(listing=False):
         run("python3", "native/ios/Tests/seed-ui-lesson.py", udid)
         sim("ui", "appearance", appearance)
         print("NATIVE_UI_APPEARANCE", family, appearance, flush=True)
+        if filters == ["-only-testing:" + YOUTUBE_PASTE_TEST]:
+            # Authored QA text only, on the disposable simulator. The app
+            # must still receive it through an actual visible PasteButton tap.
+            subprocess.run(["xcrun", "simctl", "pbcopy", udid],
+                           input="1\n00:00:01,000 --> 00:00:03,000\nThe video is for Anna.",
+                           text=True, check=True, timeout=budget.timeout(30))
         try:
             test_command(prebuilt_test_command(command, filters), timeout)
         finally:

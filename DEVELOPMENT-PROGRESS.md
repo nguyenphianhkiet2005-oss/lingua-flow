@@ -1,5 +1,10 @@
 # LinguaFlow development progress
 
+### System clipboard import and iPad authored gate — 2026-12-30 Eastern
+
+- Exact 4d8fc466 [52852781020](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52852781020): portable PASS; iPad unsigned device/simulator builds, 11 hosted tests, notebook, Files, local learning, link/layout (including disconnect/prepare), starter, screenshots and speech consent PASS. Authored paste stage timed out at 480s: invalid input, English and Vietnamese actual typed values and bilingual cue confirmed, then `Lưu câu` tap stalled before post-save/relaunch assertions. Not a durability pass. iPhone still active at checkpoint; do not overlap runs.
+- Add explicit system PasteButton for permitted timed captions (no automatic clipboard reads; disabled for existing drafts), retaining manual edits and validation. Test the actual system paste gesture using original QA SRT on a disposable simulator, followed by the existing Vietnamese keyboard entry, save, relaunch, offline and ordinary review assertions. Local runner self-tests 40/40 and mock player bridge passed; no local Xcode, exact candidate Swift build and simulator results pending. No live authorized YouTube acquisition, ASR success, physical-device, signed archive, upload or Apple review claim.
+
 ### Native iPhone authored-caption milestone — 2026-12-30 Eastern
 
 - Exact ba4fd744 run 52833174530 terminal: iPhone unsigned build/device bundle and all 11 hosted tests PASS; direct YouTube authored UI PASS (invalid draft, EN/VI inputs, direct bookmark, relaunch saved offline and ordinary reopen verified), plus notebook, actual Files, touch/reopen, correction/relaunch, link/layout, fresh starter and screenshots. Speech consent UI PASS but actual recognition provider error kAFAssistantErrorDomain 1107; no successful ASR. iPad matrix incomplete as below; listing skipped. These are simulator results with learner-authored text, not live YouTube playback or remote automatic captions. Retain this exact successful evidence.
