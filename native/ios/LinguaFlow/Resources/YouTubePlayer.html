@@ -59,7 +59,7 @@ function onYouTubeIframeAPIReady() {
         }
       },
       onPlaybackRateChange() {
-        if (!terminal && !suspended && playerReady && videoID() === expectedVideo && lastSampleStatus === "time") publishRateInfo();
+        if (playerReady) sample();
       },
       onError(e) { failPlayer({event:"error", code:e.data}); },
       onAutoplayBlocked() { if (!terminal) send({event:"autoplayBlocked"}); }
@@ -94,19 +94,22 @@ function invalidateSample(event) {
   send({event});
 }
 function sample() {
-  if (terminal || suspended || !player || !player.getPlayerState) return;
+  if (terminal || suspended || !playerReady) return false;
+  if (!player || !player.getPlayerState) {
+    invalidateSample("sampleUnavailable"); return false;
+  }
   const video = videoID();
   if (video && video !== expectedVideo) {
-    invalidateSample("differentVideo"); return;
+    invalidateSample("differentVideo"); return false;
   }
   if (video !== expectedVideo) {
-    invalidateSample("sampleUnavailable"); return;
+    invalidateSample("sampleUnavailable"); return false;
   }
   try {
     const time = player.getCurrentTime(), duration = player.getDuration(), state = player.getPlayerState();
     if (!Number.isFinite(time) || !Number.isFinite(duration) || duration <= 0 ||
         time < 0 || time > duration + 1 || ![-1, 0, 1, 2, 3, 5].includes(state)) {
-      invalidateSample("sampleUnavailable"); return;
+      invalidateSample("sampleUnavailable"); return false;
     }
     // Report only confirmed rates, even if playback time is stationary.
     publishRateInfo();
@@ -114,14 +117,16 @@ function sample() {
     // while the iframe is stationary (especially during caption editing).
     // A gap or state/duration/position transition must always publish.
     if (lastSampleStatus === "time" && lastTime === time &&
-        lastDuration === duration && lastState === state) return;
+        lastDuration === duration && lastState === state) return true;
     lastSampleStatus = "time";
     lastTime = time;
     lastDuration = duration;
     lastState = state;
     send({event:"time", time, duration, state});
+    return true;
   } catch (_) {
     invalidateSample("sampleUnavailable");
+    return false;
   }
 }
 // The native view checks its latest sample before enabling a cue action,
@@ -155,7 +160,9 @@ function studyRepeat(seconds, cueEnd) {
 }
 function studyPause() { if (player?.pauseVideo) player.pauseVideo(); }
 function studyRate(rate) {
-  if (terminal || suspended || !playerReady || videoID() !== expectedVideo) return;
+  // Revalidate the live clock, not just the cached native menu. This also
+  // invalidates old captions/rate choices immediately on a playback gap.
+  if (!sample()) return;
   if (!readRateInfo().rates.includes(rate)) { publishRateInfo(); return; }
   try { player.setPlaybackRate(rate); } catch (_) { publishRateInfo(); }
   // A request is not confirmation. Report actual rate from event/sample.

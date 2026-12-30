@@ -110,6 +110,20 @@ reportedRate = 1;
 availableRates = [1,1.25];
 timer();
 assert.deepEqual(rateEvents().at(-1), {event:"rateInfo", rates:[1,1.25], current:1, videoID:"M7lc1UVf-VE"});
+// A rate tap may be queued just before the iframe loses its clock; no
+// command or new speed metadata may masquerade as valid during that gap.
+const beforeRateGap = calls.length;
+reportedDuration = 0;
+context.studyRate(1.25);
+assert.equal(calls.length, beforeRateGap, "queued rate tap must not act on a missing clock");
+assert.equal(events.at(-1).event, "sampleUnavailable");
+const gapEventCount = events.length;
+config.events.onPlaybackRateChange({data:1.25});
+assert.equal(events.length, gapEventCount, "late rate callback cannot republish clock-invalid data");
+reportedDuration = 60;
+timer();
+assert.equal(events.at(-1).event, "time");
+assert.deepEqual(rateEvents().at(-1), {event:"rateInfo", rates:[1,1.25], current:1, videoID:"M7lc1UVf-VE"});
 // A native clock sample can go stale between a tap and WebKit execution.
 // The current duration must cover the entire requested cue, not only its start.
 const beforeRace = calls.length;
