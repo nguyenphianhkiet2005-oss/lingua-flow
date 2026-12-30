@@ -270,6 +270,22 @@ final class NativeLessonUITests: XCTestCase {
         if library.waitForExistence(timeout: 5) { library.tap() }
         XCTAssertTrue(link.waitForExistence(timeout: 10))
         link.tap()
+        // Prove durable learner text without depending on a remote player
+        // initialization. Then separately preserve the original video reopen
+        // and saved-review assertions as a mandatory part of this test.
+        let offline = app.buttons["youtube-offline-review-M7lc1UVf-VE"]
+        XCTAssertTrue(offline.waitForExistence(timeout: 10))
+        offline.tap()
+        XCTAssertTrue(app.staticTexts["youtube-offline-review-title"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["youtube-resume-player"].exists)
+        let offlineFilter = app.switches["youtube-saved-only"]
+        XCTAssertTrue(offlineFilter.waitForExistence(timeout: 10))
+        XCTAssertEqual(offlineFilter.value as? String, "1")
+        XCTAssertTrue(cue.waitForExistence(timeout: 10))
+        XCTAssertTrue(cue.label.contains("The video is for Anna."))
+        XCTAssertTrue(cue.label.contains("Video cho Anna."))
+        print("NATIVE_YOUTUBE_PASTE_STAGE durable offline cue verified after relaunch")
+        app.buttons["Link khác"].tap()
         XCTAssertTrue(saved.waitForExistence(timeout: 10))
         saved.tap()
         let savedOnly = app.switches["youtube-saved-only"]

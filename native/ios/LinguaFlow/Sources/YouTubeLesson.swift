@@ -82,6 +82,12 @@ struct YouTubeLesson: Codable, Equatable, EditableTranslations, WordNotebook {
     var position: Double = 0
     var saved: Set<String> = []
     var watchURL: URL? { URL(string: "https://www.youtube.com/watch?v=" + videoID) }
+    // Existing shelves can contain empty/source-only lessons. Display offline
+    // review only for actual saved cues or notes tied to a retained cue.
+    var hasSavedReview: Bool {
+        let ids = Set(english.map(\.id))
+        return !saved.isDisjoint(with: ids) || (wordNotes ?? []).contains { ids.contains($0.cueID) }
+    }
 
     mutating func attach(_ cues: [Cue], vietnamese target: Bool, duration: Double?) throws {
         guard !cues.isEmpty else { throw ImportError.invalidCaption }

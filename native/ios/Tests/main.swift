@@ -131,6 +131,11 @@ let pastedReload = try JSONDecoder().decode(YouTubeShelf.self, from: JSONEncoder
 precondition(pastedReload.current?.active(at: 2)?.text == "Do not reset the sensor before 7:15.")
 precondition(pastedReload.current?.translationText(for: withProgress.english[0]) == "Đừng đặt lại cảm biến trước 7 giờ 15.")
 precondition(pastedReload.current?.position == 2 && pastedReload.current?.saved == ["0"])
+precondition(pastedReload.current?.hasSavedReview == true)
+precondition(!beforePaste.hasSavedReview && !englishOnly.hasSavedReview)
+var orphanReview = englishOnly
+orphanReview.saved = ["missing-cue"]
+precondition(!orphanReview.hasSavedReview)
 do {
     try pastedShelf.attachPastedCaption(videoID: ytID, text: pasteVI, target: true, duration: 8)
     fatalError("Overwrote pasted translation track")
@@ -350,6 +355,11 @@ try editShelf.setWordNote(videoID: ytID, cue: en[0], term: "router", expected: n
 let wordsShelfReload = try JSONDecoder().decode(YouTubeShelf.self, from: JSONEncoder().encode(editShelf))
 precondition(wordsShelfReload.current?.wordNotes?.first?.term == "router")
 precondition(wordsShelfReload.current?.wordNotes?.first?.meaning == "")
+var notesOnlyReview = wordsShelfReload.current!
+notesOnlyReview.saved = []
+precondition(notesOnlyReview.hasSavedReview, "A saved word must be reviewable without a saved sentence")
+notesOnlyReview.english = []
+precondition(!notesOnlyReview.hasSavedReview, "Orphan notes cannot create an empty review route")
 precondition(wordsShelfReload.current?.translationText(for: en[1]) == editReload.current?.translationText(for: en[1]))
 try editShelf.open(separate.videoID)
 do {
