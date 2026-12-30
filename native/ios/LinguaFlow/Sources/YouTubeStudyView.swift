@@ -277,7 +277,7 @@ struct YouTubeStudyView: View {
     @State private var selection: Cue?
     @State private var loop: Cue?
     @State private var savedOnly = false
-    @State private var reviewOnly = false
+    @State private var mode = YouTubeStudyMode.playback
     @State private var playerAttempt = 0
     private var record: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -285,7 +285,7 @@ struct YouTubeStudyView: View {
     }
     private var lesson: YouTubeLesson? { activeID.flatMap { shelf.lessons[$0] } }
     private var currentSample: YouTubePlayerController.Sample? {
-        guard !reviewOnly, player.ready, let sample = player.sample, sample.videoID == activeID else { return nil }
+        guard mode.usesPlayer, player.ready, let sample = player.sample, sample.videoID == activeID else { return nil }
         return sample
     }
     var body: some View {
@@ -293,14 +293,20 @@ struct YouTubeStudyView: View {
             GeometryReader { geometry in
                 if let lesson {
                     let layout = YouTubeStudyLayout(width: Double(geometry.size.width), height: Double(geometry.size.height))
-                    if reviewOnly {
-                        // No WKWebView is constructed until the learner explicitly
-                        // chooses to resume the video. Saved text is local data.
+                    if !mode.usesPlayer {
+                        // Local caption preparation and saved review do not
+                        // construct a WKWebView or need a remote player clock.
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Ôn tập ngoại tuyến").font(.headline)
-                                .accessibilityIdentifier("youtube-offline-review-title")
-                            Text("Đọc câu và từ đã lưu mà không kết nối YouTube.").font(.footnote)
-                            Button("Tiếp tục phát video") { reviewOnly = false }
+                            if mode == .savedReview {
+                                Text("Ôn tập ngoại tuyến").font(.headline)
+                                    .accessibilityIdentifier("youtube-offline-review-title")
+                                Text("Đọc câu và từ đã lưu mà không kết nối YouTube.").font(.footnote)
+                            } else {
+                                Text("Chuẩn bị phụ đề").font(.headline)
+                                    .accessibilityIdentifier("youtube-prepare-title")
+                                Text("Thêm phụ đề được phép trước khi kết nối YouTube. Mốc phát sẽ được kiểm tra khi mở video.").font(.footnote)
+                            }
+                            Button(mode == .savedReview ? "Tiếp tục phát video" : "Mở video") { mode = .playback }
                                 .buttonStyle(.bordered).frame(minHeight: 44)
                                 .accessibilityIdentifier("youtube-resume-player")
                             captions(lesson).layoutPriority(1)
@@ -346,14 +352,24 @@ struct YouTubeStudyView: View {
                             Button("Mở video") { openInput() }
                                 .buttonStyle(.borderedProminent).disabled(storageFailed).frame(minHeight: 44)
                                 .accessibilityIdentifier("youtube-open-link")
+                            Button("Chuẩn bị phụ đề trước") { openInput(mode: .prepareCaptions) }
+                                .buttonStyle(.bordered).disabled(storageFailed).frame(minHeight: 44)
+                                .accessibilityIdentifier("youtube-prepare-link")
                             ForEach(shelf.lessons.keys.sorted(), id: \.self) { id in
                                 VStack(alignment: .leading, spacing: 4) {
                                     Button("Tiếp tục video " + id) { do { try open(id) } catch { self.error = error.localizedDescription } }
                                         .disabled(storageFailed).frame(minHeight: 44)
                                         .accessibilityIdentifier("youtube-reopen-" + id)
+                                    if let item = shelf.lessons[id], item.english.isEmpty || item.vietnamese.isEmpty {
+                                        Button("Chuẩn bị phụ đề") {
+                                            do { try open(id, mode: .prepareCaptions) }
+                                            catch { self.error = error.localizedDescription }
+                                        }.disabled(storageFailed).frame(minHeight: 44)
+                                            .accessibilityIdentifier("youtube-prepare-" + id)
+                                    }
                                     if shelf.lessons[id]?.hasSavedReview == true {
                                         Button("Ôn câu và từ đã lưu") {
-                                            do { try open(id, offlineReview: true) }
+                                            do { try open(id, mode: .savedReview) }
                                             catch { self.error = error.localizedDescription }
                                         }.disabled(storageFailed).frame(minHeight: 44)
                                             .accessibilityIdentifier("youtube-offline-review-" + id)
@@ -371,7 +387,7 @@ struct YouTubeStudyView: View {
                 }
                 if activeID != nil {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("Link khác") { fileRequest = nil; flushPosition(); player.closePlayer(); activeID = nil; selection = nil; loop = nil; savedOnly = false; reviewOnly = false }
+                        Button("Link khác") { fileRequest = nil; flushPosition(); player.closePlayer(); activeID = nil; selection = nil; loop = nil; savedOnly = false; mode = .playback }
                     }
                 }
             }
@@ -407,7 +423,7 @@ struct YouTubeStudyView: View {
             .onDisappear { player.pause() }
             .onChange(of: phase) { _, value in if value != .active { flushPosition(); player.pause() } }
             .onChange(of: player.sample) { _, value in
-                guard !reviewOnly, let value, var next = lesson, value.videoID == next.videoID, [0, 1, 2].contains(value.state) else { return }
+                guard mode.usesPlayer, let value, var next = lesson, value.videoID == next.videoID, [0, 1, 2].contains(value.state) else { return }
                 if let pendingLoop = loop {
                     if !YouTubeLesson.canPlay(pendingLoop, duration: value.duration) {
                         loop = nil
@@ -426,7 +442,7 @@ struct YouTubeStudyView: View {
     }
 
     func flushPosition() {
-        guard !reviewOnly, var next = lesson, let value = player.sample, value.videoID == next.videoID,
+        guard mode.usesPlayer, var next = lesson, let value = player.sample, value.videoID == next.videoID,
               [0, 1, 2].contains(value.state) else { return }
         next.position = value.time
         do { try save(next) } catch { self.error = error.localizedDescription }
@@ -445,7 +461,7 @@ struct YouTubeStudyView: View {
         try JSONEncoder().encode(next).write(to: record, options: .atomic)
         shelf = next
     }
-    func openInput() {
+    func openInput(mode: YouTubeStudyMode = .playback) {
         // A rejected link is an editable input error, not a modal interruption.
         // Keep the entered text and its current keyboard focus for correction.
         let id: String
@@ -454,9 +470,9 @@ struct YouTubeStudyView: View {
         linkError = nil
         // Only a valid lesson needs the full player viewport. Other errors
         // (storage and import) retain the existing alert and recovery behavior.
-        do { try open(id) } catch { self.error = error.localizedDescription }
+        do { try open(id, mode: mode) } catch { self.error = error.localizedDescription }
     }
-    func open(_ id: String, offlineReview: Bool = false) throws {
+    func open(_ id: String, mode: YouTubeStudyMode = .playback) throws {
         guard !storageFailed else { throw YouTubeImportError.storageUnavailable }
         var next = shelf
         try next.open(id)
@@ -465,11 +481,11 @@ struct YouTubeStudyView: View {
         linkError = nil
         fileRequest = nil
         player.closePlayer()
-        reviewOnly = offlineReview
+        self.mode = mode
         activeID = id
         selection = nil
         loop = nil
-        savedOnly = offlineReview
+        savedOnly = mode.startsSavedOnly
     }
     func save(_ next: YouTubeLesson) throws {
         var updated = shelf

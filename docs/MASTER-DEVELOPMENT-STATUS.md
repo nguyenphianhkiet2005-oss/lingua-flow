@@ -1,5 +1,11 @@
 # Master Development Status
 
+## Prepare permitted captions independently of remote player — 2026-12-30 Eastern
+
+- Exact ba4fd744 [52833174530](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52833174530): portable PASS (including new guarded bookmark regression); iPad unsigned builds/11 hosted, notebook, touch/reopen and translation correction/relaunch PASS. Authored UI reached transcript and opened paste sheet, then repeated 60-second AX app-animation waits stopped it before entering text. Files picker failed to dismiss within 90s; link layout ran out of job budget. iPhone still active at checkpoint. No complete live flow.
+- Add explicit learner-facing choice to prepare permitted timed captions before connecting to YouTube, available on new link and incomplete shelf items. No WKWebView or clock sampling in preparation mode; real parser, storage, translation and bookmark UI remain the same, with an explicit open-player action and duration validation when real duration becomes available. Normal direct-open and offline saved review remain. The authored UI test exercises this user route with invalid draft, actual paired paste/save/relaunch and offline/ordinary reopen; default link/layout still separately tested. Portable mode regression added. Pending exact Swift/native verification; no existing CI restarted while iPhone is active. No release or live caption acquisition claim.
+
+
 ### Exact native matrix follow-up — 2026-12-30 Eastern
 
 - 37f3f8c run 52812768119 terminal: on iPhone unsigned simulator/device builds, 11 hosted tests, notebook, Files, touch/reopen, translation correction/relaunch, link recovery/layout, fresh starter, screenshot export, and normal speech consent UI passed. Authored paste did not start: XCTest runner timed out loading Accessibility. Speech consent passed the bounded error path; actual recognition ended with kAFAssistantErrorDomain 1107, not a successful transcript. iPad authored paste stopped before save and full matrix failed; no listing promotion. No live YouTube evidence.

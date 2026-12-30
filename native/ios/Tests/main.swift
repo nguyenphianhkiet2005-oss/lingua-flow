@@ -241,6 +241,9 @@ for (width, height) in [(1024.0, 768.0), (1194.0, 834.0), (844.0, 390.0)] {
 }
 precondition(!YouTubeStudyLayout(width: 190, height: 800).canEmbed)
 precondition(!YouTubeStudyLayout(width: 400, height: 180).canEmbed)
+precondition(YouTubeStudyMode.playback.usesPlayer && !YouTubeStudyMode.playback.startsSavedOnly)
+precondition(!YouTubeStudyMode.prepareCaptions.usesPlayer && !YouTubeStudyMode.prepareCaptions.startsSavedOnly)
+precondition(!YouTubeStudyMode.savedReview.usesPlayer && YouTubeStudyMode.savedReview.startsSavedOnly)
 print("YouTube study layout: portrait phone/tablet, wide tablet/phone, minimum embed viewport passed")
 
 // Source-first YouTube translation contract: fresh result, old response, manual

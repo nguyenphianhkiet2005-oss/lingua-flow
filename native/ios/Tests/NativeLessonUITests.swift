@@ -201,7 +201,13 @@ final class NativeLessonUITests: XCTestCase {
         let destination = "https://youtu.be/M7lc1UVf-VE"
         input.typeText(destination)
         XCTAssertEqual(input.value as? String, destination)
-        app.buttons["youtube-open-link"].tap()
+        // This is an explicit learner-facing route, not a test-only flag.
+        // The regular direct-open and native player geometry are still covered
+        // by testYouTubeLinkEntryAndReopenWithoutCaptions.
+        app.buttons["youtube-prepare-link"].tap()
+        XCTAssertTrue(app.staticTexts["youtube-prepare-title"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["youtube-resume-player"].exists)
+        XCTAssertFalse(app.webViews.firstMatch.exists, "Preparing captions must not load remote playback")
         // The transcript and its reachable paste action are the positive proof
         // of successful navigation. A global Alert query took 49 seconds on
         // run 52711253936 before reaching the editor; its cause has not been established.
@@ -289,6 +295,7 @@ final class NativeLessonUITests: XCTestCase {
         app.buttons["Link khác"].tap()
         XCTAssertTrue(saved.waitForExistence(timeout: 10))
         saved.tap()
+        XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 15), "Ordinary reopen must still construct the official player")
         let savedOnly = app.switches["youtube-saved-only"]
         XCTAssertTrue(savedOnly.waitForExistence(timeout: 15))
         reveal(savedOnly)

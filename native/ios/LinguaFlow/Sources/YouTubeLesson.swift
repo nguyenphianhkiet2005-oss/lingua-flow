@@ -3,6 +3,12 @@ import Foundation
 
 // Keep the official embedded player at least 200 × 200 points; switch a
 // portrait tablet to stacked study instead of treating it as a desktop.
+enum YouTubeStudyMode: Equatable {
+    case playback, prepareCaptions, savedReview
+    var usesPlayer: Bool { self == .playback }
+    var startsSavedOnly: Bool { self == .savedReview }
+}
+
 struct YouTubeStudyLayout {
     let sideBySide: Bool
     let playerWidth: Double
