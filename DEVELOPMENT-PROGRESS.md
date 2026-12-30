@@ -1,5 +1,9 @@
 # LinguaFlow development progress
 
+### 2026-12-30 — Native simulator infrastructure checkpoint
+
+Exact `2348fa97`, Actions `52749776063`: portable contracts passed (real temporary-file ownership regression, stale request rejected before read, valid retry and durable reload, mocked bridge lifecycle). iPad unsigned simulator/device builds passed; boot/install took over 15 minutes, then hosted XCTest exhausted 900 seconds without starting a test case. Authored paste stage failed before learner assertions and remaining stages were not run. iPhone remained in progress at checkpoint. Prior `ef039153` iPhone Files UI, hosted, notebook/local/layout passed; authored paste saved a cue but relaunch persistence timed out. Do not infer live YouTube playback/caption acquisition or full release readiness. This follow-up bounds hosted suite to 480 seconds (successful hosted runs finished within four minutes), stops retry sleeps when the overall deadline is exhausted, and retains all required learner gates and failure states. Local orchestration self-test: 38 passed. Exact follow-up macOS matrix still required. Signing/upload/submission/public listing and real-device verification remain unverified; no new spend or release date.
+
 ## Restore official iframe clock after WebKit page suspension (2026-12-30 Eastern)
 
 - Exact ef039153 [52730423480](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52730423480) remains unfinished: iPad CANCELLED after unsigned builds, GitHub log endpoint still returns 404 BlobNotFound and artifact list empty; iPhone UI still active. No duplicate runner. Retain pending Files ownership commit 6953e00f.

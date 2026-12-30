@@ -157,7 +157,8 @@ def device_state(device_list, udid):
     return matches[0]["state"]
 
 
-def query_device_state(udid, check_output=subprocess.check_output, pause=time.sleep):
+def query_device_state(udid, check_output=subprocess.check_output, pause=time.sleep,
+                       budget=None):
     """A read-only CoreSimulator query can stall while SpringBoard warms up.
 
     Retry only the observed subprocess timeout, with a strict total bound.
@@ -166,12 +167,13 @@ def query_device_state(udid, check_output=subprocess.check_output, pause=time.sl
     command = ["xcrun", "simctl", "list", "devices", "available", "-j"]
     for attempt, timeout in enumerate((45, 90, 90), start=1):
         try:
-            output = check_output(command, text=True, timeout=timeout)
+            output = check_output(command, text=True, timeout=budget.timeout(timeout) if budget else timeout)
         except subprocess.TimeoutExpired:
             print(f"NATIVE_SIMULATOR_STATE_QUERY_TIMEOUT {attempt}/3", flush=True)
             if attempt == 3:
                 raise
-            pause(5)
+            # Do not sleep or retry when the overall job budget is exhausted.
+            pause(budget.timeout(5) if budget else 5)
         else:
             return device_state(json.loads(output), udid)
 
@@ -384,10 +386,7 @@ def main(listing=False):
         return run("xcrun", "simctl", args[0], udid, *args[1:], check=check, timeout=timeout)
 
     def read_state():
-        def bounded_output(args, **kwargs):
-            kwargs["timeout"] = budget.timeout(kwargs.get("timeout"))
-            return subprocess.check_output(args, **kwargs)
-        return query_device_state(udid, check_output=bounded_output)
+        return query_device_state(udid, budget=budget)
 
     def boot():
         ensure_booted(read_state, sim)
@@ -412,7 +411,10 @@ def main(listing=False):
         prepare_host_install(boot, lambda: install_test_app(sim, app, recover))
 
     def host():
-        test_command(prebuilt_test_command(command, ["-only-testing:NativeLessonTests"]), 900)
+        # Successful hosted suites finish within four minutes; a 15-minute
+        # launch stall exhausted the shared budget before learner UI gates.
+        # A timeout remains a failure, and independent UI gates still run.
+        test_command(prebuilt_test_command(command, ["-only-testing:NativeLessonTests"]), 480)
 
     def starter():
         fresh()
@@ -853,6 +855,19 @@ class StageTests(unittest.TestCase):
         self.assertEqual(query_device_state("selected", output, waits.append), "Booted")
         self.assertEqual([kwargs["timeout"] for _, kwargs in calls], [45, 90])
         self.assertEqual(waits, [5])
+
+    def test_state_query_stops_at_job_deadline(self):
+        clock = [0]
+        calls, waits = [], []
+        def output(command, **kwargs):
+            calls.append(kwargs["timeout"])
+            clock[0] += kwargs["timeout"]
+            raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+        with self.assertRaises(subprocess.TimeoutExpired):
+            query_device_state("selected", output, waits.append,
+                               budget=SimulatorBudget(deadline=3, now=lambda: clock[0]))
+        self.assertEqual(calls, [3])
+        self.assertEqual(waits, [])
 
     def test_state_query_exhaustion_is_failure(self):
         calls, waits = [], []
