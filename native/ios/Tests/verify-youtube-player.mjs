@@ -11,6 +11,7 @@ const script = html.match(/<script>([\s\S]*?)<\/script>/)[1]
   .replaceAll("__START__", "9");
 const events = [], calls = [];
 let config, changed = false;
+let reportedRate = 1, availableRates = [1, 1.25], rateReadError = false;
 let unknownVideo = false, reportedTime = 10.25, reportedDuration = 60, reportedState = 1, readError = false, readDurationError = false;
 const player = {
   getVideoUrl: () => unknownVideo ? "" : "https://www.youtube.com/watch?v=" + (changed ? "aaaaaaaaaaa" : "M7lc1UVf-VE"),
@@ -20,7 +21,8 @@ const player = {
   seekTo: (...args) => calls.push(["seek", ...args]),
   pauseVideo: () => calls.push(["pause"]),
   playVideo: () => calls.push(["play"]),
-  getAvailablePlaybackRates: () => [1, 1.25],
+  getAvailablePlaybackRates: () => { if (rateReadError) throw Error("rates temporarily unavailable"); return availableRates; },
+  getPlaybackRate: () => reportedRate,
   setPlaybackRate: (...args) => calls.push(["rate", ...args]),
 };
 let timer, timeout, intervalStarts = 0;
@@ -82,6 +84,32 @@ for (const [breakSample, restoreSample] of [
   timer();
   assert.deepEqual(events.at(-1), {event:"time",time:10.25,duration:60,state:1,videoID:"M7lc1UVf-VE"});
 }
+// Supported playback rates and the confirmed current rate come from the
+// official player, not from a speculative native selection.
+const rateEvents = () => events.filter(event => event.event === "rateInfo").map(event => ({...event, rates:Array.from(event.rates)}));
+assert.deepEqual(rateEvents().at(-1), {event:"rateInfo", rates:[1,1.25], current:1, videoID:"M7lc1UVf-VE"});
+const rateCount = rateEvents().length;
+for (let i=0;i<10;i++) timer();
+assert.equal(rateEvents().length, rateCount, "identical speed info must not republish");
+availableRates = [1, 0.75, 1.25, 1, NaN, 9, -1];
+timer();
+assert.deepEqual(rateEvents().at(-1).rates, [0.75,1,1.25]);
+const beforeRateRequest = calls.length;
+context.studyRate(0.75);
+assert.deepEqual(calls.splice(beforeRateRequest), [["rate",0.75]]);
+assert.equal(rateEvents().at(-1).current, 1, "request must not masquerade as confirmed rate");
+reportedRate = 0.75;
+config.events.onPlaybackRateChange({data:0.75});
+assert.equal(rateEvents().at(-1).current, 0.75);
+rateReadError = true;
+timer();
+assert.deepEqual(rateEvents().at(-1), {event:"rateInfo", rates:[], current:null, videoID:"M7lc1UVf-VE"});
+assert.doesNotThrow(() => context.studyRate(1.25));
+rateReadError = false;
+reportedRate = 1;
+availableRates = [1,1.25];
+timer();
+assert.deepEqual(rateEvents().at(-1), {event:"rateInfo", rates:[1,1.25], current:1, videoID:"M7lc1UVf-VE"});
 // A native clock sample can go stale between a tap and WebKit execution.
 // The current duration must cover the entire requested cue, not only its start.
 const beforeRace = calls.length;

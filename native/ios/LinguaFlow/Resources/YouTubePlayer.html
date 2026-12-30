@@ -58,6 +58,9 @@ function onYouTubeIframeAPIReady() {
           startSampling(false);
         }
       },
+      onPlaybackRateChange() {
+        if (!terminal && !suspended && playerReady && videoID() === expectedVideo && lastSampleStatus === "time") publishRateInfo();
+      },
       onError(e) { failPlayer({event:"error", code:e.data}); },
       onAutoplayBlocked() { if (!terminal) send({event:"autoplayBlocked"}); }
     }
@@ -69,10 +72,25 @@ function videoID() {
 }
 // Report a missing playback sample once per gap so native captions never
 // stay highlighted against obsolete time data during a player transition.
-let lastSampleStatus, lastTime, lastDuration, lastState;
+let lastSampleStatus, lastTime, lastDuration, lastState, lastRateInfo;
+function readRateInfo() {
+  try {
+    const offered = player.getAvailablePlaybackRates(), current = player.getPlaybackRate();
+    const usable = value => Number.isFinite(value) && value >= 0.25 && value <= 4;
+    if (!Array.isArray(offered) || !usable(current)) return {rates:[], current:null};
+    return {rates:[...new Set(offered.filter(usable))].sort((a,b) => a-b), current};
+  } catch (_) { return {rates:[], current:null}; }
+}
+function publishRateInfo() {
+  const info = readRateInfo(), key = JSON.stringify(info);
+  if (lastRateInfo === key) return;
+  lastRateInfo = key;
+  send({event:"rateInfo", ...info});
+}
 function invalidateSample(event) {
   if (lastSampleStatus === event) return;
   lastSampleStatus = event;
+  lastRateInfo = undefined;
   send({event});
 }
 function sample() {
@@ -90,6 +108,8 @@ function sample() {
         time < 0 || time > duration + 1 || ![-1, 0, 1, 2, 3, 5].includes(state)) {
       invalidateSample("sampleUnavailable"); return;
     }
+    // Report only confirmed rates, even if playback time is stationary.
+    publishRateInfo();
     // Do not repeatedly invalidate SwiftUI and its accessibility tree
     // while the iframe is stationary (especially during caption editing).
     // A gap or state/duration/position transition must always publish.
@@ -135,8 +155,10 @@ function studyRepeat(seconds, cueEnd) {
 }
 function studyPause() { if (player?.pauseVideo) player.pauseVideo(); }
 function studyRate(rate) {
-  if (!terminal && !suspended && videoID() === expectedVideo && player.getAvailablePlaybackRates()?.includes(rate))
-    player.setPlaybackRate(rate);
+  if (terminal || suspended || !playerReady || videoID() !== expectedVideo) return;
+  if (!readRateInfo().rates.includes(rate)) { publishRateInfo(); return; }
+  try { player.setPlaybackRate(rate); } catch (_) { publishRateInfo(); }
+  // A request is not confirmation. Report actual rate from event/sample.
 }
 window.addEventListener("pagehide", () => {
   if (suspended) return;

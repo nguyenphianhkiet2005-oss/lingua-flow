@@ -10,6 +10,11 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
         let duration: Double
         let state: Int
     }
+    struct RateInfo: Equatable {
+        let rates: [Double]
+        let current: Double
+    }
+    @Published private(set) var rateInfo: RateInfo?
     @Published private(set) var sample: Sample?
     @Published private(set) var ready = false
     @Published private(set) var message: String?
@@ -24,6 +29,7 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
         guard let webView, loadedID != id, YouTubeLink.validID(id) else { return }
         loadedID = id
         sample = nil
+        rateInfo = nil
         ready = false
         message = nil
         // YouTube requires HTTPS + actual installed app bundle identifier as Referer.
@@ -52,6 +58,7 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
         webView = nil
         loadedID = nil
         sample = nil
+        rateInfo = nil
         ready = false
         message = nil
         return true
@@ -71,7 +78,7 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
     }
     func pause() { webView?.evaluateJavaScript("studyPause()") }
     func speed(_ rate: Double) {
-        guard [0.75, 1, 1.25, 1.5].contains(rate), ready else { return }
+        guard ready, sample != nil, rate.isFinite, rateInfo?.rates.contains(rate) == true else { return }
         webView?.evaluateJavaScript("studyRate(\(rate))")
     }
 
@@ -89,21 +96,32 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
             ready = true
             let next = Sample(videoID: id, time: time, duration: duration, state: state)
             if sample != next { sample = next }
+        case "rateInfo":
+            // The iframe confirms the actual rate, never the requested value.
+            if let rates = body["rates"] as? [Double], let current = body["current"] as? Double,
+               current.isFinite, (0.25...4).contains(current) {
+                let usable = Array(Set(rates.filter { $0.isFinite && (0.25...4).contains($0) })).sorted()
+                let next = RateInfo(rates: usable, current: current)
+                if rateInfo != next { rateInfo = next }
+            } else if rateInfo != nil { rateInfo = nil }
         case "sampleUnavailable":
             // Temporary uncertainty is not a fatal player error. Suppress
             // the old cue and progress sample until valid time arrives again.
             sample = nil
+            rateInfo = nil
         case "differentVideo":
             ready = false
             sample = nil
+            rateInfo = nil
             self.message = "Video đã đổi trong player. Mở lại bài đúng video để dùng phụ đề."
         case "error":
             ready = false
             sample = nil
+            rateInfo = nil
             let code = body["code"] as? Int ?? -1
             self.message = "YouTube không phát được video (\(code)). Hãy thử mở trên YouTube hoặc chọn video khác."
-        case "networkError": ready = false; sample = nil; self.message = "Không kết nối được với YouTube."
-        case "loadingTimeout": ready = false; sample = nil; self.message = "YouTube chưa phản hồi. Kiểm tra mạng rồi thử lại."
+        case "networkError": ready = false; sample = nil; rateInfo = nil; self.message = "Không kết nối được với YouTube."
+        case "loadingTimeout": ready = false; sample = nil; rateInfo = nil; self.message = "YouTube chưa phản hồi. Kiểm tra mạng rồi thử lại."
         case "autoplayBlocked": self.message = "Chạm nút phát trực tiếp trong player."
         default: break
         }
@@ -125,7 +143,7 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
     }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         guard self.webView === webView else { return }
-        ready = false; sample = nil; message = "Player đã dừng. Hãy thử lại video."
+        ready = false; sample = nil; rateInfo = nil; message = "Player đã dừng. Hãy thử lại video."
     }
 }
 
@@ -478,11 +496,26 @@ struct YouTubeStudyView: View {
                     .accessibilityIdentifier("youtube-caption-clock-waiting")
             }
             HStack {
-                Menu("Tốc độ") {
-                    ForEach([0.75, 1, 1.25, 1.5], id: \.self) { rate in
-                        Button("\(rate, specifier: "%.2g")×") { player.speed(rate) }
+                Menu {
+                    ForEach(player.rateInfo?.rates ?? [], id: \.self) { rate in
+                        Button { player.speed(rate) } label: {
+                            if player.rateInfo?.current == rate {
+                                Label("\(rate, specifier: "%.3g")×", systemImage: "checkmark")
+                            } else {
+                                Text("\(rate, specifier: "%.3g")×")
+                            }
+                        }
+                    }
+                } label: {
+                    if let current = player.rateInfo?.current {
+                        Text("Tốc độ \(current, specifier: "%.3g")×")
+                    } else {
+                        Text("Tốc độ")
                     }
                 }
+                .disabled(currentSample == nil || (player.rateInfo?.rates.isEmpty ?? true))
+                .accessibilityIdentifier("youtube-playback-rate")
+                .accessibilityHint("Chỉ chọn tốc độ mà player YouTube hỗ trợ.")
                 if loop != nil { Button("Tắt lặp") { loop = nil }.frame(minHeight: 44) }
             }.frame(minHeight: 44).disabled(!player.ready)
         }
