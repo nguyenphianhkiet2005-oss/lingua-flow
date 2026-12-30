@@ -133,6 +133,7 @@ struct OfficialYouTubePlayer: UIViewRepresentable {
     @ObservedObject var controller: YouTubePlayerController
     let id: String
     let position: Double
+    var accessibilitySuppressed = false
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
@@ -143,12 +144,16 @@ struct OfficialYouTubePlayer: UIViewRepresentable {
         web.uiDelegate = controller
         web.navigationDelegate = controller
         web.scrollView.isScrollEnabled = false
+        web.accessibilityElementsHidden = accessibilitySuppressed
         controller.attach(web)
         // Do not publish ObservableObject changes synchronously during SwiftUI update.
         DispatchQueue.main.async { if controller.webView === web { controller.load(id: id, position: position) } }
         return web
     }
     func updateUIView(_ web: WKWebView, context: Context) {
+        if web.accessibilityElementsHidden != accessibilitySuppressed {
+            web.accessibilityElementsHidden = accessibilitySuppressed
+        }
         if controller.loadedID != id {
             DispatchQueue.main.async { if controller.webView === web { controller.load(id: id, position: position) } }
         }
@@ -432,7 +437,8 @@ struct YouTubeStudyView: View {
     func playerPanel(_ lesson: YouTubeLesson, layout: YouTubeStudyLayout) -> some View {
         VStack(spacing: 6) {
             if layout.canEmbed {
-                OfficialYouTubePlayer(controller: player, id: lesson.videoID, position: lesson.position)
+                OfficialYouTubePlayer(controller: player, id: lesson.videoID, position: lesson.position,
+                                      accessibilitySuppressed: pasteRequest != nil || picking)
                     .frame(width: CGFloat(layout.playerWidth), height: CGFloat(layout.playerHeight)).id("\(lesson.videoID):\(playerAttempt)")
                     // Keep the iframe and its position intact but prevent focus
                     // escaping to background web controls while a modal editor

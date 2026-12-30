@@ -202,9 +202,12 @@ final class NativeLessonUITests: XCTestCase {
         input.typeText(destination)
         XCTAssertEqual(input.value as? String, destination)
         app.buttons["youtube-open-link"].tap()
-        XCTAssertFalse(app.alerts.firstMatch.exists)
+        // The transcript and its reachable paste action are the positive proof
+        // of successful navigation. A global Alert query took 49 seconds on
+        // run 52711253936 before reaching the editor; its cause has not been established.
         let captionScroll = app.scrollViews["youtube-transcript"]
         XCTAssertTrue(captionScroll.waitForExistence(timeout: 15))
+        print("NATIVE_YOUTUBE_PASTE_STAGE opened transcript")
         let saved = app.buttons["youtube-reopen-M7lc1UVf-VE"]
 
         // Test-only authored text: deliberately not represented as captions of the
@@ -215,27 +218,30 @@ final class NativeLessonUITests: XCTestCase {
         let field = app.textViews["youtube-caption-paste-text"]
         let submit = app.buttons["youtube-caption-paste-save"]
         func reveal(_ element: XCUIElement) {
-            for _ in 0..<5 where !element.isHittable {
+            for _ in 0..<5 {
+                if element.isHittable { return }
                 if element.exists && element.frame.midY < captionScroll.frame.midY { captionScroll.swipeDown() }
                 else { captionScroll.swipeUp() }
             }
             XCTAssertTrue(element.isHittable)
         }
-        func enter(_ value: String) {
+        func enter(_ value: String, stage: String) {
             XCTAssertTrue(field.waitForExistence(timeout: 10))
             XCTAssertFalse(submit.isEnabled, "Empty pasted text cannot be saved")
             field.tap()
+            print("NATIVE_YOUTUBE_PASTE_STAGE \(stage) editor focused")
             field.typeText(value)
             XCTAssertTrue((field.value as? String)?.contains(value.trimmingCharacters(in: .whitespacesAndNewlines)) == true,
                           "The system editor must receive the entire timed text")
             // Save must be reachable directly from the active editor,
             // without a separate keyboard-dismiss action.
             XCTAssertTrue(submit.isHittable, "Save must remain reachable while editing")
+            print("NATIVE_YOUTUBE_PASTE_STAGE \(stage) input verified")
             submit.tap()
         }
         reveal(pasteEN)
         pasteEN.tap()
-        enter("untimed text")
+        enter("untimed text", stage: "invalid")
         XCTAssertTrue(app.staticTexts["youtube-caption-paste-error"].waitForExistence(timeout: 10))
         XCTAssertEqual(field.value as? String, "untimed text", "Validation must preserve the typed draft")
         let clearDraft = app.buttons["youtube-caption-paste-clear"]
@@ -244,11 +250,11 @@ final class NativeLessonUITests: XCTestCase {
         XCTAssertTrue(field.exists, "Clearing the draft must not dismiss the editor")
         XCTAssertFalse(submit.isEnabled, "Clearing a rejected draft must disable Save")
         XCTAssertFalse(app.staticTexts["youtube-caption-paste-error"].exists, "Clear must remove stale validation")
-        enter("1\n00:00:01,000 --> 00:00:03,000\nThe video is for Anna.")
+        enter("1\n00:00:01,000 --> 00:00:03,000\nThe video is for Anna.", stage: "english")
         XCTAssertTrue(pasteVI.waitForExistence(timeout: 15), "Source-only state should offer an explicit translation path")
         reveal(pasteVI)
         pasteVI.tap()
-        enter("WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nVideo cho Anna.")
+        enter("WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nVideo cho Anna.", stage: "vietnamese")
         let cue = app.buttons["youtube-cue-0"]
         XCTAssertTrue(cue.waitForExistence(timeout: 15))
         reveal(cue)
