@@ -1,5 +1,11 @@
 # Master Development Status
 
+### Native checkpoint continuation — 2026-12-30 Eastern
+
+- Exact previous run 52791465965 finished: portable PASS; iPhone and iPad unsigned simulator/device builds and 10 hosted tests each PASS. Both UI jobs failed: iPhone authored paste timed out; notebook AX initialization failed (XCTDaemonErrorDomain 18); Files timed out under remaining budget. iPad also exhausted budget before completing full UI gate. Listing skipped. Not evidence of live YouTube playback or a complete user flow.
+- Follow-up to offline saved-caption review: explicitly invalidate player, rate and clock state when leaving a lesson or opening another, after flushing the real playback position on exit. Late events from the detached player cannot contaminate offline text review or a reopened same-ID lesson. Add hosted close/reopen regression (pending Xcode). Local mock iframe contract and 40 simulator orchestration self-tests PASS; no Swift compiler locally. Exact native CI required; no submission/signing or public release claimed.
+
+
 ## Review saved YouTube captions without initializing a remote player (2026-12-30 Eastern)
 
 - Exact `34ac6ff` [52791465965](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52791465965): portable PASS including prepared speed bridge; iPad unsigned simulator/device builds and all 10 hosted tests PASS. First authored paste runner failed to initialize AX (XCTDaemonErrorDomain 18) then timed out before learner assertions; notebook and actual Files timed out within remaining shared budget, recovery exhausted budget. No full matrix; iPhone still active. Prior paste runs reached bilingual save and relaunch but intermittently stalled opening the YouTube study view again.

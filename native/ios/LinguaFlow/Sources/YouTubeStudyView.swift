@@ -54,6 +54,13 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
     @discardableResult
     func prepareRetry() -> Bool {
         guard canRetry else { return false }
+        closePlayer()
+        return true
+    }
+
+    // Leaving a lesson invalidates its clock immediately, before SwiftUI
+    // dismantles the view. Late messages cannot revive the old player.
+    func closePlayer() {
         pause()
         webView = nil
         loadedID = nil
@@ -61,7 +68,6 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
         rateInfo = nil
         ready = false
         message = nil
-        return true
     }
 
     func seek(_ seconds: Double, cueEnd: Double) {
@@ -361,11 +367,11 @@ struct YouTubeStudyView: View {
             .navigationTitle("YouTube • LinguaFlow").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Đóng") { fileRequest = nil; flushPosition(); player.pause(); dismiss() }
+                    Button("Đóng") { fileRequest = nil; flushPosition(); player.closePlayer(); dismiss() }
                 }
                 if activeID != nil {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("Link khác") { fileRequest = nil; flushPosition(); player.pause(); activeID = nil; selection = nil; loop = nil; savedOnly = false; reviewOnly = false }
+                        Button("Link khác") { fileRequest = nil; flushPosition(); player.closePlayer(); activeID = nil; selection = nil; loop = nil; savedOnly = false; reviewOnly = false }
                     }
                 }
             }
@@ -458,6 +464,7 @@ struct YouTubeStudyView: View {
         linkFocused = false
         linkError = nil
         fileRequest = nil
+        player.closePlayer()
         reviewOnly = offlineReview
         activeID = id
         selection = nil

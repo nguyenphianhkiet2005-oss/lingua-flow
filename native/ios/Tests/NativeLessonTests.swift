@@ -30,6 +30,31 @@ final class NativeLessonTests: XCTestCase {
     }
 
     @MainActor
+    func testYouTubeCloseInvalidatesPlayerBeforeOfflineReview() {
+        let controller = YouTubePlayerController()
+        let old = WKWebView()
+        controller.attach(old)
+        controller.webViewWebContentProcessDidTerminate(old)
+        XCTAssertTrue(controller.canRetry)
+        controller.closePlayer()
+        XCTAssertNil(controller.webView)
+        XCTAssertNil(controller.loadedID)
+        XCTAssertNil(controller.sample)
+        XCTAssertNil(controller.rateInfo)
+        XCTAssertNil(controller.message)
+        XCTAssertFalse(controller.ready)
+        XCTAssertFalse(controller.canRetry)
+        controller.webViewWebContentProcessDidTerminate(old)
+        XCTAssertNil(controller.message, "An offline review must not inherit a late player error")
+        let resumed = WKWebView()
+        controller.attach(resumed)
+        controller.webViewWebContentProcessDidTerminate(old)
+        XCTAssertNil(controller.message)
+        controller.webViewWebContentProcessDidTerminate(resumed)
+        XCTAssertTrue(controller.canRetry)
+    }
+
+    @MainActor
     func testMissingLocalMediaRetainsProgressAndRetriesActualPlayback() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
