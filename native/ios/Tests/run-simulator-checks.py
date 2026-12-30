@@ -236,7 +236,7 @@ def prepare_host_install(boot, install):
 
 
 def prepare_first_ui(reboot, reinstall):
-    """Start Files UI from a new simulator session, not earlier test AX state."""
+    """Start sensitive UI checks from a new session, not earlier test AX state."""
     reboot()
     reinstall()
 
@@ -247,6 +247,14 @@ SEEDED_CLASS = "NativeLessonUITests/NativeLessonUITests"
 YOUTUBE_TEST = SEEDED_CLASS + "/testYouTubeLinkEntryAndReopenWithoutCaptions"
 YOUTUBE_PASTE_TEST = SEEDED_CLASS + "/testYouTubeAuthoredCaptionPasteAndReviewAfterRelaunch"
 NOTEBOOK_TEST = SEEDED_CLASS + "/testWordNotebookReviewAfterRelaunch"
+
+
+def prepare_seeded_ui(filters, reboot, reinstall):
+    """Isolate the first UI stage from hosted XCTest accessibility state."""
+    if filters == ["-only-testing:" + YOUTUBE_PASTE_TEST]:
+        prepare_first_ui(reboot, reinstall)
+    else:
+        reinstall()
 
 
 def prebuilt_test_command(base, filters):
@@ -431,7 +439,10 @@ def main(listing=False):
         screenshots()
 
     def seeded(filters, timeout):
-        fresh()
+        # The prior iPhone runner failed to initialize before a single UI
+        # assertion with an AX-loaded notification timeout after hosted tests.
+        # Start the priority paste gate in a clean session, not a retry of it.
+        prepare_seeded_ui(filters, recover, fresh)
         run("python3", "native/ios/Tests/seed-ui-lesson.py", udid)
         sim("ui", "appearance", appearance)
         print("NATIVE_UI_APPEARANCE", family, appearance, flush=True)
@@ -775,6 +786,30 @@ class StageTests(unittest.TestCase):
             raise subprocess.TimeoutExpired(["simctl", "bootstatus"], 300)
         with self.assertRaises(subprocess.TimeoutExpired):
             prepare_first_ui(failed_boot, lambda: self.fail("must not install after failed boot"))
+
+    def test_seeded_paste_isolates_first_ui_from_host_ax_state(self):
+        events = []
+        for name, filters, _ in seeded_stage_specs():
+            events.append(name)
+            prepare_seeded_ui(filters, lambda: events.append("reboot"),
+                              lambda: events.append("reinstall"))
+        paste, layout, notebook, local = [spec[0] for spec in seeded_stage_specs()]
+        self.assertEqual(events, [paste, "reboot", "reinstall", layout, "reinstall",
+                                  notebook, "reinstall", local, "reinstall"])
+
+    def test_seeded_paste_reset_failure_does_not_launch_or_retry_assertion(self):
+        events = []
+        def reboot():
+            events.append("reboot")
+            raise subprocess.TimeoutExpired(["simctl", "bootstatus"], 300)
+        def paste():
+            prepare_seeded_ui(["-only-testing:" + YOUTUBE_PASTE_TEST], reboot,
+                              lambda: self.fail("must not install"))
+            self.fail("must not launch paste assertions after failed boot")
+        failures = run_stages([("paste", paste), ("notebook", lambda: events.append("notebook"))],
+                              lambda: events.append("recover"), lambda _: None)
+        self.assertEqual(failures, ["paste"])
+        self.assertEqual(events, ["reboot", "recover", "notebook"])
 
     def test_prebuilt_test_command_preserves_target_filters_and_result_bundle(self):
         base = ["xcodebuild", "-scheme", "LinguaFlow", "-destination", "platform=iOS Simulator,id=one"]

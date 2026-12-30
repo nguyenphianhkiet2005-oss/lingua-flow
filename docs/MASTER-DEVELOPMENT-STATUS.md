@@ -1,5 +1,11 @@
 # Master Development Status
 
+## First native paste UI isolation after hosted XCTest (2026-12-30 Eastern)
+
+- Exact `2348fa97` [52749776063](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52749776063) is terminal: portable PASS, iPhone unsigned simulator/device builds and 10 hosted tests PASS. The first authored-caption paste UI stage failed **before its first assertion**: XCTest runner failed initialization (XCTDaemonErrorDomain 18, timed out waiting for AX loaded notification), not a learner input/translation failure. After the existing recovery, iPhone notebook, actual Files import, local learning/translation correction, link recovery/layout, offline starter, screenshot export and normal Speech consent all PASS. iPad preflight eventually passed, host timeout without Test Case and paste failed before learner assertions, remaining gates not run; no complete matrix. Listing skipped, not passed.
+- Start the mandatory authored bilingual paste UI from an explicitly rebooted disposable simulator session after hosted XCTest, as already done for Files. All learning assertions, real Files, scratch-only seed, time and failure gates remain required. This is a targeted initialization mitigation, not a verified cause or product fix. Existing pending 480s host cap and budget-aware queries retained. Added two local orchestration regressions: isolate only the first paste UI and preserve a failed reset while allowing independent stages, without retrying failed learner assertions. Local **40 Python self-tests PASS** and official iframe mocked Node contract PASS. Exact new macOS matrix pending. No increase in job budget, no parallel runner.
+- Live arbitrary YouTube captions/ASR/translation, physical devices, signed upload, Apple review and public listing remain unverified. No new purchase, release date, or claim of deployment.
+
 ## Restore official iframe clock after WebKit page suspension (2026-12-30 Eastern)
 
 - Exact ef039153 [52730423480](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52730423480) remains unfinished: iPad CANCELLED after unsigned builds, GitHub log endpoint still returns 404 BlobNotFound and artifact list empty; iPhone UI still active. No duplicate runner. Retain pending Files ownership commit 6953e00f.
