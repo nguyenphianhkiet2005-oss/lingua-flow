@@ -131,12 +131,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
-  # Supplemental evidence is a separate gate, serial after the native matrix.
-  # A failed native matrix remains red; these candidate screenshots cannot
-  # authorize upload or merge. Do not start on cancellation or failed portable contracts.
+  # Separate mandatory listing gate, serial after successful functional checks.
+  # Accepted-size candidate captures were already proven on 5dd87ed8; don't
+  # consume another macOS runner for a known failing candidate. Recapture on
+  # the exact green SHA; a skipped listing is NOT a listing pass.
   large-iphone-listing:
     needs: [portable-contracts, unsigned-simulator]
-    if: ${{ always() && !cancelled() && needs.portable-contracts.result == 'success' && (needs.unsigned-simulator.result == 'success' || needs.unsigned-simulator.result == 'failure') }}
+    if: ${{ !cancelled() && needs.portable-contracts.result == 'success' && needs.unsigned-simulator.result == 'success' }}
     runs-on: macos-26-intel
     timeout-minutes: 35
     env:

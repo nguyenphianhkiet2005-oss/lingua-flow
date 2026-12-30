@@ -1,5 +1,11 @@
 # Master Development Status
 
+## Avoid repeated listing work on known-red feature builds (2026-12-30 Eastern)
+
+- Exact `4a17c6ec` [52686531918](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52686531918) both functional jobs terminal FAIL, portable PASS. iPhone host/keyboard notebook passed; paste timed out, real Files first WAV picker did not dismiss, seeded local timed out before launch; subsequent stages not run. iPad previously progressed to VI entry but timed out. Downloaded both original Files diagnostic ZIPs (18220321375, 18217341566), CRC clean, visually confirmed a genuine enabled WAV icon and disabled SRTs on both families, no modal error. iPhone log records correct icon/frame touch and only picker creation, no selection delegate. Do not infer invalid media or a causal production bug. No new speculative picker gesture or bypass.
+- The large-iPhone listing capture has already passed on 5bfda90c and 5dd87ed8 with real accepted-size PNGs. Preserve independent mandatory capture after exact native matrix success; skip it on failed/cancelled feature builds instead of launching another macOS runner for non-submittable candidates. This removes unnecessary cost/time without relaxing functional, final image, privacy, rights, signing or review gates. A skipped listing is not a pass.
+- YAML parsed successfully and 32 combinations of portable/native result and cancellation matched the intended listing gate; existing 37 Python simulator orchestration self-tests and Node bridge contracts PASS locally. No macOS/XCUITest locally. Pending product fix from f9e85e0c is retained unchanged, including actual editor tests; re-run exact child only after current supplemental listing job reaches terminal. No new expense or alternate scope.
+
 ## Correct rejected caption drafts in place and save directly above keyboard (2026-12-30 Eastern)
 
 - Prior exact `5dd87ed8` [52670640005](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52670640005) terminal: portable, iPhone all mandatory stages, and large-iPhone listing PASS; iPad FAIL. iPhone UI entered authored English SRT/Vietnamese VTT, rejected invalid input, saved/reopened bilingual cue, real Files and local study passed. This is not live automatic YouTube caption/translation evidence.
