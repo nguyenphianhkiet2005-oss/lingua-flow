@@ -228,9 +228,9 @@ final class NativeLessonUITests: XCTestCase {
             field.typeText(value)
             XCTAssertTrue((field.value as? String)?.contains(value.trimmingCharacters(in: .whitespacesAndNewlines)) == true,
                           "The system editor must receive the entire timed text")
-            let done = app.buttons["youtube-caption-paste-keyboard-done"]
-            if done.exists && done.isHittable { done.tap() }
-            XCTAssertTrue(submit.isHittable)
+            // Save must be reachable directly from the active editor,
+            // without a separate keyboard-dismiss action.
+            XCTAssertTrue(submit.isHittable, "Save must remain reachable while editing")
             submit.tap()
         }
         reveal(pasteEN)
@@ -238,9 +238,12 @@ final class NativeLessonUITests: XCTestCase {
         enter("untimed text")
         XCTAssertTrue(app.staticTexts["youtube-caption-paste-error"].waitForExistence(timeout: 10))
         XCTAssertEqual(field.value as? String, "untimed text", "Validation must preserve the typed draft")
-        app.buttons["Hủy"].tap()
-        reveal(pasteEN)
-        pasteEN.tap()
+        let clearDraft = app.buttons["youtube-caption-paste-clear"]
+        XCTAssertTrue(clearDraft.isHittable, "Rejected input must be correctable in the same editor")
+        clearDraft.tap()
+        XCTAssertTrue(field.exists, "Clearing the draft must not dismiss the editor")
+        XCTAssertFalse(submit.isEnabled, "Clearing a rejected draft must disable Save")
+        XCTAssertFalse(app.staticTexts["youtube-caption-paste-error"].exists, "Clear must remove stale validation")
         enter("1\n00:00:01,000 --> 00:00:03,000\nThe video is for Anna.")
         XCTAssertTrue(pasteVI.waitForExistence(timeout: 15), "Source-only state should offer an explicit translation path")
         reveal(pasteVI)

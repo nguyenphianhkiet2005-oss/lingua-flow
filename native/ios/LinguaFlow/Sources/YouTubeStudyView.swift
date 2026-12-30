@@ -190,25 +190,36 @@ private struct CaptionPasteSheet: View {
                     .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.secondary.opacity(0.5)))
                     .accessibilityLabel("Nội dung phụ đề có mốc thời gian")
                     .accessibilityIdentifier("youtube-caption-paste-text")
+                    .onChange(of: text) { _, _ in error = nil }
                 if let error {
                     Text(error).foregroundStyle(.primary).font(.callout)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("youtube-caption-paste-error")
+                    // Let the learner correct in place or explicitly discard
+                    // only the rejected draft, never an attached caption track.
+                    Button("Xóa nội dung nhập") { text = ""; self.error = nil }
+                        .buttonStyle(.bordered).frame(minHeight: 44)
+                        .accessibilityIdentifier("youtube-caption-paste-clear")
                 }
-                Button("Lưu phụ đề") {
-                    editing = false
-                    do { try commit(text); dismiss() }
-                    catch { self.error = error.localizedDescription }
-                }
-                .buttonStyle(.borderedProminent).frame(minHeight: 44)
-                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .accessibilityIdentifier("youtube-caption-paste-save")
             }
             .padding()
             .navigationTitle(request.target ? "Dán phụ đề Việt" : "Dán phụ đề Anh")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Hủy") { dismiss() } }
+                // Keep Save reachable above the editor and software keyboard.
+                // One explicit tap dismisses focus, validates, and saves or
+                // leaves the draft visible with its localized error.
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Lưu") {
+                        editing = false
+                        do { try commit(text); dismiss() }
+                        catch { self.error = error.localizedDescription }
+                    }
+                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityLabel("Lưu phụ đề")
+                    .accessibilityIdentifier("youtube-caption-paste-save")
+                }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button("Xong") { editing = false }
