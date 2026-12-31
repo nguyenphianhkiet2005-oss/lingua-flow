@@ -29,6 +29,32 @@ enum ImportError: LocalizedError {
     }
 }
 
+// An explicit cancel/retry is a new request, even if the lesson is unchanged.
+// The platform provider can finish late after a download or cancellation.
+struct TranslationRequestGate {
+    private(set) var active: UUID?
+    var isBusy: Bool { active != nil }
+
+    @discardableResult
+    mutating func begin() -> UUID? {
+        guard active == nil else { return nil }
+        let token = UUID()
+        active = token
+        return token
+    }
+
+    func contains(_ token: UUID) -> Bool { active == token }
+
+    @discardableResult
+    mutating func finish(_ token: UUID) -> Bool {
+        guard contains(token) else { return false }
+        active = nil
+        return true
+    }
+
+    mutating func cancel() { active = nil }
+}
+
 enum CaptionParser {
     static let maximumBytes = 2_000_000
 

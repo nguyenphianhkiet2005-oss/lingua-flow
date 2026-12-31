@@ -1173,59 +1173,88 @@ struct StudyView: View {
 struct DeviceTranslationPanel: View {
     let source: [Cue]
     let commit: ([(String, String)]) throws -> Void
-    @State private var requested = false
+    @State private var attempt = TranslationRequestGate()
     @State private var configuration: TranslationSession.Configuration?
-    @State private var busy = false
     @State private var status = "Chưa có bản dịch tiếng Việt."
     private let en = Locale.Language(identifier: "en")
     private let vi = Locale.Language(identifier: "vi")
 
     var body: some View {
+        // Capture the identity for this configuration. An old async closure
+        // cannot publish a result or reset the status of a later attempt.
+        let token = attempt.active
         VStack(alignment: .leading, spacing: 8) {
             Text(status).font(.footnote).foregroundStyle(.secondary)
+                .accessibilityIdentifier("device-translation-status")
             Button("Dịch Anh → Việt trên thiết bị") {
-                busy = true
+                guard attempt.begin() != nil else { return }
                 status = "Đang kiểm tra bộ dịch…"
-                requested = true
-            }.buttonStyle(.bordered).disabled(busy).frame(minHeight: 44)
-            if busy { ProgressView().accessibilityLabel("Đang chuẩn bị bản dịch") }
+            }.buttonStyle(.bordered).disabled(attempt.isBusy).frame(minHeight: 44)
+                .accessibilityIdentifier("device-translation-start")
+            if attempt.isBusy {
+                ProgressView().accessibilityLabel("Đang chuẩn bị bản dịch")
+                Button("Hủy dịch") {
+                    cancel()
+                }.buttonStyle(.bordered).frame(minHeight: 44)
+                    .accessibilityIdentifier("device-translation-cancel")
+            }
         }
-        .task(id: requested) {
-            guard requested else { return }
+        .task(id: token) {
+            guard let token, attempt.contains(token) else { return }
             let availability = await LanguageAvailability().status(from: en, to: vi)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, attempt.contains(token) else { return }
             if availability == .unsupported {
                 status = "Thiết bị chưa hỗ trợ dịch Anh–Việt. Bạn vẫn có thể học câu gốc hoặc nhập phụ đề song ngữ."
-                busy = false
-                requested = false
+                finish(token)
             } else {
                 status = "Đang dịch… Có thể cần tải gói ngôn ngữ của hệ thống."
                 configuration = .init(source: en, target: vi)
             }
         }
         .translationTask(configuration) { session in
+            guard let token, attempt.contains(token), !Task.isCancelled else { return }
             do {
                 var responses: [(String, String)] = []
                 // Limit request memory; no media or file content is sent to an app server.
                 for offset in stride(from: 0, to: source.count, by: 32) {
                     try Task.checkCancellation()
+                    guard attempt.contains(token) else { return }
                     let cues = source[offset..<min(offset + 32, source.count)]
                     let batch = cues.map { TranslationSession.Request(sourceText: $0.text, clientIdentifier: $0.id) }
                     let result = try await session.translations(from: batch)
+                    try Task.checkCancellation()
+                    guard attempt.contains(token) else { return }
                     for item in result {
                         guard let id = item.clientIdentifier else { throw ImportError.incompleteTranslation }
                         responses.append((id, item.targetText))
                     }
+                    status = "Đã nhận kết quả cho \(min(offset + 32, source.count))/\(source.count) câu; chưa lưu bản dịch."
                 }
                 try Task.checkCancellation()
+                guard attempt.contains(token) else { return }
                 try commit(responses)
+                finish(token)
             } catch {
+                guard attempt.contains(token) else { return }
                 status = "Chưa dịch được. " + error.localizedDescription + " Có thể thử lại; câu gốc không bị mất."
+                finish(token)
             }
-            busy = false
-            configuration = nil
-            requested = false
         }
+        .onDisappear { cancel() }
+    }
+
+    private func finish(_ token: UUID) {
+        guard attempt.finish(token) else { return }
+        configuration = nil
+    }
+
+    private func cancel() {
+        // Invalidate first, then remove the system translation configuration.
+        // Cancellation need not wait for the provider to acknowledge it.
+        guard attempt.isBusy else { return }
+        attempt.cancel()
+        configuration = nil
+        status = "Đã hủy dịch. Bạn vẫn có thể học câu gốc hoặc nhập phụ đề Việt."
     }
 }
 

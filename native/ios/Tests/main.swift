@@ -539,3 +539,20 @@ for (domain, code, expected) in [
     precondition(!message.contains(domain) && !message.contains("PRIVATE_SOURCE_PATH"))
 }
 print("Speech final-segment grouping / timing rejection and localized provider recovery passed (authored segments and simulated codes only)")
+
+// Cancellation is user-controlled; late provider completion must not commit
+// or clear a subsequent request (even when both requests use the same cues).
+var translationAttempt = TranslationRequestGate()
+precondition(!translationAttempt.isBusy)
+let cancelledTranslation = translationAttempt.begin()!
+precondition(translationAttempt.isBusy && translationAttempt.contains(cancelledTranslation))
+precondition(translationAttempt.begin() == nil)
+translationAttempt.cancel()
+precondition(!translationAttempt.isBusy && !translationAttempt.contains(cancelledTranslation))
+let retriedTranslation = translationAttempt.begin()!
+precondition(retriedTranslation != cancelledTranslation)
+precondition(!translationAttempt.finish(cancelledTranslation))
+precondition(translationAttempt.isBusy && translationAttempt.contains(retriedTranslation))
+precondition(translationAttempt.finish(retriedTranslation))
+precondition(!translationAttempt.isBusy && !translationAttempt.finish(retriedTranslation))
+print("Translation request cancel/retry: duplicate start, stale completion, successful finish passed (provider-independent state contract)")
