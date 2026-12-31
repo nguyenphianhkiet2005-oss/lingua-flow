@@ -1056,16 +1056,35 @@ final class FilesImportUITests: XCTestCase {
                 // On iPhone CI 51896492789 the English picker callback arrived
                 // 33 seconds after the tap returned, during the failing assertion's
                 // hierarchy dump. The disappearing sheet still exposed stale cells.
-                // Allow a bounded transition and space out AX snapshots; do not
-                // re-tap, dismiss manually, or substitute a fixture import.
+                // Allow a bounded transition and space out AX snapshots. If
+                // the system picker remains visibly open with the same enabled
+                // cell, try the other normal user gesture once. Do not extend
+                // the 90-second budget, manually dismiss, or inject a URL.
+                // 53032851983 iPad: the WAV selected, but the SRT icon stayed
+                // visible/enabled and no delegate arrived. This retry is
+                // separately recorded; it does not prove first-tap reliability.
                 let pickedAt = ProcessInfo.processInfo.systemUptime
                 let dismissDeadline = pickedAt + 90
                 let pickerCell = app.descendants(matching: documentType).matching(pickerTarget).firstMatch
+                var retriedSelection = false
                 RunLoop.current.run(until: Date().addingTimeInterval(5))
                 while ProcessInfo.processInfo.systemUptime < dismissDeadline {
                     if !pickerCell.exists {
-                        print("NATIVE_FILES_PICKER_DISMISSED \(stem) seconds=\(ProcessInfo.processInfo.systemUptime - pickedAt)")
+                        print("NATIVE_FILES_PICKER_DISMISSED \(stem) seconds=\(ProcessInfo.processInfo.systemUptime - pickedAt) retried=\(retriedSelection)")
                         return
+                    }
+                    if !retriedSelection && ProcessInfo.processInfo.systemUptime >= pickedAt + 45 {
+                        // A late delegate may be dismissing the picker: require
+                        // the live picker Cancel control, a matching enabled
+                        // cell and its visible icon before considering another
+                        // real tap. The app's selected-media label never matches.
+                        let cancel = app.buttons["Cancel"].firstMatch
+                        if reachable(cancel) && reachable(pickerCell) && pickerCell.isEnabled &&
+                            pickerCell.images.firstMatch.exists {
+                            retriedSelection = true
+                            print("NATIVE_FILES_PICKER_RETRY_VISIBLE_CELL \(stem)")
+                            pickerCell.tap()
+                        }
                     }
                     RunLoop.current.run(until: Date().addingTimeInterval(3))
                 }
