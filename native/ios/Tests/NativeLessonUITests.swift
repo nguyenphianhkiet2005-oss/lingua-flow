@@ -930,6 +930,36 @@ final class FilesImportUITests: XCTestCase {
         XCTAssertFalse(error.exists)
         XCTAssertFalse(open.isEnabled, "Oversized caption must not create an English draft")
         XCTAssertEqual(selected.label, "LF-import-audio")
+        // Independent normal text recovery after a failed Files selection.
+        // A valid pasted draft enables study; rejecting a mistimed VI draft
+        // must leave English and media intact before retrying actual Files.
+        let pasteEN = app.buttons["paste-local-english"]
+        reveal(pasteEN, in: scroll)
+        pasteEN.tap()
+        let pasteText = app.textViews["local-caption-paste-text"]
+        let pasteSave = app.buttons["local-caption-paste-save"]
+        XCTAssertTrue(pasteText.waitForExistence(timeout: 15))
+        pasteText.tap()
+        pasteText.typeText("1\n00:00:00,000 --> 00:00:01,000\nA separate draft.")
+        pasteSave.tap()
+        let pasteDismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: pasteText)
+        XCTAssertEqual(XCTWaiter.wait(for: [pasteDismissed], timeout: 20), .completed)
+        XCTAssertTrue(open.waitForExistence(timeout: 15))
+        XCTAssertTrue(open.isEnabled)
+        XCTAssertTrue(vietnamese.isEnabled)
+        let pasteVI = app.buttons["paste-local-vietnamese"]
+        reveal(pasteVI, in: scroll)
+        pasteVI.tap()
+        XCTAssertTrue(pasteText.waitForExistence(timeout: 15))
+        pasteText.tap()
+        pasteText.typeText("1\n00:00:02,000 --> 00:00:03,000\nBan dich lech moc.")
+        pasteSave.tap()
+        XCTAssertTrue(app.staticTexts["local-caption-paste-error"].waitForExistence(timeout: 15))
+        app.buttons["Hủy"].tap()
+        XCTAssertTrue(open.isEnabled)
+        XCTAssertEqual(vietnamese.label, "3. Thêm phụ đề Việt (không bắt buộc)")
+        XCTAssertEqual(selected.label, "LF-import-audio")
+        print("NATIVE_LOCAL_PASTE_RECOVERY valid English, misaligned Vietnamese rejected, draft preserved")
         reveal(english, in: scroll)
         english.tap()
         chooseFile("LF-import-English", in: app)

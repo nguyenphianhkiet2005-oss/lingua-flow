@@ -217,6 +217,7 @@ final class CaptionPasteTarget: NSObject, UIPasteConfigurationSupporting {
 
 private struct CaptionSystemPasteControl: UIViewRepresentable {
     let enabled: Bool
+    let accessibilityID: String
     let receive: ([String]) -> Void
 
     func makeCoordinator() -> CaptionPasteTarget { CaptionPasteTarget() }
@@ -227,7 +228,7 @@ private struct CaptionSystemPasteControl: UIViewRepresentable {
         let control = UIPasteControl(configuration: configuration)
         control.target = context.coordinator
         control.accessibilityLabel = "Dán phụ đề từ bộ nhớ tạm"
-        control.accessibilityIdentifier = "youtube-caption-paste-clipboard"
+        control.accessibilityIdentifier = accessibilityID
         context.coordinator.receive = receive
         return control
     }
@@ -251,15 +252,23 @@ private struct CaptionImportRequest: Identifiable {
 
 // Standard system text editing/paste only; do not read the clipboard
 // automatically, fetch publisher caption files or upload learner text.
-private struct CaptionPasteSheet: View {
+struct CaptionPasteSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     @State private var error: String?
     @State private var clipboardAccepted = false
     @State private var clipboardRevision = UUID()
     @FocusState private var editing: Bool
-    let request: CaptionImportRequest
+    let target: Bool
+    let accessibilityPrefix: String
     let commit: (String) throws -> Void
+
+    init(target: Bool, accessibilityPrefix: String = "youtube-caption-paste",
+         commit: @escaping (String) throws -> Void) {
+        self.target = target
+        self.accessibilityPrefix = accessibilityPrefix
+        self.commit = commit
+    }
 
     private var editorText: Binding<String> {
         Binding(get: { text }, set: { value in
@@ -277,7 +286,7 @@ private struct CaptionPasteSheet: View {
                 // Use a system-mediated, user-initiated paste instead of
                 // reading the clipboard automatically. Never replace an
                 // existing learner draft without their explicit clear/edit.
-                CaptionSystemPasteControl(enabled: text.isEmpty) { values in
+                CaptionSystemPasteControl(enabled: text.isEmpty, accessibilityID: accessibilityPrefix + "-clipboard") { values in
                     nativeFixtureDiagnostic("youtube paste callback received")
                     guard CaptionClipboardDraft.canAccept(request: requestRevision, current: clipboardRevision, text: text) else {
                         nativeFixtureDiagnostic("youtube paste callback stale")
@@ -304,7 +313,7 @@ private struct CaptionPasteSheet: View {
                 if text.isEmpty {
                     Text("Nếu nút dán không phản hồi, nhấn giữ ô nhập rồi chọn Dán.")
                         .font(.footnote)
-                        .accessibilityIdentifier("youtube-caption-paste-help")
+                        .accessibilityIdentifier(accessibilityPrefix + "-help")
                 }
                 TextEditor(text: editorText)
                     .focused($editing)
@@ -313,7 +322,7 @@ private struct CaptionPasteSheet: View {
                     .autocorrectionDisabled()
                     .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.secondary.opacity(0.5)))
                     .accessibilityLabel("Nội dung phụ đề có mốc thời gian")
-                    .accessibilityIdentifier("youtube-caption-paste-text")
+                    .accessibilityIdentifier(accessibilityPrefix + "-text")
                     .onChange(of: text) { _, value in
                         error = nil
                         if value.isEmpty { clipboardAccepted = false }
@@ -321,12 +330,12 @@ private struct CaptionPasteSheet: View {
                 if clipboardAccepted && !text.isEmpty {
                     Text("Đã dán nội dung. Bạn có thể chỉnh sửa trước khi lưu.")
                         .font(.footnote)
-                        .accessibilityIdentifier("youtube-caption-paste-accepted")
+                        .accessibilityIdentifier(accessibilityPrefix + "-accepted")
                 }
                 if let error {
                     Text(error).foregroundStyle(.primary).font(.callout)
                         .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("youtube-caption-paste-error")
+                        .accessibilityIdentifier(accessibilityPrefix + "-error")
                 }
                 if !text.isEmpty {
                     // Clear any uncommitted draft, including a successful
@@ -339,11 +348,11 @@ private struct CaptionPasteSheet: View {
                         clipboardAccepted = false
                     }
                     .buttonStyle(.bordered).frame(minHeight: 44)
-                    .accessibilityIdentifier("youtube-caption-paste-clear")
+                    .accessibilityIdentifier(accessibilityPrefix + "-clear")
                 }
             }
             .padding()
-            .navigationTitle(request.target ? "Dán phụ đề Việt" : "Dán phụ đề Anh")
+            .navigationTitle(target ? "Dán phụ đề Việt" : "Dán phụ đề Anh")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Hủy") { dismiss() } }
@@ -358,12 +367,12 @@ private struct CaptionPasteSheet: View {
                     }
                     .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityLabel("Lưu phụ đề")
-                    .accessibilityIdentifier("youtube-caption-paste-save")
+                    .accessibilityIdentifier(accessibilityPrefix + "-save")
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button("Xong") { editing = false }
-                        .accessibilityIdentifier("youtube-caption-paste-keyboard-done")
+                        .accessibilityIdentifier(accessibilityPrefix + "-keyboard-done")
                 }
             }
         }
@@ -544,7 +553,7 @@ struct YouTubeStudyView: View {
                 } catch { self.error = error.localizedDescription }
             }
             .sheet(item: $pasteRequest) { request in
-                CaptionPasteSheet(request: request) { text in
+                CaptionPasteSheet(target: request.target) { text in
                     guard activeID == request.videoID else { throw ImportError.staleTranslation }
                     var next = shelf
                     try next.attachPastedCaption(videoID: request.videoID, text: text,

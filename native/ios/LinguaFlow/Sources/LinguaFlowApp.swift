@@ -725,6 +725,7 @@ struct StudyView: View {
     @State private var documentImportError: String?
     @State private var documentRequest: LocalDocumentRequest?
     @State private var documentHandoff = LocalDocumentHandoff()
+    @State private var localPasteRequest: LocalDocumentRequest?
     @State private var media: URL?
     @State private var mediaTitle = ""
     @State private var english: [Cue] = []
@@ -838,6 +839,20 @@ struct StudyView: View {
                         }
                     }
                     if documentRequest?.id == request.id { documentRequest = nil }
+                }
+            }
+            .sheet(item: $localPasteRequest) { request in
+                CaptionPasteSheet(target: request.kind == 2, accessibilityPrefix: "local-caption-paste") { text in
+                    guard localPasteRequest?.id == request.id, !model.importing, model.lesson == nil,
+                          request.matches(draft: media, source: english, lesson: model.lesson)
+                    else { throw ImportError.staleTranslation }
+                    let cues = try CaptionParser.parse(Data(text.utf8))
+                    if request.kind == 1 {
+                        english = cues; vietnamese = []; generatedEnglish = false
+                    } else if request.kind == 2 {
+                        vietnamese = try ProvidedCaptionTrack.matching(source: english, target: cues)
+                    }
+                    documentImportError = nil
                 }
             }
             .fullScreenCover(isPresented: $showYouTube) { YouTubeStudyView() }
@@ -979,6 +994,17 @@ struct StudyView: View {
         documentRequest = request
     }
 
+    private func beginLocalPaste(target: Bool) {
+        guard let media, documentRequest == nil, localPasteRequest == nil,
+              model.lesson == nil, !model.importing, !target || !english.isEmpty else { return }
+        let request = LocalDocumentRequest(target: target ? .vietnamese(draft: media, source: english) : .english(draft: media, source: english))
+        // Retire any delayed document callback before opening a text draft.
+        documentHandoff.begin(request)
+        _ = documentHandoff.finish(request)
+        documentImportError = nil
+        localPasteRequest = request
+    }
+
     private func receiveImport(_ result: Result<URL, Error>, request: LocalDocumentRequest) {
         let kind = request.kind
         #if DEBUG
@@ -1046,6 +1072,11 @@ struct StudyView: View {
                 Text(english.isEmpty ? "2. Chọn phụ đề tiếng Anh" : "✓ Phụ đề Anh")
                     .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }.disabled(media == nil).accessibilityIdentifier("choose-local-english")
+            if media != nil {
+                Button("Dán nội dung phụ đề Anh") { beginLocalPaste(target: false) }
+                    .frame(minHeight: 44).buttonStyle(.bordered)
+                    .accessibilityIdentifier("paste-local-english")
+            }
             if media != nil && english.isEmpty {
                 Button("Tạo phụ đề Anh tại chỗ (≤ 60 giây)") {
                     guard let media else { return }
@@ -1063,6 +1094,11 @@ struct StudyView: View {
                 Text(vietnamese.isEmpty ? "3. Thêm phụ đề Việt (không bắt buộc)" : "✓ Phụ đề Việt")
                     .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }.disabled(english.isEmpty).accessibilityIdentifier("choose-local-vietnamese")
+            if !english.isEmpty {
+                Button("Dán nội dung phụ đề Việt") { beginLocalPaste(target: true) }
+                    .frame(minHeight: 44).buttonStyle(.bordered)
+                    .accessibilityIdentifier("paste-local-vietnamese")
+            }
             Button("Mở bài học") {
                 guard let media else { return }
                 Task {
