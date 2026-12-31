@@ -724,13 +724,12 @@ struct StudyView: View {
     @Environment(\.scenePhase) private var phase
     @State private var picking = false
     @State private var documentImportError: String?
-    @State private var kind: Int = 0
+    @State private var documentRequest: LocalDocumentRequest?
     @State private var media: URL?
     @State private var mediaTitle = ""
     @State private var english: [Cue] = []
     @State private var generatedEnglish = false
     @State private var vietnamese: [Cue] = []
-    @State private var attachToMedia: String?
     @State private var selected: Cue?
     @State private var detailDetent: PresentationDetent = .medium
     @State private var lastFollowedCaption: String?
@@ -815,11 +814,25 @@ struct StudyView: View {
                     }
                 }
             }
-            .fullScreenCover(isPresented: $picking) {
-                LessonDocumentPicker(contentTypes: importContentTypes, copySelectedMedia: kind == 0) { url in
-                    // Read/copy while the picker still grants access.
-                    if let url { receiveImport(.success(url)) }
-                    picking = false
+            .fullScreenCover(isPresented: $picking, onDismiss: {
+                // Covers may also be dismissed by the system without a delegate.
+                if !picking { documentRequest = nil }
+            }) {
+                if let request = documentRequest {
+                    LessonDocumentPicker(contentTypes: request.kind == 0 ? [.movie, .audio] : [.item],
+                                         copySelectedMedia: request.kind == 0) { url in
+                        // Ignore delayed callbacks from an earlier picker, including
+                        // cancellation: they must not dismiss a newer picker.
+                        guard documentRequest?.id == request.id else { return }
+                        if let url {
+                            if request.matches(draft: media, source: english, lesson: model.lesson) {
+                                receiveImport(.success(url), request: request)
+                            } else {
+                                documentImportError = "Bài học hoặc phụ đề đã thay đổi. Hãy chọn tệp lại."
+                            }
+                        }
+                        picking = false
+                    }
                 }
             }
             .fullScreenCover(isPresented: $showYouTube) { YouTubeStudyView() }
@@ -950,17 +963,17 @@ struct StudyView: View {
             .disabled(model.importing)
     }
 
-    private var importContentTypes: [UTType] { kind == 0 ? [.movie, .audio] : [.item] }
-
-    private func beginPicking(_ nextKind: Int) {
-        kind = nextKind
+    private func beginPicking(_ target: LocalDocumentRequest.Target) {
+        guard !picking, documentRequest == nil, !model.importing else { return }
+        documentRequest = LocalDocumentRequest(target: target)
         documentImportError = nil
         // Use the same genuine UIKit Files picker on both platforms: the SwiftUI
         // importer also stalled before its callback on the iPhone simulator.
         picking = true
     }
 
-    private func receiveImport(_ result: Result<URL, Error>) {
+    private func receiveImport(_ result: Result<URL, Error>, request: LocalDocumentRequest) {
+        let kind = request.kind
         #if DEBUG
         nativeFixtureDiagnostic("picker callback kind=\(kind)")
         #endif
@@ -995,7 +1008,7 @@ struct StudyView: View {
                     // replacement is misaligned; learner can retry now.
                     vietnamese = try ProvidedCaptionTrack.matching(source: english, target: cues)
                 }
-                else if let mediaName = attachToMedia {
+                else if case let .lessonVietnamese(mediaName, _) = request.target {
                     try model.addProvidedTranslation(mediaName: mediaName, cues: cues)
                 }
                 #if DEBUG
@@ -1014,7 +1027,7 @@ struct StudyView: View {
 
     var importControls: some View {
         Group {
-            Button { beginPicking(0) } label: {
+            Button { beginPicking(.media(previous: media, source: english)) } label: {
                 Text(media == nil ? "1. Chọn video / audio" : "✓ Đổi video / audio")
                     .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }.accessibilityIdentifier("choose-local-media")
@@ -1022,7 +1035,7 @@ struct StudyView: View {
                 Text(mediaTitle).font(.subheadline).foregroundStyle(.secondary)
                     .accessibilityIdentifier("selected-local-media")
             }
-            Button { beginPicking(1) } label: {
+            Button { if let media { beginPicking(.english(draft: media, source: english)) } } label: {
                 Text(english.isEmpty ? "2. Chọn phụ đề tiếng Anh" : "✓ Phụ đề Anh")
                     .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }.disabled(media == nil).accessibilityIdentifier("choose-local-english")
@@ -1039,7 +1052,7 @@ struct StudyView: View {
                 Text("Chỉ dùng tệp bạn được phép xử lý. Nhận dạng có thể sai; không gửi audio đi.")
                     .font(.footnote)
             }
-            Button { beginPicking(2) } label: {
+            Button { if let media { beginPicking(.vietnamese(draft: media, source: english)) } } label: {
                 Text(vietnamese.isEmpty ? "3. Thêm phụ đề Việt (không bắt buộc)" : "✓ Phụ đề Việt")
                     .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }.disabled(english.isEmpty).accessibilityIdentifier("choose-local-vietnamese")
@@ -1124,8 +1137,7 @@ struct StudyView: View {
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                         Button("Thêm tệp phụ đề Việt") {
-                            attachToMedia = lesson.mediaName
-                            beginPicking(3)
+                            beginPicking(.lessonVietnamese(mediaName: lesson.mediaName, source: lesson.english))
                         }.buttonStyle(.bordered).frame(minHeight: 44)
                     } else if lesson.translationSource == "bundled-authored" {
                         Text("Bài mẫu offline · Phụ đề song ngữ soạn sẵn")

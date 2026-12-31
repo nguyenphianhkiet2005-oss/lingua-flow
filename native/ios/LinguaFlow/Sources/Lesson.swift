@@ -11,6 +11,37 @@ struct Cue: Codable, Identifiable, Equatable {
     var pausedStudyPosition: Double { start + min(0.12, (end - start) / 2) }
 }
 
+// Bind an asynchronous Files handoff to the exact learner draft or lesson
+// that requested it. A stale callback cannot replace a newer draft/track.
+struct LocalDocumentRequest: Identifiable, Equatable {
+    enum Target: Equatable {
+        case media(previous: URL?, source: [Cue])
+        case english(draft: URL, source: [Cue])
+        case vietnamese(draft: URL, source: [Cue])
+        case lessonVietnamese(mediaName: String, source: [Cue])
+    }
+    let id = UUID()
+    let target: Target
+    var kind: Int {
+        switch target {
+        case .media: return 0
+        case .english: return 1
+        case .vietnamese: return 2
+        case .lessonVietnamese: return 3
+        }
+    }
+    func matches(draft: URL?, source: [Cue], lesson: Lesson?) -> Bool {
+        switch target {
+        case let .media(previous, expected):
+            return draft == previous && source == expected
+        case let .english(expectedDraft, expected), let .vietnamese(expectedDraft, expected):
+            return draft == expectedDraft && source == expected
+        case let .lessonVietnamese(name, expected):
+            return lesson?.mediaName == name && lesson?.english == expected && lesson?.vietnamese.isEmpty == true
+        }
+    }
+}
+
 enum ImportError: LocalizedError {
     case invalidCaption, misaligned, oversized, invalidMedia, mediaInspectionTimedOut, captionBeyondMedia, incompleteTranslation, changedDecimal, changedClock, staleTranslation
     var errorDescription: String? {

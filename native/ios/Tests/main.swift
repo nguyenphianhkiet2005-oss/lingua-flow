@@ -11,6 +11,27 @@ let restored = try JSONDecoder().decode(Lesson.self, from: JSONEncoder().encode(
 precondition(restored.position == 3 && restored.saved == ["1"] && restored.vietnamese == vi)
 print("Native caption parser / paired alignment / JSON persistence passed")
 
+let draftA = URL(fileURLWithPath: "/tmp/learner-A.wav")
+let draftB = URL(fileURLWithPath: "/tmp/learner-B.wav")
+let mediaRequest = LocalDocumentRequest(target: .media(previous: nil, source: []))
+precondition(mediaRequest.matches(draft: nil, source: [], lesson: nil))
+precondition(!mediaRequest.matches(draft: draftA, source: [], lesson: nil))
+let englishRequest = LocalDocumentRequest(target: .english(draft: draftA, source: []))
+precondition(englishRequest.matches(draft: draftA, source: [], lesson: nil))
+precondition(!englishRequest.matches(draft: draftB, source: [], lesson: nil))
+precondition(!englishRequest.matches(draft: draftA, source: en, lesson: nil))
+let targetRequest = LocalDocumentRequest(target: .vietnamese(draft: draftA, source: en))
+precondition(targetRequest.matches(draft: draftA, source: en, lesson: nil))
+precondition(!targetRequest.matches(draft: draftA, source: [en[0]], lesson: nil))
+var untranslated = lesson
+untranslated.vietnamese = []
+let trackRequest = LocalDocumentRequest(target: .lessonVietnamese(mediaName: lesson.mediaName, source: en))
+precondition(trackRequest.matches(draft: nil, source: [], lesson: untranslated))
+precondition(!trackRequest.matches(draft: nil, source: [], lesson: lesson))
+precondition(!trackRequest.matches(draft: nil, source: [], lesson: nil))
+precondition(trackRequest.id != LocalDocumentRequest(target: trackRequest.target).id)
+print("Local Files request identity, stale draft/source and already translated lesson rejection passed")
+
 let captionFolder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
 try FileManager.default.createDirectory(at: captionFolder, withIntermediateDirectories: true)
 defer { try? FileManager.default.removeItem(at: captionFolder) }
