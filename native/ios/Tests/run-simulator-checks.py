@@ -249,6 +249,15 @@ YOUTUBE_PASTE_TEST = SEEDED_CLASS + "/testYouTubeAuthoredCaptionPasteAndReviewAf
 NOTEBOOK_TEST = SEEDED_CLASS + "/testWordNotebookReviewAfterRelaunch"
 
 
+def youtube_clipboard_fixture(filters):
+    """Use only the two explicit, isolated learner-gesture QA stages."""
+    if filters == ["-only-testing:" + YOUTUBE_PASTE_TEST]:
+        return "1\n00:00:01,000 --> 00:00:03,000\nThe video is for Anna."
+    if filters == ["-only-testing:" + YOUTUBE_TEST]:
+        return "https://youtu.be/M7lc1UVf-VE"
+    return None
+
+
 def prepare_seeded_ui(filters, reboot, reinstall):
     """Isolate the first UI stage from hosted XCTest accessibility state."""
     if filters == ["-only-testing:" + YOUTUBE_PASTE_TEST]:
@@ -446,12 +455,13 @@ def main(listing=False):
         run("python3", "native/ios/Tests/seed-ui-lesson.py", udid)
         sim("ui", "appearance", appearance)
         print("NATIVE_UI_APPEARANCE", family, appearance, flush=True)
-        if filters == ["-only-testing:" + YOUTUBE_PASTE_TEST]:
+        clipboard = youtube_clipboard_fixture(filters)
+        if clipboard is not None:
             # Authored QA text only, on the disposable simulator. The app
             # must still receive it through an actual visible PasteButton tap.
             subprocess.run(["xcrun", "simctl", "pbcopy", udid],
-                           input="1\n00:00:01,000 --> 00:00:03,000\nThe video is for Anna.",
-                           text=True, check=True, timeout=budget.timeout(30))
+                           input=clipboard, text=True, check=True,
+                           timeout=budget.timeout(30))
         try:
             test_command(prebuilt_test_command(command, filters), timeout)
         finally:
@@ -619,6 +629,16 @@ class StageTests(unittest.TestCase):
             (root / "manifest.json").write_text(json.dumps(manifest))
             with self.assertRaises(ValueError):
                 retain_files_picker_screenshots(root, out)
+
+    def test_clipboard_fixtures_are_isolated_to_actual_paste_gates(self):
+        self.assertEqual(youtube_clipboard_fixture(["-only-testing:" + YOUTUBE_TEST]),
+                         "https://youtu.be/M7lc1UVf-VE")
+        self.assertEqual(youtube_clipboard_fixture(["-only-testing:" + YOUTUBE_PASTE_TEST]),
+                         "1\n00:00:01,000 --> 00:00:03,000\nThe video is for Anna.")
+        self.assertIsNone(youtube_clipboard_fixture(["-only-testing:" + NOTEBOOK_TEST]))
+        self.assertIsNone(youtube_clipboard_fixture(["-only-testing:" + SEEDED_CLASS,
+                                                     "-skip-testing:" + YOUTUBE_TEST]))
+
 
     def test_budget_caps_default_and_explicit_timeouts(self):
         values = iter((100, 125, 200))

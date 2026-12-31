@@ -357,6 +357,20 @@ struct YouTubeStudyView: View {
                                     }.accessibilityLabel("Xóa liên kết").accessibilityIdentifier("youtube-clear-link")
                                 }
                             }
+                            // An explicit system action is easier than a
+                            // long-press or typing on a small screen. Do not
+                            // inspect clipboard contents or overwrite a draft.
+                            PasteButton(payloadType: String.self) { values in
+                                guard input.isEmpty, let value = values.first, !value.isEmpty else { return }
+                                input = value
+                                linkError = nil
+                                linkFocused = false
+                            }
+                            .labelStyle(.titleAndIcon)
+                            .frame(minHeight: 44)
+                            .disabled(!input.isEmpty)
+                            .accessibilityLabel("Dán liên kết từ bộ nhớ tạm")
+                            .accessibilityIdentifier("youtube-link-paste-clipboard")
                             if let linkError {
                                 Text(linkError)
                                     .font(.callout).foregroundStyle(.primary)

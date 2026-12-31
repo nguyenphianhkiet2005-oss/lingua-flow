@@ -1,5 +1,12 @@
 # Master Development Status
 
+### Native system link paste and exact matrix follow-up — 2026-12-30 Eastern
+
+- Exact 4d8fc466 [52852781020](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52852781020) now terminal. iPhone unsigned builds and 11 hosted tests passed, word notebook passed; authored gate rejected the typed URL assertion (field remained placeholder), followed by timeouts and Files picker non-dismissal. Later gates did not run. iPad reached bilingual authored cue and tapped bookmark, not durable reopen; other listed iPad gates passed. No new full native matrix pass.
+- Add explicit system-mediated link paste alongside the editable field, with a protected nonempty draft and keyboard dismissal only after accepted clipboard contents. Normal link-recovery test still rejects playlist, clears the draft, then uses actual system paste of the official example URL, asserts exact text and protected draft, opens and reopens player, checks adaptive geometry and preparation. Separate authored-caption test retains its own clipboard SRT plus Vietnamese input and durable-review assertions. Simulator-only test fixtures; no background clipboard reads, no caption acquisition, no testing of real playback by this fixture.
+- Local runner 41 self-tests PASS (including isolated clipboard fixtures); mock bridge PASS. Swift build and exact iPhone/iPad simulator gate pending. No live captions or speech translation success, signed upload or Apple review evidence. Prior exact iPhone ba4fd744 authored test success remains historical, not this head.
+
+
 ### Native iPhone authored-caption milestone — 2026-12-30 Eastern
 
 - Exact ba4fd744 run 52833174530 terminal: iPhone unsigned build/device bundle and all 11 hosted tests PASS; direct YouTube authored UI PASS (invalid draft, EN/VI inputs, direct bookmark, relaunch saved offline and ordinary reopen verified), plus notebook, actual Files, touch/reopen, correction/relaunch, link/layout, fresh starter and screenshots. Speech consent UI PASS but actual recognition provider error kAFAssistantErrorDomain 1107; no successful ASR. iPad matrix incomplete as below; listing skipped. These are simulator results with learner-authored text, not live YouTube playback or remote automatic captions. Retain this exact successful evidence.
