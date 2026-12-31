@@ -297,9 +297,12 @@ def prebuilt_test_command(base, filters):
 
 
 def seeded_stage_specs():
+    # The authored paste gate includes two launches and real system text entry.
+    # Give it priority inside the unchanged overall simulator budget: iPad
+    # reached ordinary reopen at 480s before the required final assertions.
     return [
         ("YouTube authored bilingual paste and durable review UI",
-         ["-only-testing:" + YOUTUBE_PASTE_TEST], 480),
+         ["-only-testing:" + YOUTUBE_PASTE_TEST], 600),
         ("YouTube link recovery and layout UI",
          ["-only-testing:" + YOUTUBE_TEST], 480),
         ("seeded keyboard and word notebook UI",
@@ -1049,7 +1052,7 @@ class StageTests(unittest.TestCase):
         self.assertEqual(paste[1], ["-only-testing:" + YOUTUBE_PASTE_TEST])
         self.assertEqual(youtube[1], ["-only-testing:" + YOUTUBE_TEST])
         self.assertEqual(notebook[1], ["-only-testing:" + NOTEBOOK_TEST])
-        self.assertEqual((paste[2], youtube[2], notebook[2], local[2]), (480, 480, 480, 720))
+        self.assertEqual((paste[2], youtube[2], notebook[2], local[2]), (600, 480, 480, 720))
         # A failed priority stage must leave the gate red even when both
         # independent stages succeed. Never retry the learner assertion.
         events = []
@@ -1080,7 +1083,7 @@ class StageTests(unittest.TestCase):
         ])
         self.assertEqual(run_stages(plan, lambda: self.fail("no recovery"), lambda _: None), [])
         self.assertEqual(calls, ["preflight", "host",
-            (["-only-testing:" + YOUTUBE_PASTE_TEST], 480),
+            (["-only-testing:" + YOUTUBE_PASTE_TEST], 600),
             (["-only-testing:" + NOTEBOOK_TEST], 480),
             "Files", (["-only-testing:" + SEEDED_CLASS, "-skip-testing:" + YOUTUBE_TEST,
                        "-skip-testing:" + YOUTUBE_PASTE_TEST, "-skip-testing:" + NOTEBOOK_TEST], 720),
