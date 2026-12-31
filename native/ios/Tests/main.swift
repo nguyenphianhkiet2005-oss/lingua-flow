@@ -337,6 +337,47 @@ precondition(decimalReload.current?.vietnamese == decimalResult)
 precondition(decimalReload.current?.position == 5 && decimalReload.current?.saved == decimalLesson.saved)
 print("Explicit decimal guard fixture: sign, changed/missing/replaced quantity, locale normalization, preserved progress and reload passed")
 
+// Authored, previously unseen clock fixtures. These are simulated responses,
+// not actual model output. Numeric time guard protects persisted lesson data.
+let clockSource = [
+    Cue(id: "clock-0", start: 1, end: 4, text: "Do not start the backup before 11:55 p.m.; check it again at 12:05 a.m."),
+    Cue(id: "clock-1", start: 4, end: 8, text: "The technician will arrive at 7:05 AM.")
+]
+let clockGood = [(clockSource[0].id, "Đừng bắt đầu sao lưu trước 23h55; kiểm tra lại lúc 00:05."),
+                 (clockSource[1].id, "Kỹ thuật viên sẽ đến lúc 7 giờ 5 phút sáng.")]
+let clockResult = try TranslationResult.alignedCues(source: clockSource, responses: clockGood)
+precondition(clockResult.map(\.text) == clockGood.map { $0.1 })
+var clockShelf = YouTubeShelf()
+try clockShelf.open(ytID)
+var clockLesson = clockShelf.current!
+try clockLesson.attach(clockSource, vietnamese: false, duration: 10)
+clockLesson.position = 5
+clockLesson.saved = [clockSource[0].id]
+clockShelf.lessons[ytID] = clockLesson
+for wrong in [
+    "Đừng bắt đầu sao lưu trước 11 giờ 55 sáng; kiểm tra lại lúc 00:05.",
+    "Đừng bắt đầu sao lưu trước 23h50; kiểm tra lại lúc 00:05.",
+    "Đừng bắt đầu sao lưu trước 00:05; kiểm tra lại lúc 23h55.",
+    "Đừng bắt đầu sao lưu trước 23h55; kiểm tra lại sau.",
+    "Đừng bắt đầu sao lưu trước 23h55; kiểm tra lại lúc 12 giờ 05 trưa."
+] {
+    do {
+        try clockShelf.applyDeviceTranslation(videoID: ytID, source: clockSource,
+            responses: [(clockSource[0].id, wrong), clockGood[1]])
+        fatalError("Changed or missing explicit clock accepted")
+    } catch ImportError.changedClock {}
+    precondition(clockShelf.current == clockLesson)
+}
+try clockShelf.applyDeviceTranslation(videoID: ytID, source: clockSource, responses: clockGood)
+let clockReload = try JSONDecoder().decode(YouTubeShelf.self, from: JSONEncoder().encode(clockShelf))
+precondition(clockReload.current?.vietnamese == clockResult)
+precondition(clockReload.current?.position == clockLesson.position && clockReload.current?.saved == clockLesson.saved)
+let ambiguous = [Cue(id: "ratio", start: 0, end: 1, text: "Use a ratio of 2:05 at 7:15.")]
+let ambiguousResult = try TranslationResult.alignedCues(source: ambiguous,
+    responses: [("ratio", "Dùng tỷ lệ 2:05 lúc 7 giờ 15.")])
+precondition(ambiguousResult.count == 1, "Do not impose AM/PM meaning on unmarked clock-like text")
+print("Explicit AM/PM clock fixture: minute, daypart, order, omission, progress and reload passed")
+
 // Partial learner correction, late generated track and stale edits.
 // Existing Codable records still decode without the optional edits field.
 var editedLocal = Lesson(mediaName: "manual", title: "Source only", english: en, vietnamese: [])

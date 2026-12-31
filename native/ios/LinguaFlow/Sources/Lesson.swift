@@ -12,7 +12,7 @@ struct Cue: Codable, Identifiable, Equatable {
 }
 
 enum ImportError: LocalizedError {
-    case invalidCaption, misaligned, oversized, invalidMedia, mediaInspectionTimedOut, captionBeyondMedia, incompleteTranslation, changedDecimal, staleTranslation
+    case invalidCaption, misaligned, oversized, invalidMedia, mediaInspectionTimedOut, captionBeyondMedia, incompleteTranslation, changedDecimal, changedClock, staleTranslation
     var errorDescription: String? {
         switch self {
         case .invalidCaption: return "Không đọc được phụ đề SRT/VTT có mốc thời gian."
@@ -23,6 +23,7 @@ enum ImportError: LocalizedError {
         case .captionBeyondMedia: return "Mốc phụ đề vượt quá thời lượng video/audio."
         case .incompleteTranslation: return "Bản dịch thiếu câu hoặc còn nguyên tiếng Anh. Phụ đề gốc vẫn được giữ."
         case .changedDecimal: return "Bản dịch tự động không giữ rõ số thập phân. Phụ đề gốc và tiến độ vẫn được giữ. Bạn có thể thử lại hoặc tự bổ sung bản dịch."
+        case .changedClock: return "Chưa xác minh được giờ ghi rõ sáng/tối trong bản dịch tự động. Phụ đề gốc và tiến độ vẫn được giữ; bạn có thể tự bổ sung bản dịch."
         case .staleTranslation: return "Bài học đã thay đổi. Hãy thử dịch lại bài đang mở."
         }
     }
@@ -180,6 +181,50 @@ enum TranslationResult {
         }.sorted()
     }
 
+    // Verify only explicit numeric English AM/PM clock references. A cue
+    // containing an unmarked colon number (ratio, duration, ambiguous time)
+    // is outside this narrow guard. Do not infer a daypart or spelled numerals.
+    private static let englishClocks = try! NSRegularExpression(
+        pattern: #"(?<![\p{L}\p{N}:])([0-9]{1,2}):([0-9]{2})(?:\s*([ap]\.?m\.?))?(?![\p{L}\p{N}:])"#,
+        options: [.caseInsensitive])
+    private static let vietnameseClocks = try! NSRegularExpression(
+        pattern: #"(?<![\p{L}\p{N}:])([0-9]{1,2})\s*(?::|h|giờ)\s*([0-9]{1,2})(?:\s*phút)?(?:\s*(sáng|chiều|tối|trưa|[ap]\.?m\.?))?(?![\p{L}\p{N}:])"#,
+        options: [.caseInsensitive])
+
+    private static func clockMinutes(_ text: String, source: Bool) -> [Int]? {
+        let regex = source ? englishClocks : vietnameseClocks
+        var result: [Int] = []
+        for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+            guard let hourRange = Range(match.range(at: 1), in: text),
+                  let minuteRange = Range(match.range(at: 2), in: text),
+                  let hour = Int(text[hourRange]), let minute = Int(text[minuteRange]),
+                  (0...59).contains(minute) else { return nil }
+            let daypart = Range(match.range(at: 3), in: text).map {
+                text[$0].lowercased().replacingOccurrences(of: ".", with: "")
+            }
+            let normalizedHour: Int
+            switch daypart {
+            case "am", "sáng":
+                guard (1...12).contains(hour) else { return nil }
+                normalizedHour = hour % 12
+            case "pm", "chiều", "tối":
+                guard (1...12).contains(hour) else { return nil }
+                normalizedHour = hour % 12 + 12
+            case "trưa":
+                guard hour == 12 else { return nil }
+                normalizedHour = 12
+            case nil:
+                guard !source, (0...23).contains(hour) else { return nil }
+                normalizedHour = hour
+            default: return nil
+            }
+            result.append(normalizedHour * 60 + minute)
+        }
+        // Keep sequence, not a multiset: swapping departure and arrival
+        // times within the same sentence is a meaning-changing error.
+        return result
+    }
+
     // No inferred timestamps, source fallback, or silent incomplete translations.
     static func alignedCues(source: [Cue], responses: [(String, String)]) throws -> [Cue] {
         var byID: [String: String] = [:]
@@ -197,6 +242,10 @@ enum TranslationResult {
             if !expectedDecimals.isEmpty,
                expectedDecimals != decimalValues(text, using: vietnameseDecimals) {
                 throw ImportError.changedDecimal
+            }
+            if let expectedClocks = clockMinutes(cue.text, source: true), !expectedClocks.isEmpty,
+               clockMinutes(text, source: false) != expectedClocks {
+                throw ImportError.changedClock
             }
             return Cue(id: cue.id, start: cue.start, end: cue.end, text: text)
         }

@@ -448,13 +448,37 @@ final class NativeLessonTests: XCTestCase {
                 let samples = en.map(\.text) + [
                     "Do not rotate the valve at 7:05 p.m.",
                     "The pressure sensor reads minus 2.5 degrees Celsius.",
-                    "The firewall blocks inbound connections, not outbound connections."
+                    "The firewall blocks inbound connections, not outbound connections.",
+                    "Do not start the backup before 11:55 p.m.; check it again at 12:05 a.m."
                 ]
                 do {
                     let actual = try await session.translations(from: samples.enumerated().map {
                         TranslationSession.Request(sourceText: $0.element, clientIdentifier: String($0.offset))
                     })
-                    for item in actual { print("DEVICE_TRANSLATION_ACTUAL", item.sourceText, "=>", item.targetText) }
+                    let references = vi.map(\.text) + [
+                        "Đừng xoay van lúc 7 giờ 05 tối.",
+                        "Cảm biến áp suất đọc âm 2,5 độ C.",
+                        "Tường lửa chặn kết nối đi vào, không chặn kết nối đi ra.",
+                        "Đừng bắt đầu sao lưu trước 23 giờ 55; kiểm tra lại lúc 00 giờ 05."
+                    ]
+                    for item in actual {
+                        print("DEVICE_TRANSLATION_ACTUAL", item.sourceText, "=>", item.targetText)
+                        if let id = item.clientIdentifier, let index = Int(id), references.indices.contains(index) {
+                            print("DEVICE_TRANSLATION_REFERENCE", id, references[index])
+                        }
+                    }
+                    let probeCues = samples.enumerated().map { index, sample in
+                        Cue(id: String(index), start: Double(index), end: Double(index + 1), text: sample)
+                    }
+                    do {
+                        _ = try TranslationResult.alignedCues(source: probeCues,
+                            responses: actual.compactMap { item in
+                                item.clientIdentifier.map { ($0, item.targetText) }
+                            })
+                        print("DEVICE_TRANSLATION_STRUCTURAL_GUARD passed; semantic quality still requires reference review")
+                    } catch {
+                        print("DEVICE_TRANSLATION_STRUCTURAL_GUARD rejected", error.localizedDescription)
+                    }
                 } catch { print("DEVICE_TRANSLATION_NOT_VERIFIED", error.localizedDescription) }
             } else {
                 print("DEVICE_TRANSLATION_NOT_VERIFIED no installed EN–VI model")
