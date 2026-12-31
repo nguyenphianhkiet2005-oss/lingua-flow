@@ -77,6 +77,19 @@ enum YouTubeLink {
     }
 }
 
+// This accepts only values delivered by a user-initiated system paste.
+// Bound the draft before displaying it; do not silently discard extra items.
+enum CaptionClipboardDraft {
+    static func validatedText(_ values: [String]) throws -> String {
+        guard values.count == 1, let value = values.first else { throw ImportError.invalidCaption }
+        guard value.utf8.count <= CaptionParser.maximumBytes else { throw ImportError.oversized }
+        guard !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw ImportError.invalidCaption
+        }
+        return value
+    }
+}
+
 struct YouTubeLesson: Codable, Equatable, EditableTranslations, WordNotebook {
     let videoID: String
     var english: [Cue] = []

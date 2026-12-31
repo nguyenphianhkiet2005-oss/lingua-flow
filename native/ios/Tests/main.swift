@@ -99,6 +99,19 @@ try pastedShelf.open(ytID)
 let beforePaste = pastedShelf.current!
 let pasteEN = "1\n00:00:01,000 --> 00:00:04,000\nDo not reset the sensor before 7:15.\n"
 let pasteVI = "WEBVTT\n\n00:01.000 --> 00:04.000\nĐừng đặt lại cảm biến trước 7 giờ 15.\n"
+let validatedClipboard = try CaptionClipboardDraft.validatedText([pasteEN])
+precondition(validatedClipboard == pasteEN, "Valid clipboard content must remain unchanged")
+for invalidClipboard in [[], ["  \n"], [pasteEN, pasteVI]] {
+    do {
+        _ = try CaptionClipboardDraft.validatedText(invalidClipboard)
+        fatalError("Accepted empty or ambiguous clipboard")
+    } catch ImportError.invalidCaption {}
+}
+do {
+    _ = try CaptionClipboardDraft.validatedText([String(repeating: "a", count: CaptionParser.maximumBytes + 1)])
+    fatalError("Accepted oversized clipboard draft")
+} catch ImportError.oversized {}
+
 do {
     try pastedShelf.attachPastedCaption(videoID: ytID, text: "No timestamps", target: false, duration: 8)
     fatalError("Accepted untimed text")

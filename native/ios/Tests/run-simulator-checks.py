@@ -258,6 +258,12 @@ def youtube_clipboard_fixture(filters):
     return None
 
 
+def verify_clipboard_fixture(expected, observed):
+    """Confirm only authored disposable QA bytes, without logging payloads."""
+    if observed.replace("\r\n", "\n").rstrip("\n") != expected.replace("\r\n", "\n").rstrip("\n"):
+        raise subprocess.CalledProcessError(1, ["disposable simulator QA clipboard mismatch"])
+
+
 def prepare_seeded_ui(filters, reboot, reinstall):
     """Isolate the first UI stage from hosted XCTest accessibility state."""
     if filters == ["-only-testing:" + YOUTUBE_PASTE_TEST]:
@@ -462,6 +468,12 @@ def main(listing=False):
             subprocess.run(["xcrun", "simctl", "pbcopy", udid],
                            input=clipboard, text=True, check=True,
                            timeout=budget.timeout(30))
+            # Fail at the fixture boundary rather than blaming the app if
+            # CoreSimulator did not deliver the original authored text.
+            received = subprocess.check_output(["xcrun", "simctl", "pbpaste", udid],
+                                               text=True, timeout=budget.timeout(30))
+            verify_clipboard_fixture(clipboard, received)
+            print("NATIVE_CLIPBOARD_FIXTURE_VERIFIED", flush=True)
         try:
             test_command(prebuilt_test_command(command, filters), timeout)
         finally:
@@ -629,6 +641,16 @@ class StageTests(unittest.TestCase):
             (root / "manifest.json").write_text(json.dumps(manifest))
             with self.assertRaises(ValueError):
                 retain_files_picker_screenshots(root, out)
+
+    def test_clipboard_fixture_verification_keeps_multiline_payload(self):
+        verify_clipboard_fixture("one\ntwo", "one\r\ntwo\n")
+        with self.assertRaises(subprocess.CalledProcessError):
+            verify_clipboard_fixture("one\ntwo", "one")
+        with self.assertRaises(subprocess.CalledProcessError):
+            verify_clipboard_fixture("one\ntwo", "one two")
+        with self.assertRaises(subprocess.CalledProcessError):
+            verify_clipboard_fixture("one\ntwo", "one\ntwo ")
+
 
     def test_clipboard_fixtures_are_isolated_to_actual_paste_gates(self):
         self.assertEqual(youtube_clipboard_fixture(["-only-testing:" + YOUTUBE_TEST]),

@@ -282,13 +282,22 @@ final class NativeLessonUITests: XCTestCase {
         let clipboard = app.buttons["youtube-caption-paste-clipboard"]
         XCTAssertTrue(clipboard.waitForExistence(timeout: 10))
         XCTAssertTrue(clipboard.isHittable)
+        XCTAssertTrue(clipboard.isEnabled, "Clipboard must be available after clearing rejected text")
         clipboard.tap()
+        let accepted = app.staticTexts["youtube-caption-paste-accepted"]
+        XCTAssertTrue(accepted.waitForExistence(timeout: 15),
+                      "The user must see that the system paste callback accepted a draft")
         let expectedEnglish = "1\n00:00:01,000 --> 00:00:03,000\nThe video is for Anna."
         let pastedEnglish = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            (field.value as? String) == expectedEnglish
+            // Native accessibility can include a final newline or CRLF;
+            // preserve every other character, including the cue timing.
+            (field.value as? String)?.replacingOccurrences(of: "\r\n", with: "\n")
+                .trimmingCharacters(in: .newlines) == expectedEnglish
         }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [pastedEnglish], timeout: 15), .completed,
-                       "System Paste must insert the authored clipboard SRT")
+        let pasteResult = XCTWaiter.wait(for: [pastedEnglish], timeout: 15)
+        XCTAssertEqual(pasteResult, .completed,
+                       "System Paste must insert the authored clipboard SRT; observed QA value: \(String(reflecting: field.value))")
+        XCTAssertTrue(clearDraft.exists, "A successful paste can also be explicitly cleared")
         XCTAssertFalse(clipboard.isEnabled, "Paste must not replace a nonempty draft")
         XCTAssertTrue(submit.isHittable && submit.isEnabled)
         print("NATIVE_YOUTUBE_PASTE_STAGE english clipboard verified")

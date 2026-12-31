@@ -1,5 +1,11 @@
 # Master Development Status
 
+### Caption clipboard recovery and validation — 2026-12-30 Eastern
+
+- Exact 7267264e [52870294170](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52870294170): portable passed; iPad built unsigned and passed all 11 hosted, notebook, actual Files, local touch/correction/relaunch, and YouTube link/layout (actual system URL paste verified). Authored caption stage accepted invalid text and cleared it, then the exact SRT accessibility assertion failed after PasteButton tap; no save/relaunch proof. Offline starter timed out at job limit. iPhone still running at checkpoint.
+- Rebuild caption paste control when empty/nonempty state changes; give a visible accepted-draft message, explicit clear for all uncommitted drafts, and bound single nonempty clipboard payload before rendering it. Preserve attached tracks. Native regression requires enabled system paste after invalid clear, accepted callback status, exact content apart from platform line endings, and saved bilingual cue/restore. Fixture runner now verifies disposable simulator clipboard text before the test, so clipboard setup failures remain separately diagnosed without printing payloads. Added portable Swift draft validation regressions (not locally executable). Local runner 42 self-tests and mock bridge passed; Swift and simulator verification pending. Cause of the old failure is not yet established; no live YouTube, ASR/delivery or signing claim.
+
+
 ### Native system link paste and exact matrix follow-up — 2026-12-30 Eastern
 
 - Exact 4d8fc466 [52852781020](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52852781020) now terminal. iPhone unsigned builds and 11 hosted tests passed, word notebook passed; authored gate rejected the typed URL assertion (field remained placeholder), followed by timeouts and Files picker non-dismissal. Later gates did not run. iPad reached bilingual authored cue and tapped bookmark, not durable reopen; other listed iPad gates passed. No new full native matrix pass.

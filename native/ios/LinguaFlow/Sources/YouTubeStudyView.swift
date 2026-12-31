@@ -202,6 +202,7 @@ private struct CaptionPasteSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     @State private var error: String?
+    @State private var clipboardAccepted = false
     @FocusState private var editing: Bool
     let request: CaptionImportRequest
     let commit: (String) throws -> Void
@@ -215,14 +216,23 @@ private struct CaptionPasteSheet: View {
                 // reading the clipboard automatically. Never replace an
                 // existing learner draft without their explicit clear/edit.
                 PasteButton(payloadType: String.self) { values in
-                    guard text.isEmpty, let value = values.first, !value.isEmpty else { return }
-                    text = value
-                    error = nil
-                    editing = false
+                    guard text.isEmpty else { return }
+                    do {
+                        text = try CaptionClipboardDraft.validatedText(values)
+                        error = nil
+                        clipboardAccepted = true
+                        editing = false
+                    } catch {
+                        clipboardAccepted = false
+                        self.error = error.localizedDescription
+                    }
                 }
                 .labelStyle(.titleAndIcon)
                 .frame(minHeight: 44)
                 .disabled(!text.isEmpty)
+                // Recreate the native paste control when a rejected draft
+                // is cleared, rather than retaining its disabled state.
+                .id(text.isEmpty)
                 .accessibilityLabel("Dán phụ đề từ bộ nhớ tạm")
                 .accessibilityIdentifier("youtube-caption-paste-clipboard")
                 TextEditor(text: $text)
@@ -233,16 +243,31 @@ private struct CaptionPasteSheet: View {
                     .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.secondary.opacity(0.5)))
                     .accessibilityLabel("Nội dung phụ đề có mốc thời gian")
                     .accessibilityIdentifier("youtube-caption-paste-text")
-                    .onChange(of: text) { _, _ in error = nil }
+                    .onChange(of: text) { _, value in
+                        error = nil
+                        if value.isEmpty { clipboardAccepted = false }
+                    }
+                if clipboardAccepted && !text.isEmpty {
+                    Text("Đã dán nội dung. Bạn có thể chỉnh sửa trước khi lưu.")
+                        .font(.footnote)
+                        .accessibilityIdentifier("youtube-caption-paste-accepted")
+                }
                 if let error {
                     Text(error).foregroundStyle(.primary).font(.callout)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("youtube-caption-paste-error")
-                    // Let the learner correct in place or explicitly discard
-                    // only the rejected draft, never an attached caption track.
-                    Button("Xóa nội dung nhập") { text = ""; self.error = nil }
-                        .buttonStyle(.bordered).frame(minHeight: 44)
-                        .accessibilityIdentifier("youtube-caption-paste-clear")
+                }
+                if !text.isEmpty {
+                    // Clear any uncommitted draft, including a successful
+                    // paste. Attached caption tracks remain untouched.
+                    Button("Xóa nội dung nhập") {
+                        editing = false
+                        text = ""
+                        self.error = nil
+                        clipboardAccepted = false
+                    }
+                    .buttonStyle(.bordered).frame(minHeight: 44)
+                    .accessibilityIdentifier("youtube-caption-paste-clear")
                 }
             }
             .padding()
