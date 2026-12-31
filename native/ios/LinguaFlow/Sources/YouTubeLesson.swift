@@ -116,8 +116,7 @@ struct YouTubeLesson: Codable, Equatable, EditableTranslations, WordNotebook {
         if target {
             guard !english.isEmpty else { throw YouTubeImportError.noEnglish }
             guard vietnamese.isEmpty else { throw YouTubeImportError.captionsAlreadyExist }
-            guard CaptionParser.aligned(english, cues) else { throw ImportError.misaligned }
-            vietnamese = cues
+            vietnamese = try ProvidedCaptionTrack.matching(source: english, target: cues)
             translationSource = nil
         } else {
             guard english.isEmpty else { throw YouTubeImportError.captionsAlreadyExist }

@@ -16,7 +16,7 @@ enum ImportError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidCaption: return "Không đọc được phụ đề SRT/VTT có mốc thời gian."
-        case .misaligned: return "Hai tệp phụ đề phải có cùng số câu và mốc thời gian (chênh tối đa 0,25 giây)."
+        case .misaligned: return "Hai phụ đề phải khớp mốc thời gian. Có thể ghép các đoạn Việt liên tục nằm trọn và phủ hết một câu Anh; không thể tự chia hoặc đoán câu bị lệch mốc."
         case .oversized: return "Tệp phụ đề quá lớn."
         case .invalidMedia: return "Không thể phát tệp video/audio này trên thiết bị."
         case .mediaInspectionTimedOut: return "Kiểm tra tệp quá lâu. Hãy thử lại hoặc chọn tệp đã tải về thiết bị."
@@ -168,6 +168,56 @@ enum CaptionParser {
         }
     }
 }
+
+// Publisher/learner captions may split one English cue into several Vietnamese
+// cues. Never guess, divide a translation, discard a cue or shift its words to
+// another English interval. Only accept a complete, contiguous partition of
+// each English interval for regrouping; keep the established 1:1 tolerance.
+enum ProvidedCaptionTrack {
+    static func matching(source: [Cue], target: [Cue]) throws -> [Cue] {
+        guard !source.isEmpty, !target.isEmpty else { throw ImportError.misaligned }
+        if CaptionParser.aligned(source, target) {
+            // Pair by time/order but key by the source ID (including ASR IDs).
+            return zip(source, target).map { en, vi in
+                Cue(id: en.id, start: vi.start, end: vi.end, text: vi.text)
+            }
+        }
+        let epsilon = 0.0001 // only floating-point round-off, not a timeline shift
+        func same(_ a: Double, _ b: Double) -> Bool { abs(a - b) <= epsilon }
+        func valid(_ cues: [Cue]) -> Bool {
+            var priorEnd = 0.0
+            for cue in cues {
+                guard cue.start.isFinite, cue.end.isFinite, cue.start >= 0,
+                      cue.end > cue.start, cue.start + epsilon >= priorEnd,
+                      !cue.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+                priorEnd = cue.end
+            }
+            return true
+        }
+        guard valid(source), valid(target) else { throw ImportError.misaligned }
+        var cursor = 0
+        var paired: [Cue] = []
+        for en in source {
+            var end = en.start
+            var pieces: [String] = []
+            while cursor < target.count, end < en.end, !same(end, en.end) {
+                let vi = target[cursor]
+                guard same(vi.start, end), vi.end <= en.end + epsilon else {
+                    throw ImportError.misaligned
+                }
+                pieces.append(vi.text)
+                end = vi.end
+                cursor += 1
+            }
+            guard !pieces.isEmpty, same(end, en.end) else { throw ImportError.misaligned }
+            paired.append(Cue(id: en.id, start: en.start, end: en.end,
+                              text: pieces.joined(separator: " ")))
+        }
+        guard cursor == target.count else { throw ImportError.misaligned }
+        return paired
+    }
+}
+
 
 struct Lesson: Codable, EditableTranslations, WordNotebook {
     let mediaName: String

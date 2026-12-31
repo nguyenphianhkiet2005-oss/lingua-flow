@@ -556,3 +556,46 @@ precondition(translationAttempt.isBusy && translationAttempt.contains(retriedTra
 precondition(translationAttempt.finish(retriedTranslation))
 precondition(!translationAttempt.isBusy && !translationAttempt.finish(retriedTranslation))
 print("Translation request cancel/retry: duplicate start, stale completion, successful finish passed (provider-independent state contract)")
+
+// Authored learner tracks: the Vietnamese publisher split the first English
+// cue at a sentence boundary. Preserve order and source IDs through reopen.
+let regroupEN = [
+    Cue(id: "speech-A", start: 0, end: 3, text: "Do not restart the router until 7:05."),
+    Cue(id: "speech-B", start: 4, end: 6, text: "The cable is two meters long.")
+]
+let regroupVI = try CaptionParser.parse(Data("WEBVTT\n\n00:00.000 --> 00:01.500\nĐừng khởi động lại bộ định tuyến\n\n00:01.500 --> 00:03.000\ntrước 7 giờ 05.\n\n00:04.000 --> 00:06.000\nSợi cáp dài hai mét.\n".utf8))
+let regrouped = try ProvidedCaptionTrack.matching(source: regroupEN, target: regroupVI)
+precondition(regrouped.map(\.id) == ["speech-A", "speech-B"])
+precondition(regrouped[0].text == "Đừng khởi động lại bộ định tuyến trước 7 giờ 05.")
+precondition(regrouped[0].start == 0 && regrouped[0].end == 3)
+let renumberedTarget = regrouped.enumerated().map { index, cue in
+    Cue(id: "file-" + String(index), start: cue.start, end: cue.end, text: cue.text)
+}
+let regroupOneToOne = try ProvidedCaptionTrack.matching(source: regroupEN, target: renumberedTarget)
+precondition(regroupOneToOne == regrouped)
+var regroupLesson = YouTubeLesson(videoID: ytID)
+try regroupLesson.attach(regroupEN, vietnamese: false, duration: 6)
+regroupLesson.saved = ["speech-A"]
+regroupLesson.position = 1.5
+try regroupLesson.attach(regroupVI, vietnamese: true, duration: 6)
+let regroupReload = try JSONDecoder().decode(YouTubeLesson.self, from: JSONEncoder().encode(regroupLesson))
+precondition(regroupReload.saved == ["speech-A"] && regroupReload.position == 1.5)
+precondition(regroupReload.translationText(for: regroupEN[0]) == regrouped[0].text)
+precondition(regroupReload.active(at: 4.5) == regroupEN[1])
+for invalid in [
+    Array(regroupVI.dropLast()),
+    [regroupVI[0], Cue(id: "gap", start: 1.8, end: 3, text: "trước 7 giờ 05."), regroupVI[2]],
+    [regroupVI[0], Cue(id: "overlap", start: 1.4, end: 3, text: "trước 7 giờ 05."), regroupVI[2]],
+    [regroupVI[0], Cue(id: "crossing", start: 1.5, end: 4.5, text: "trước 7 giờ 05."), regroupVI[2]],
+    regroupVI + [Cue(id: "extra", start: 7, end: 8, text: "Không khớp.")],
+    [regroupVI[1], regroupVI[0], regroupVI[2]]
+] {
+    var untouched = YouTubeLesson(videoID: ytID)
+    try untouched.attach(regroupEN, vietnamese: false, duration: nil)
+    untouched.saved = ["speech-A"]
+    let before = untouched
+    do { try untouched.attach(invalid, vietnamese: true, duration: nil); fatalError("Ambiguous caption partition accepted") }
+    catch ImportError.misaligned {}
+    precondition(untouched == before)
+}
+print("Provided caption regrouping: exact split, source IDs, durable bookmark/position and ambiguous rejection passed")

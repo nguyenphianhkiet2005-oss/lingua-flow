@@ -435,8 +435,22 @@ final class NativeLessonTests: XCTestCase {
         XCTAssertThrowsError(try reopened.addProvidedTranslation(mediaName: name, cues: vi))
         try await reopened.importLesson(media: media, title: "Manual fallback", english: en, vietnamese: [])
         let manualName = try XCTUnwrap(reopened.lesson?.mediaName)
-        try reopened.addProvidedTranslation(mediaName: manualName, cues: vi)
-        XCTAssertEqual(StudyModel(root: root).lesson?.vietnamese, vi)
+        // Real imported media, authored split target captions. The first
+        // translation is supplied as two contiguous timed fragments.
+        let pieces = vi[0].text.split(separator: " ", maxSplits: 1)
+        XCTAssertEqual(pieces.count, 2)
+        let splitAt = (en[0].start + en[0].end) / 2
+        let splitTrack = [
+            Cue(id: "provided-A", start: en[0].start, end: splitAt, text: String(pieces[0])),
+            Cue(id: "provided-B", start: splitAt, end: en[0].end, text: String(pieces[1]))
+        ] + Array(vi.dropFirst())
+        reopened.save(en[0])
+        try reopened.addProvidedTranslation(mediaName: manualName, cues: splitTrack)
+        let manualReload = StudyModel(root: root)
+        XCTAssertEqual(manualReload.lesson?.vietnamese, vi)
+        XCTAssertEqual(manualReload.lesson?.saved, Set([en[0].id]))
+        XCTAssertEqual(manualReload.lesson?.translationText(for: en[0]), vi[0].text)
+        XCTAssertNil(manualReload.lesson?.translationSource)
         XCTAssertEqual(reopened.library.count, 2)
         print("NATIVE_TRANSLATION_STORAGE fixture only: source learning, stale/echo rejection, manual fallback and restore passed")
         if #available(iOS 18.0, *) {

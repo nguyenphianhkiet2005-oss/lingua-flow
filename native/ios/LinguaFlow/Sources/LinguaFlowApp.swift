@@ -323,7 +323,10 @@ final class StudyModel: ObservableObject {
         guard !importing else { return }
         importing = true
         defer { importing = false }
-        guard !english.isEmpty, vietnamese.isEmpty || CaptionParser.aligned(english, vietnamese) else { throw ImportError.misaligned }
+        guard !english.isEmpty else { throw ImportError.misaligned }
+        let paired: [Cue]
+        if vietnamese.isEmpty { paired = [] }
+        else { paired = try ProvidedCaptionTrack.matching(source: english, target: vietnamese) }
         let accessing = media.startAccessingSecurityScopedResource()
         defer { if accessing { media.stopAccessingSecurityScopedResource() } }
         let duration = try await inspectImportedMedia(media)
@@ -339,7 +342,7 @@ final class StudyModel: ObservableObject {
         nativeFixtureDiagnostic("media import: copy complete")
         #endif
         let result = Lesson(mediaName: name, title: title,
-                            english: english, vietnamese: vietnamese, englishSource: englishSource)
+                            english: english, vietnamese: paired, englishSource: englishSource)
         do { let data = try JSONEncoder().encode(result); try data.write(to: archive(result), options: .atomic); try data.write(to: record, options: .atomic) }
         catch { try? FileManager.default.removeItem(at: archive(result)); try? FileManager.default.removeItem(at: dest); throw error }
         #if DEBUG
@@ -441,8 +444,7 @@ final class StudyModel: ObservableObject {
     func addProvidedTranslation(mediaName: String, cues: [Cue]) throws {
         guard var current = lesson, current.mediaName == mediaName,
               current.vietnamese.isEmpty else { throw ImportError.staleTranslation }
-        guard CaptionParser.aligned(current.english, cues) else { throw ImportError.misaligned }
-        current.vietnamese = cues
+        current.vietnamese = try ProvidedCaptionTrack.matching(source: current.english, target: cues)
         current.translationSource = nil
         try commitTranslation(current)
     }
@@ -991,8 +993,7 @@ struct StudyView: View {
                 else if kind == 2 {
                     // Keep the previously selected valid track if the
                     // replacement is misaligned; learner can retry now.
-                    guard CaptionParser.aligned(english, cues) else { throw ImportError.misaligned }
-                    vietnamese = cues
+                    vietnamese = try ProvidedCaptionTrack.matching(source: english, target: cues)
                 }
                 else if let mediaName = attachToMedia {
                     try model.addProvidedTranslation(mediaName: mediaName, cues: cues)
