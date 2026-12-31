@@ -390,6 +390,10 @@ final class NativeLessonUITests: XCTestCase {
         XCTAssertEqual(save.label, "Bỏ lưu")
         XCTAssertFalse(app.webViews.firstMatch.exists)
         print("NATIVE_YOUTUBE_FULL_OFFLINE_READ player exit and library entry preserve bilingual caption/bookmark")
+        // The previous exact run finished all authored assertions but
+        // xcodebuild hung during teardown. End this verified offline session
+        // explicitly; runner timeout stays a failure, never inferred success.
+        app.terminate()
     }
 
     @MainActor
