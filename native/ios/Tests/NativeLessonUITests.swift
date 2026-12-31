@@ -340,13 +340,26 @@ final class NativeLessonUITests: XCTestCase {
         app.buttons["Link khác"].tap()
         XCTAssertTrue(saved.waitForExistence(timeout: 10))
         saved.tap()
-        XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 15), "Ordinary reopen must still construct the official player")
-        let savedOnly = app.switches["youtube-saved-only"]
+        print("NATIVE_YOUTUBE_PASTE_STAGE ordinary reopen tapped")
+        // On two exact iPhone runs, the global Switch query stalled immediately
+        // after resolving the remote WebView. Inspect the native transcript
+        // first, scope its controls to that scroll view, then independently
+        // require the actual WebView. No retry or fixture-player substitution.
+        XCTAssertTrue(captionScroll.waitForExistence(timeout: 15), "Ordinary reopen must show the native transcript")
+        let savedOnly = captionScroll.switches["youtube-saved-only"]
         XCTAssertTrue(savedOnly.waitForExistence(timeout: 15))
         reveal(savedOnly)
+        XCTAssertEqual(savedOnly.value as? String, "0", "Ordinary reopen should start in the unfiltered transcript")
         savedOnly.tap()
-        XCTAssertTrue(cue.waitForExistence(timeout: 10))
-        XCTAssertTrue(cue.label.contains("Video cho Anna."))
+        XCTAssertEqual(savedOnly.value as? String, "1", "Saved review must actually turn on")
+        let reopenedCue = captionScroll.buttons["youtube-cue-0"]
+        XCTAssertTrue(reopenedCue.waitForExistence(timeout: 10))
+        let bilingualLabel = reopenedCue.label
+        XCTAssertTrue(bilingualLabel.contains("The video is for Anna."))
+        XCTAssertTrue(bilingualLabel.contains("Video cho Anna."))
+        XCTAssertEqual(captionScroll.buttons["youtube-save-0"].label, "Bỏ lưu")
+        print("NATIVE_YOUTUBE_PASTE_STAGE ordinary reopen saved review verified")
+        XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 15), "Ordinary reopen must still construct the official player")
         print("NATIVE_YOUTUBE_PASTED_CAPTIONS rejected untimed draft, entered SRT/VTT, saved and reopened bilingual cue (authored test only)")
     }
 

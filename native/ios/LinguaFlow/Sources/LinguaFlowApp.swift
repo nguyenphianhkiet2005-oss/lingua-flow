@@ -1228,7 +1228,7 @@ struct DeviceTranslationPanel: View {
                         guard let id = item.clientIdentifier else { throw ImportError.incompleteTranslation }
                         responses.append((id, item.targetText))
                     }
-                    status = "Đã nhận kết quả cho \(min(offset + 32, source.count))/\(source.count) câu; chưa lưu bản dịch."
+                    status = "Đã nhận \(responses.count) kết quả cho \(source.count) câu; chưa lưu bản dịch."
                 }
                 try Task.checkCancellation()
                 guard attempt.contains(token) else { return }
