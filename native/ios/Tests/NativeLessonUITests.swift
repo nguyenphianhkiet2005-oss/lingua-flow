@@ -330,9 +330,9 @@ final class NativeLessonUITests: XCTestCase {
         offline.tap()
         XCTAssertTrue(app.staticTexts["youtube-offline-review-title"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["youtube-resume-player"].exists)
-        let offlineFilter = app.switches["youtube-saved-only"]
+        let offlineFilter = app.buttons["youtube-saved-only"]
         XCTAssertTrue(offlineFilter.waitForExistence(timeout: 10))
-        XCTAssertEqual(offlineFilter.value as? String, "1")
+        XCTAssertEqual(offlineFilter.value as? String, "Bật")
         XCTAssertTrue(cue.waitForExistence(timeout: 10))
         XCTAssertTrue(cue.label.contains("The video is for Anna."))
         XCTAssertTrue(cue.label.contains("Video cho Anna."))
@@ -346,12 +346,18 @@ final class NativeLessonUITests: XCTestCase {
         // first, scope its controls to that scroll view, then independently
         // require the actual WebView. No retry or fixture-player substitution.
         XCTAssertTrue(captionScroll.waitForExistence(timeout: 15), "Ordinary reopen must show the native transcript")
-        let savedOnly = captionScroll.switches["youtube-saved-only"]
+        let savedOnly = captionScroll.buttons["youtube-saved-only"]
         XCTAssertTrue(savedOnly.waitForExistence(timeout: 15))
         reveal(savedOnly)
-        XCTAssertEqual(savedOnly.value as? String, "0", "Ordinary reopen should start in the unfiltered transcript")
-        savedOnly.tap()
-        XCTAssertEqual(savedOnly.value as? String, "1", "Saved review must actually turn on")
+        XCTAssertEqual(savedOnly.value as? String, "Tắt", "Ordinary reopen should start in the unfiltered transcript")
+        XCTAssertGreaterThanOrEqual(savedOnly.frame.height, 44)
+        // Tap the label-side of the entire review row, not a tiny switch knob.
+        savedOnly.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).tap()
+        let reviewEnabled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            (savedOnly.value as? String) == "Bật"
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [reviewEnabled], timeout: 15), .completed,
+                       "Saved review must actually turn on after a single touch")
         let reopenedCue = captionScroll.buttons["youtube-cue-0"]
         XCTAssertTrue(reopenedCue.waitForExistence(timeout: 10))
         let bilingualLabel = reopenedCue.label

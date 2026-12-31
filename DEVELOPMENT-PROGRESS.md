@@ -1,5 +1,11 @@
 # LinguaFlow development progress
 
+### Make saved YouTube review a full-row touch action — 2026-12-31 Eastern
+
+- Final exact d15e010c [52915903624](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52915903624): portable PASS; both simulator jobs FAILED, despite unsigned builds and hosted tests passing. iPhone actual authored SRT clipboard, invalid correction, VI VTT, bookmark, offline bilingual review after relaunch and ordinary reopen reached; scoped Switch reported off both before and after a tap (line 354). Files picker, notebook and local touch/correction passed on iPhone; remaining YouTube layout gate timed out. iPad ordinary reopen timed out; Files picker failed. Listing skipped. This supersedes the pending status below.
+- Replace the YouTube review Switch row with an explicit, full-width native button, minimum 44 pt, visible and accessible Bật/Tắt state, changing the same saved-only filter (no persistence or player changes). The ordinary reopen test taps the label-side once, waits for genuine on-state, and still requires restored bilingual text and bookmark. Offline mode must start on. This addresses an observed touch/AX ambiguity; whether the old failure was actual touch delivery or snapshot latency is not established.
+- Combined with detached 5b924ef0 supplied-caption alignment work below; exact Swift and simulator validation pending. No arbitrary-link captions, device ASR/translation, signing, upload, review or listing readiness asserted.
+
 ### Accept safely split learner-provided subtitles without guessing — 2026-12-31 Eastern
 
 - Exact d15e010c [52915903624](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52915903624) portable PASS (actual Swift cancellation/retry gate); iPad unsigned builds and 11 hosted PASS, authored bilingual paste/invalid correction/system clipboard/VTT/bookmark/offline relaunch reached; ordinary reopen tapped but still timed out within 480-second stage budget before scoped native assertions. Notebook PASS, Files picker non-dismissal; iPhone still active. Do not declare the scoped query fix or full matrix verified. Device EN–VI/ASR still unverified.
