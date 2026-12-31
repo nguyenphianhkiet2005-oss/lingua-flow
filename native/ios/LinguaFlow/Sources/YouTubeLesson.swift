@@ -80,6 +80,12 @@ enum YouTubeLink {
 // This accepts only values delivered by a user-initiated system paste.
 // Bound the draft before displaying it; do not silently discard extra items.
 enum CaptionClipboardDraft {
+    // A system paste result can arrive after an intervening edit/clear.
+    // An empty editor alone is not proof that the original request is current.
+    static func canAccept(request: UUID, current: UUID, text: String) -> Bool {
+        request == current && text.isEmpty
+    }
+
     static func validatedText(_ values: [String]) throws -> String {
         guard values.count == 1, let value = values.first else { throw ImportError.invalidCaption }
         guard value.utf8.count <= CaptionParser.maximumBytes else { throw ImportError.oversized }

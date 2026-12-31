@@ -10,7 +10,7 @@ import OSLog
 
 // Opt-in for disposable UI-test fixtures only; never log paths, titles or text.
 // The call surface exists in both configurations; Release never evaluates the message.
-private func nativeFixtureDiagnostic(_ message: @autoclosure () -> String) {
+func nativeFixtureDiagnostic(_ message: @autoclosure () -> String) {
     #if DEBUG
     guard ProcessInfo.processInfo.arguments.contains("--lf-ui-diagnostics") else { return }
     // OSLog interpolation itself captures values in an escaping autoclosure.

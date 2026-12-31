@@ -203,11 +203,20 @@ private struct CaptionPasteSheet: View {
     @State private var text = ""
     @State private var error: String?
     @State private var clipboardAccepted = false
+    @State private var clipboardRevision = UUID()
     @FocusState private var editing: Bool
     let request: CaptionImportRequest
     let commit: (String) throws -> Void
 
+    private var editorText: Binding<String> {
+        Binding(get: { text }, set: { value in
+            if text.isEmpty != value.isEmpty { clipboardRevision = UUID() }
+            text = value
+        })
+    }
+
     var body: some View {
+        let requestRevision = clipboardRevision
         NavigationStack {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Dán nội dung SRT/VTT có mốc thời gian mà bạn được phép sử dụng.")
@@ -216,15 +225,22 @@ private struct CaptionPasteSheet: View {
                 // reading the clipboard automatically. Never replace an
                 // existing learner draft without their explicit clear/edit.
                 PasteButton(payloadType: String.self) { values in
-                    guard text.isEmpty else { return }
+                    nativeFixtureDiagnostic("youtube paste callback received")
+                    guard CaptionClipboardDraft.canAccept(request: requestRevision, current: clipboardRevision, text: text) else {
+                        nativeFixtureDiagnostic("youtube paste callback stale")
+                        return
+                    }
                     do {
                         text = try CaptionClipboardDraft.validatedText(values)
+                        clipboardRevision = UUID()
                         error = nil
                         clipboardAccepted = true
                         editing = false
+                        nativeFixtureDiagnostic("youtube paste accepted")
                     } catch {
                         clipboardAccepted = false
                         self.error = error.localizedDescription
+                        nativeFixtureDiagnostic("youtube paste rejected")
                     }
                 }
                 .labelStyle(.titleAndIcon)
@@ -232,10 +248,15 @@ private struct CaptionPasteSheet: View {
                 .disabled(!text.isEmpty)
                 // Recreate the native paste control when a rejected draft
                 // is cleared, rather than retaining its disabled state.
-                .id(text.isEmpty)
+                .id(clipboardRevision)
                 .accessibilityLabel("Dán phụ đề từ bộ nhớ tạm")
                 .accessibilityIdentifier("youtube-caption-paste-clipboard")
-                TextEditor(text: $text)
+                if text.isEmpty {
+                    Text("Nếu nút dán không phản hồi, nhấn giữ ô nhập rồi chọn Dán.")
+                        .font(.footnote)
+                        .accessibilityIdentifier("youtube-caption-paste-help")
+                }
+                TextEditor(text: editorText)
                     .focused($editing)
                     .font(.body)
                     .textInputAutocapitalization(.never)
@@ -262,6 +283,7 @@ private struct CaptionPasteSheet: View {
                     // paste. Attached caption tracks remain untouched.
                     Button("Xóa nội dung nhập") {
                         editing = false
+                        clipboardRevision = UUID()
                         text = ""
                         self.error = nil
                         clipboardAccepted = false

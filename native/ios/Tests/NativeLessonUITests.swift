@@ -208,6 +208,7 @@ final class NativeLessonUITests: XCTestCase {
     func testYouTubeAuthoredCaptionPasteAndReviewAfterRelaunch() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
+        app.launchArguments += ["--lf-ui-diagnostics"]
         XCUIDevice.shared.orientation = .portrait
         app.launch()
         let library = app.buttons["Thư viện"]
@@ -276,6 +277,7 @@ final class NativeLessonUITests: XCTestCase {
         XCTAssertTrue(field.exists, "Clearing the draft must not dismiss the editor")
         XCTAssertFalse(submit.isEnabled, "Clearing a rejected draft must disable Save")
         XCTAssertFalse(app.staticTexts["youtube-caption-paste-error"].exists, "Clear must remove stale validation")
+        XCTAssertTrue(app.staticTexts["youtube-caption-paste-help"].exists, "Manual system editor paste recovery must be explained")
         // The disposable simulator clipboard contains the authored SRT.
         // Require the actual system-mediated paste gesture, not a test-only
         // callback, and verify exact content before committing it.
