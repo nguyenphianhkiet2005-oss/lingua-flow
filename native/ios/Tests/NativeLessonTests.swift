@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 import AVFoundation
 import Translation
 import Speech
@@ -6,6 +7,31 @@ import WebKit
 @testable import LinguaFlow
 
 final class NativeLessonTests: XCTestCase {
+    @MainActor
+    func testCaptionSystemPasteProviderDeliversExactTextToOriginalDraftCallback() async {
+        let target = CaptionPasteTarget()
+        let timedText = "1\n00:00:01,000 --> 00:00:03,000\nKeep the original draft."
+        let provider = NSItemProvider(object: timedText as NSString)
+        XCTAssertTrue(target.canPaste([provider]))
+        XCTAssertFalse(target.canPaste([]))
+        XCTAssertFalse(target.canPaste([provider, provider]))
+        let loaded = expectation(description: "system provider delivers original text")
+        target.receive = { values in
+            XCTAssertEqual(values, [timedText])
+            loaded.fulfill()
+        }
+        target.paste(itemProviders: [provider])
+        target.receive = { _ in XCTFail("Late provider result must not use a newer draft callback") }
+        await fulfillment(of: [loaded], timeout: 5)
+        var rejected = false
+        target.receive = { values in
+            XCTAssertTrue(values.isEmpty)
+            rejected = true
+        }
+        target.paste(itemProviders: [provider, provider])
+        XCTAssertTrue(rejected)
+    }
+
     @MainActor
     func testYouTubeRetryInvalidatesOldWebViewAndIgnoresLateTermination() {
         let controller = YouTubePlayerController()

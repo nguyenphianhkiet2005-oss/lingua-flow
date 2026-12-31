@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import WebKit
 import UniformTypeIdentifiers
 
@@ -190,6 +191,58 @@ struct OfficialYouTubePlayer: UIViewRepresentable {
     }
 }
 
+// A real UIKit paste control with a strongly retained target. The SwiftUI
+// PasteButton sometimes delivered no callback after a cleared draft on iPad.
+// No direct UIPasteboard access: UIKit supplies providers only on user action.
+@MainActor
+final class CaptionPasteTarget: NSObject, UIPasteConfigurationSupporting {
+    var pasteConfiguration: UIPasteConfiguration? = UIPasteConfiguration(forAccepting: NSString.self)
+    var receive: ([String]) -> Void = { _ in }
+
+    func canPaste(_ itemProviders: [NSItemProvider]) -> Bool {
+        itemProviders.count == 1 && itemProviders[0].canLoadObject(ofClass: NSString.self)
+    }
+
+    func paste(itemProviders: [NSItemProvider]) {
+        // Snapshot the draft-specific callback before the asynchronous load.
+        let completion = receive
+        nativeFixtureDiagnostic("youtube paste providers received")
+        guard canPaste(itemProviders) else { completion([]); return }
+        itemProviders[0].loadObject(ofClass: NSString.self) { object, _ in
+            let values = (object as? String).map { [$0] } ?? []
+            DispatchQueue.main.async { completion(values) }
+        }
+    }
+}
+
+private struct CaptionSystemPasteControl: UIViewRepresentable {
+    let enabled: Bool
+    let receive: ([String]) -> Void
+
+    func makeCoordinator() -> CaptionPasteTarget { CaptionPasteTarget() }
+
+    func makeUIView(context: Context) -> UIPasteControl {
+        let configuration = UIPasteControl.Configuration()
+        configuration.displayMode = .iconAndLabel
+        let control = UIPasteControl(configuration: configuration)
+        control.target = context.coordinator
+        control.accessibilityLabel = "Dán phụ đề từ bộ nhớ tạm"
+        control.accessibilityIdentifier = "youtube-caption-paste-clipboard"
+        context.coordinator.receive = receive
+        return control
+    }
+
+    func updateUIView(_ control: UIPasteControl, context: Context) {
+        context.coordinator.receive = receive
+        if enabled {
+            if control.target !== context.coordinator { control.target = context.coordinator }
+        } else {
+            control.target = nil
+            control.isEnabled = false
+        }
+    }
+}
+
 private struct CaptionImportRequest: Identifiable {
     let id = UUID()
     let videoID: String
@@ -224,7 +277,7 @@ private struct CaptionPasteSheet: View {
                 // Use a system-mediated, user-initiated paste instead of
                 // reading the clipboard automatically. Never replace an
                 // existing learner draft without their explicit clear/edit.
-                PasteButton(payloadType: String.self) { values in
+                CaptionSystemPasteControl(enabled: text.isEmpty) { values in
                     nativeFixtureDiagnostic("youtube paste callback received")
                     guard CaptionClipboardDraft.canAccept(request: requestRevision, current: clipboardRevision, text: text) else {
                         nativeFixtureDiagnostic("youtube paste callback stale")
@@ -243,14 +296,11 @@ private struct CaptionPasteSheet: View {
                         nativeFixtureDiagnostic("youtube paste rejected")
                     }
                 }
-                .labelStyle(.titleAndIcon)
-                .frame(minHeight: 44)
+                .frame(width: 120, height: 44)
                 .disabled(!text.isEmpty)
                 // Recreate the native paste control when a rejected draft
                 // is cleared, rather than retaining its disabled state.
                 .id(clipboardRevision)
-                .accessibilityLabel("Dán phụ đề từ bộ nhớ tạm")
-                .accessibilityIdentifier("youtube-caption-paste-clipboard")
                 if text.isEmpty {
                     Text("Nếu nút dán không phản hồi, nhấn giữ ô nhập rồi chọn Dán.")
                         .font(.footnote)
