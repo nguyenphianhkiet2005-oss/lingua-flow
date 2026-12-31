@@ -264,6 +264,25 @@ def verify_clipboard_fixture(expected, observed):
         raise subprocess.CalledProcessError(1, ["disposable simulator QA clipboard mismatch"])
 
 
+def seed_and_verify_clipboard(udid, expected, budget, write=subprocess.run,
+                              read=subprocess.check_output, pause=time.sleep):
+    """Retry only transient simulator IPC timeout before any UI assertion."""
+    for attempt in range(2):
+        try:
+            write(["xcrun", "simctl", "pbcopy", udid], input=expected,
+                  text=True, check=True, timeout=budget.timeout(30))
+            observed = read(["xcrun", "simctl", "pbpaste", udid],
+                            text=True, timeout=budget.timeout(30))
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+            if attempt or (isinstance(error, subprocess.CalledProcessError) and error.returncode != 60):
+                raise
+            print("NATIVE_CLIPBOARD_IPC_TIMEOUT: retry fixture setup once", flush=True)
+            pause(budget.timeout(5))
+        else:
+            verify_clipboard_fixture(expected, observed)
+            return
+
+
 def prepare_seeded_ui(filters, reboot, reinstall):
     """Isolate the first UI stage from hosted XCTest accessibility state."""
     if filters == ["-only-testing:" + YOUTUBE_PASTE_TEST]:
@@ -465,14 +484,7 @@ def main(listing=False):
         if clipboard is not None:
             # Authored QA text only, on the disposable simulator. The app
             # must still receive it through an actual visible PasteButton tap.
-            subprocess.run(["xcrun", "simctl", "pbcopy", udid],
-                           input=clipboard, text=True, check=True,
-                           timeout=budget.timeout(30))
-            # Fail at the fixture boundary rather than blaming the app if
-            # CoreSimulator did not deliver the original authored text.
-            received = subprocess.check_output(["xcrun", "simctl", "pbpaste", udid],
-                                               text=True, timeout=budget.timeout(30))
-            verify_clipboard_fixture(clipboard, received)
+            seed_and_verify_clipboard(udid, clipboard, budget)
             print("NATIVE_CLIPBOARD_FIXTURE_VERIFIED", flush=True)
         try:
             test_command(prebuilt_test_command(command, filters), timeout)
@@ -641,6 +653,33 @@ class StageTests(unittest.TestCase):
             (root / "manifest.json").write_text(json.dumps(manifest))
             with self.assertRaises(ValueError):
                 retain_files_picker_screenshots(root, out)
+
+    def test_clipboard_ipc_timeout_retries_only_fixture_setup(self):
+        calls = []
+        def write(args, **kwargs):
+            calls.append(args)
+            if len(calls) == 1:
+                raise subprocess.CalledProcessError(60, args)
+        seed_and_verify_clipboard("disposable", "one\ntwo", SimulatorBudget(),
+                                  write=write, read=lambda *args, **kw: "one\ntwo",
+                                  pause=lambda delay: None)
+        self.assertEqual(len(calls), 2)
+        calls.clear()
+        def permanent(args, **kwargs):
+            calls.append(args)
+            raise subprocess.CalledProcessError(1, args)
+        with self.assertRaises(subprocess.CalledProcessError):
+            seed_and_verify_clipboard("disposable", "one", SimulatorBudget(),
+                                      write=permanent, pause=lambda delay: None)
+        self.assertEqual(len(calls), 1)
+        calls.clear()
+        with self.assertRaises(subprocess.CalledProcessError):
+            seed_and_verify_clipboard("disposable", "one", SimulatorBudget(),
+                                      write=lambda *args, **kw: calls.append(args),
+                                      read=lambda *args, **kw: "wrong",
+                                      pause=lambda delay: None)
+        self.assertEqual(len(calls), 1)
+
 
     def test_clipboard_fixture_verification_keeps_multiline_payload(self):
         verify_clipboard_fixture("one\ntwo", "one\r\ntwo\n")

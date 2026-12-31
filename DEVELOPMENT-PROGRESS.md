@@ -1,5 +1,11 @@
 # LinguaFlow development progress
 
+### Native final matrix evidence and isolated clipboard fixture recovery — 2026-12-30 Eastern
+
+- Exact 7267264e [52870294170](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52870294170) terminal: iPhone unsigned device/simulator builds and 11 hosted tests passed, local touch/correction/relaunch passed; authored gate stopped before any UI assertion on CoreSimulator pbcopy POSIX 60 (operation timed out). Notebook and Files failed (picker non-dismissal); link/layout timed out at remaining job budget. iPad evidence as below. No complete exact matrix.
+- Add one bounded retry of disposable simulator clipboard setup for observed IPC timeout/exit 60 only, before any learner UI assertion. Verify clipboard content; permanent errors/mismatches fail without retry. No test rerun, no increased job budget, no trust in unverified clipboard, no live claim. Runner 43 self-tests and mock bridge passed locally; retained clipboard draft UI and Swift tests from previous candidate pending exact native CI.
+
+
 ### Caption clipboard recovery and validation — 2026-12-30 Eastern
 
 - Exact 7267264e [52870294170](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/52870294170): portable passed; iPad built unsigned and passed all 11 hosted, notebook, actual Files, local touch/correction/relaunch, and YouTube link/layout (actual system URL paste verified). Authored caption stage accepted invalid text and cleared it, then the exact SRT accessibility assertion failed after PasteButton tap; no save/relaunch proof. Offline starter timed out at job limit. iPhone still running at checkpoint.
