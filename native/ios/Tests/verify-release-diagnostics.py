@@ -10,7 +10,7 @@ parser.add_argument("--debug", action="store_true", help="Also check actual OSLo
 args = parser.parse_args()
 source = Path(__file__).resolve().parents[1] / "LinguaFlow/Sources/LinguaFlowApp.swift"
 text = source.read_text(encoding="utf-8")
-start = text.index("private func nativeFixtureDiagnostic(")
+start = text.index("func nativeFixtureDiagnostic(")
 end = text.index("\n// Bound the AVFoundation", start)
 helper = text[start:end]
 program = r"""
