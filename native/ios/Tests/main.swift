@@ -257,6 +257,7 @@ precondition(!YouTubeStudyLayout(width: 400, height: 180).canEmbed)
 precondition(YouTubeStudyMode.playback.usesPlayer && !YouTubeStudyMode.playback.startsSavedOnly)
 precondition(!YouTubeStudyMode.prepareCaptions.usesPlayer && !YouTubeStudyMode.prepareCaptions.startsSavedOnly)
 precondition(!YouTubeStudyMode.savedReview.usesPlayer && YouTubeStudyMode.savedReview.startsSavedOnly)
+precondition(!YouTubeStudyMode.readCaptions.usesPlayer && !YouTubeStudyMode.readCaptions.startsSavedOnly)
 print("YouTube study layout: portrait phone/tablet, wide tablet/phone, minimum embed viewport passed")
 
 // Source-first YouTube translation contract: fresh result, old response, manual
@@ -264,7 +265,9 @@ print("YouTube study layout: portrait phone/tablet, wide tablet/phone, minimum e
 var translationShelf = YouTubeShelf()
 try translationShelf.open(ytID)
 var sourceOnly = translationShelf.current!
+precondition(sourceOnly.offlineStudyMode == .prepareCaptions)
 try sourceOnly.attach(en, vietnamese: false, duration: 30)
+precondition(sourceOnly.offlineStudyMode == .prepareCaptions)
 sourceOnly.position = 3.2
 sourceOnly.saved = [en[1].id]
 translationShelf.lessons[ytID] = sourceOnly
@@ -284,6 +287,7 @@ precondition(translationShelf.current == sourceOnly)
 var manualShelf = translationShelf
 var manualLesson = sourceOnly
 try manualLesson.attach(vi, vietnamese: true, duration: 30)
+precondition(manualLesson.offlineStudyMode == .readCaptions)
 manualShelf.lessons[ytID] = manualLesson
 do {
     try manualShelf.applyDeviceTranslation(videoID: ytID, source: en, responses: responses)
@@ -294,6 +298,7 @@ try translationShelf.applyDeviceTranslation(videoID: ytID, source: en, responses
 let translatedShelf = try JSONDecoder().decode(YouTubeShelf.self, from: JSONEncoder().encode(translationShelf))
 precondition(translatedShelf.current?.vietnamese == vi)
 precondition(translatedShelf.current?.translationSource == "apple-device")
+precondition(translatedShelf.current?.offlineStudyMode == .readCaptions)
 precondition(translatedShelf.current?.position == 3.2 && translatedShelf.current?.saved == [en[1].id])
 print("YouTube translation fixture contract: stale, source-echo and manual overwrite rejection; aligned translation and progress restore passed")
 

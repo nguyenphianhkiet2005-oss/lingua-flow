@@ -340,6 +340,10 @@ struct YouTubeStudyView: View {
                                 Text("Ôn tập ngoại tuyến").font(.headline)
                                     .accessibilityIdentifier("youtube-offline-review-title")
                                 Text("Đọc câu và từ đã lưu mà không kết nối YouTube.").font(.footnote)
+                            } else if mode == .readCaptions {
+                                Text("Đọc phụ đề ngoại tuyến").font(.headline)
+                                    .accessibilityIdentifier("youtube-offline-read-title")
+                                Text("Đọc toàn bộ phụ đề Anh–Việt có trên máy. Mở video lại để nghe, tua hoặc lặp câu.").font(.footnote)
                             } else {
                                 Text("Chuẩn bị phụ đề").font(.headline)
                                     .accessibilityIdentifier("youtube-prepare-title")
@@ -420,6 +424,13 @@ struct YouTubeStudyView: View {
                                         }.disabled(storageFailed).frame(minHeight: 44)
                                             .accessibilityIdentifier("youtube-prepare-" + id)
                                     }
+                                    if shelf.lessons[id]?.offlineStudyMode == .readCaptions {
+                                        Button("Đọc toàn bộ phụ đề ngoại tuyến") {
+                                            do { try open(id, mode: .readCaptions) }
+                                            catch { self.error = error.localizedDescription }
+                                        }.disabled(storageFailed).frame(minHeight: 44)
+                                            .accessibilityIdentifier("youtube-offline-read-" + id)
+                                    }
                                     if shelf.lessons[id]?.hasSavedReview == true {
                                         Button("Ôn câu và từ đã lưu") {
                                             do { try open(id, mode: .savedReview) }
@@ -494,16 +505,18 @@ struct YouTubeStudyView: View {
         }
     }
 
-    // A learner who already opened the video can leave a slow player without
-    // abandoning the same lesson or losing the last sampled position.
+    // Leave the player without abandoning the same lesson or losing its
+    // last sampled position. Full bilingual lessons remain readable even
+    // if YouTube is blocked or the learner wants to review without playback.
     private func prepareCurrentCaptions() {
-        guard mode.usesPlayer, lesson != nil else { return }
+        guard mode.usesPlayer, let lesson else { return }
+        let destination = lesson.offlineStudyMode
         flushPosition()
         player.closePlayer()
         loop = nil
         selection = nil
         savedOnly = false
-        mode = .prepareCaptions
+        mode = destination
     }
 
     func flushPosition() {
@@ -669,10 +682,13 @@ struct YouTubeStudyView: View {
                         Text("Dịch tự động trên thiết bị — hãy đối chiếu với câu gốc.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
-                    if mode.usesPlayer && (lesson.english.isEmpty || lesson.vietnamese.isEmpty) {
-                        Button("Chuẩn bị phụ đề không tải video") { prepareCurrentCaptions() }
-                            .buttonStyle(.bordered).frame(minHeight: 44)
-                            .accessibilityIdentifier("youtube-prepare-current")
+                    if mode.usesPlayer {
+                        let complete = lesson.offlineStudyMode == .readCaptions
+                        Button(complete ? "Đọc phụ đề không mở video" : "Chuẩn bị phụ đề không tải video") {
+                            prepareCurrentCaptions()
+                        }
+                        .buttonStyle(.bordered).frame(minHeight: 44)
+                        .accessibilityIdentifier(complete ? "youtube-read-current" : "youtube-prepare-current")
                     }
                     if !lesson.english.isEmpty {
                         if let duration = currentSample?.duration,

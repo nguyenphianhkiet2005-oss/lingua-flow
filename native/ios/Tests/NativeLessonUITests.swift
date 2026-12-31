@@ -367,6 +367,29 @@ final class NativeLessonUITests: XCTestCase {
         print("NATIVE_YOUTUBE_PASTE_STAGE ordinary reopen saved review verified")
         XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 15), "Ordinary reopen must still construct the official player")
         print("NATIVE_YOUTUBE_PASTED_CAPTIONS rejected untimed draft, entered SRT/VTT, saved and reopened bilingual cue (authored test only)")
+        // A complete bilingual lesson must not trap the learner in a slow
+        // player. The explicit reading action leaves playback but preserves
+        // the full transcript and saved bookmark.
+        let readCurrent = captionScroll.buttons["youtube-read-current"]
+        reveal(readCurrent)
+        readCurrent.tap()
+        XCTAssertTrue(app.staticTexts["youtube-offline-read-title"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["youtube-resume-player"].exists)
+        XCTAssertEqual(app.buttons["youtube-saved-only"].value as? String, "Tắt")
+        XCTAssertTrue(cue.label.contains("The video is for Anna."))
+        XCTAssertTrue(cue.label.contains("Video cho Anna."))
+        XCTAssertEqual(save.label, "Bỏ lưu")
+        XCTAssertFalse(app.webViews.firstMatch.exists, "Offline full transcript must not retain the player")
+        app.buttons["Link khác"].tap()
+        let readFromLibrary = app.buttons["youtube-offline-read-M7lc1UVf-VE"]
+        XCTAssertTrue(readFromLibrary.waitForExistence(timeout: 10))
+        readFromLibrary.tap()
+        XCTAssertTrue(app.staticTexts["youtube-offline-read-title"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons["youtube-saved-only"].value as? String, "Tắt")
+        XCTAssertTrue(cue.label.contains("Video cho Anna."))
+        XCTAssertEqual(save.label, "Bỏ lưu")
+        XCTAssertFalse(app.webViews.firstMatch.exists)
+        print("NATIVE_YOUTUBE_FULL_OFFLINE_READ player exit and library entry preserve bilingual caption/bookmark")
     }
 
     @MainActor

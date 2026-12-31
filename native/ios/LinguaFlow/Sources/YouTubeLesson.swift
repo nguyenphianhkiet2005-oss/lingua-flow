@@ -4,7 +4,7 @@ import Foundation
 // Keep the official embedded player at least 200 × 200 points; switch a
 // portrait tablet to stacked study instead of treating it as a desktop.
 enum YouTubeStudyMode: Equatable {
-    case playback, prepareCaptions, savedReview
+    case playback, prepareCaptions, readCaptions, savedReview
     var usesPlayer: Bool { self == .playback }
     var startsSavedOnly: Bool { self == .savedReview }
 }
@@ -101,6 +101,11 @@ struct YouTubeLesson: Codable, Equatable, EditableTranslations, WordNotebook {
     var position: Double = 0
     var saved: Set<String> = []
     var watchURL: URL? { URL(string: "https://www.youtube.com/watch?v=" + videoID) }
+    // No new stored state: reopening a source-only shelf still offers
+    // preparation, while an imported bilingual shelf offers full reading.
+    var offlineStudyMode: YouTubeStudyMode {
+        !english.isEmpty && !vietnamese.isEmpty ? .readCaptions : .prepareCaptions
+    }
     // Existing shelves can contain empty/source-only lessons. Display offline
     // review only for actual saved cues or notes tied to a retained cue.
     var hasSavedReview: Bool {
