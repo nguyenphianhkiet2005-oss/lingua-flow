@@ -722,7 +722,6 @@ private struct LessonDocumentPicker: UIViewControllerRepresentable {
 struct StudyView: View {
     @StateObject private var model = StudyModel()
     @Environment(\.scenePhase) private var phase
-    @State private var picking = false
     @State private var documentImportError: String?
     @State private var documentRequest: LocalDocumentRequest?
     @State private var media: URL?
@@ -814,25 +813,26 @@ struct StudyView: View {
                     }
                 }
             }
-            .fullScreenCover(isPresented: $picking, onDismiss: {
-                // Covers may also be dismissed by the system without a delegate.
-                if !picking { documentRequest = nil }
-            }) {
-                if let request = documentRequest {
-                    LessonDocumentPicker(contentTypes: request.kind == 0 ? [.movie, .audio] : [.item],
-                                         copySelectedMedia: request.kind == 0) { url in
-                        // Ignore delayed callbacks from an earlier picker, including
-                        // cancellation: they must not dismiss a newer picker.
-                        guard documentRequest?.id == request.id else { return }
-                        if let url {
-                            if request.matches(draft: media, source: english, lesson: model.lesson) {
-                                receiveImport(.success(url), request: request)
-                            } else {
-                                documentImportError = "Bài học hoặc phụ đề đã thay đổi. Hãy chọn tệp lại."
-                            }
-                        }
-                        picking = false
+            // Make the request itself the presentation state. A Boolean cover
+            // could be built before the separate optional request was visible,
+            // leaving an empty cover instead of the system document picker.
+            .fullScreenCover(item: $documentRequest) { request in
+                LessonDocumentPicker(contentTypes: request.kind == 0 ? [.movie, .audio] : [.item],
+                                     copySelectedMedia: request.kind == 0) { url in
+                    // Ignore delayed callbacks from an earlier picker, including
+                    // cancellation: they must not dismiss a newer picker.
+                    guard documentRequest?.id == request.id else {
+                        nativeFixtureDiagnostic("picker callback ignored obsolete request")
+                        return
                     }
+                    if let url {
+                        if request.matches(draft: media, source: english, lesson: model.lesson) {
+                            receiveImport(.success(url), request: request)
+                        } else {
+                            documentImportError = "Bài học hoặc phụ đề đã thay đổi. Hãy chọn tệp lại."
+                        }
+                    }
+                    documentRequest = nil
                 }
             }
             .fullScreenCover(isPresented: $showYouTube) { YouTubeStudyView() }
@@ -964,12 +964,14 @@ struct StudyView: View {
     }
 
     private func beginPicking(_ target: LocalDocumentRequest.Target) {
-        guard !picking, documentRequest == nil, !model.importing else { return }
-        documentRequest = LocalDocumentRequest(target: target)
+        guard documentRequest == nil, !model.importing else { return }
         documentImportError = nil
-        // Use the same genuine UIKit Files picker on both platforms: the SwiftUI
-        // importer also stalled before its callback on the iPhone simulator.
-        picking = true
+        // One immutable item carries both the presentation and its exact target.
+        // SwiftUI retires it on system dismissal; delegate completion retires
+        // only the matching item.
+        let request = LocalDocumentRequest(target: target)
+        nativeFixtureDiagnostic("picker requested kind=\(request.kind)")
+        documentRequest = request
     }
 
     private func receiveImport(_ result: Result<URL, Error>, request: LocalDocumentRequest) {

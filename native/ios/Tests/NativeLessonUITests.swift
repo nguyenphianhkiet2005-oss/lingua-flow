@@ -894,6 +894,11 @@ final class FilesImportUITests: XCTestCase {
         reveal(media, in: scroll)
         XCTAssertGreaterThanOrEqual(media.frame.height, 44, "Media import touch target")
         media.tap()
+        // The old split presentation state could leave an empty cover.
+        // Prove the actual system picker is presented before navigating Files.
+        XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 30),
+                      "System Files picker must open after a single media tap. UI: " + app.debugDescription)
+        print("NATIVE_FILES_PICKER_PRESENTED")
         chooseFile("LF-import-audio", in: app)
         let selected = app.staticTexts["selected-local-media"]
         XCTAssertTrue(selected.waitForExistence(timeout: 20),
