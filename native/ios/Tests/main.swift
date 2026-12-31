@@ -30,7 +30,22 @@ precondition(trackRequest.matches(draft: nil, source: [], lesson: untranslated))
 precondition(!trackRequest.matches(draft: nil, source: [], lesson: lesson))
 precondition(!trackRequest.matches(draft: nil, source: [], lesson: nil))
 precondition(trackRequest.id != LocalDocumentRequest(target: trackRequest.target).id)
-print("Local Files request identity, stale draft/source and already translated lesson rejection passed")
+var handoff = LocalDocumentHandoff()
+var presentedRequest: LocalDocumentRequest? = mediaRequest
+handoff.begin(mediaRequest)
+// Reproduce the real UIKit ordering: item binding clears before delegate.
+presentedRequest = nil
+precondition(presentedRequest == nil && handoff.finish(mediaRequest),
+             "System dismissal before selection must not reject its current callback")
+precondition(!handoff.finish(mediaRequest), "Duplicate callback must not commit twice")
+handoff.begin(englishRequest)
+handoff.begin(targetRequest)
+precondition(!handoff.finish(englishRequest), "Old selection or cancellation must not consume a newer request")
+precondition(handoff.finish(targetRequest))
+handoff.begin(trackRequest)
+precondition(handoff.finish(trackRequest), "Cancellation also retires its own token")
+precondition(!handoff.finish(trackRequest))
+print("Local Files request identity, dismissal-before-delegate and one-shot handoff passed")
 
 let captionFolder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
 try FileManager.default.createDirectory(at: captionFolder, withIntermediateDirectories: true)

@@ -42,6 +42,19 @@ struct LocalDocumentRequest: Identifiable, Equatable {
     }
 }
 
+// UIKit can dismiss its cover before delivering a selected URL. Presentation
+// state is not callback identity. A new request supersedes the old one; a
+// selection or cancellation consumes its own token exactly once.
+struct LocalDocumentHandoff {
+    private var pendingID: UUID?
+    mutating func begin(_ request: LocalDocumentRequest) { pendingID = request.id }
+    mutating func finish(_ request: LocalDocumentRequest) -> Bool {
+        guard pendingID == request.id else { return false }
+        pendingID = nil
+        return true
+    }
+}
+
 enum ImportError: LocalizedError {
     case invalidCaption, misaligned, oversized, invalidMedia, mediaInspectionTimedOut, captionBeyondMedia, incompleteTranslation, changedDecimal, changedClock, staleTranslation
     var errorDescription: String? {

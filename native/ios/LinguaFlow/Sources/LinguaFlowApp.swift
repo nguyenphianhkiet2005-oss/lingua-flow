@@ -724,6 +724,7 @@ struct StudyView: View {
     @Environment(\.scenePhase) private var phase
     @State private var documentImportError: String?
     @State private var documentRequest: LocalDocumentRequest?
+    @State private var documentHandoff = LocalDocumentHandoff()
     @State private var media: URL?
     @State private var mediaTitle = ""
     @State private var english: [Cue] = []
@@ -821,10 +822,14 @@ struct StudyView: View {
                                      copySelectedMedia: request.kind == 0) { url in
                     // Ignore delayed callbacks from an earlier picker, including
                     // cancellation: they must not dismiss a newer picker.
-                    guard documentRequest?.id == request.id else {
+                    // UIKit may dismiss the cover (and clear documentRequest)
+                    // before calling didPickDocumentsAt. Use the separate
+                    // one-shot handoff identity, not the presentation binding.
+                    guard documentHandoff.finish(request) else {
                         nativeFixtureDiagnostic("picker callback ignored obsolete request")
                         return
                     }
+                    nativeFixtureDiagnostic("picker callback current coverPresent=\(documentRequest != nil)")
                     if let url {
                         if request.matches(draft: media, source: english, lesson: model.lesson) {
                             receiveImport(.success(url), request: request)
@@ -832,7 +837,7 @@ struct StudyView: View {
                             documentImportError = "Bài học hoặc phụ đề đã thay đổi. Hãy chọn tệp lại."
                         }
                     }
-                    documentRequest = nil
+                    if documentRequest?.id == request.id { documentRequest = nil }
                 }
             }
             .fullScreenCover(isPresented: $showYouTube) { YouTubeStudyView() }
@@ -966,10 +971,10 @@ struct StudyView: View {
     private func beginPicking(_ target: LocalDocumentRequest.Target) {
         guard documentRequest == nil, !model.importing else { return }
         documentImportError = nil
-        // One immutable item carries both the presentation and its exact target.
-        // SwiftUI retires it on system dismissal; delegate completion retires
-        // only the matching item.
+        // The immutable item drives presentation. Keep its handoff token
+        // alive until its delegate returns, or a later request supersedes it.
         let request = LocalDocumentRequest(target: target)
+        documentHandoff.begin(request)
         nativeFixtureDiagnostic("picker requested kind=\(request.kind)")
         documentRequest = request
     }
