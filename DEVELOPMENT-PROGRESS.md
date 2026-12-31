@@ -1,5 +1,11 @@
 # LinguaFlow development progress
 
+### Recover a disposable simulator pasteboard after two IPC timeouts — 2026-12-31 Eastern
+
+- Final exact f4b56ec0 [53032851983](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/53032851983): iPhone unsigned build and 12 hosted PASS, actual Files UI PASS, notebook/local learning/layout/starter/screenshot/consent PASS. Authored YouTube paste stage failed before UI test launch: simctl pbcopy twice returned NSPOSIXErrorDomain 60 after a slow reboot. Later link-stage clipboard fixture verified. iPad authored paste/relaunch/review PASS, Files failed before delegate as recorded below. No evidence the UIKit caption target failed on iPhone; no exact-head full matrix.
+- Only after two transient clipboard IPC timeouts, recover the selected disposable simulator once using existing bounded boot recovery, reinstall the exact candidate, reseed authored QA fixture and restore appearance, then write/read-verify clipboard once more. No learner assertions retried, no mismatch/non-timeout recovery, no increase to global stage budget, no real clipboard or device touched. The actual system paste and durable review assertions remain mandatory.
+- 45 local Python runner tests PASS (new recovery ordering, exhausted transient failure and mismatch tests); mock iframe contract PASS. Combined with prior detached Files recovery test; exact-head CI pending. Still no real device, live authorized automatic captions/ASR/dynamic translation or signed production/App Store/Android proof.
+
 ### Verify retained caption paste and exercise a visible Files recovery gesture — 2026-12-31 Eastern
 
 - Exact f4b56ec0 [53032851983](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/53032851983) portable PASS, iPad unsigned build and 12 hosted tests PASS including the new provider test. Actual system paste **PASS**, authored EN after invalid draft, VI, bookmark, offline relaunch, regular reopen and full offline reading (170.188 s; providers/callback/accepted markers). Notebook, local learning/correction, layout, starter/screenshot and speech-consent passed. Exact earlier 0140cf65 [53016598365](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/53016598365) iPhone all gates passed; iPad Files passed but authored paste failed. Do not combine heads into a single release gate.

@@ -265,19 +265,29 @@ def verify_clipboard_fixture(expected, observed):
 
 
 def seed_and_verify_clipboard(udid, expected, budget, write=subprocess.run,
-                              read=subprocess.check_output, pause=time.sleep):
-    """Retry only transient simulator IPC timeout before any UI assertion."""
-    for attempt in range(2):
+                              read=subprocess.check_output, pause=time.sleep,
+                              recover=None):
+    """Recover a disposable simulator only after repeated IPC timeouts.
+
+    Never retry a learner assertion, permanent error, or mismatched payload.
+    """
+    for attempt in range(3 if recover is not None else 2):
         try:
             write(["xcrun", "simctl", "pbcopy", udid], input=expected,
                   text=True, check=True, timeout=budget.timeout(30))
             observed = read(["xcrun", "simctl", "pbpaste", udid],
                             text=True, timeout=budget.timeout(30))
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
-            if attempt or (isinstance(error, subprocess.CalledProcessError) and error.returncode != 60):
+            if isinstance(error, subprocess.CalledProcessError) and error.returncode != 60:
                 raise
-            print("NATIVE_CLIPBOARD_IPC_TIMEOUT: retry fixture setup once", flush=True)
-            pause(budget.timeout(5))
+            if attempt == 0:
+                print("NATIVE_CLIPBOARD_IPC_TIMEOUT: retry fixture setup once", flush=True)
+                pause(budget.timeout(5))
+            elif attempt == 1 and recover is not None:
+                print("NATIVE_CLIPBOARD_IPC_TIMEOUT: recover disposable simulator before final fixture attempt", flush=True)
+                recover()
+            else:
+                raise
         else:
             verify_clipboard_fixture(expected, observed)
             return
@@ -487,7 +497,16 @@ def main(listing=False):
         if clipboard is not None:
             # Authored QA text only, on the disposable simulator. The app
             # must still receive it through an actual visible PasteButton tap.
-            seed_and_verify_clipboard(udid, clipboard, budget)
+            def recover_clipboard_fixture():
+                # No UI test has launched. Reinstall only the disposable
+                # exact-head candidate and reseed its authored QA data after
+                # the same bounded boot recovery used for stalled installs.
+                recover()
+                fresh()
+                run("python3", "native/ios/Tests/seed-ui-lesson.py", udid)
+                sim("ui", "appearance", appearance)
+            seed_and_verify_clipboard(udid, clipboard, budget,
+                                      recover=recover_clipboard_fixture)
             print("NATIVE_CLIPBOARD_FIXTURE_VERIFIED", flush=True)
         try:
             test_command(prebuilt_test_command(command, filters), timeout)
@@ -683,6 +702,36 @@ class StageTests(unittest.TestCase):
                                       pause=lambda delay: None)
         self.assertEqual(len(calls), 1)
 
+
+    def test_repeated_clipboard_timeout_recovers_once_before_final_fixture_attempt(self):
+        calls = []
+        def write(args, **kwargs):
+            calls.append("write")
+            if calls.count("write") <= 2:
+                raise subprocess.CalledProcessError(60, args)
+        seed_and_verify_clipboard("disposable", "one", SimulatorBudget(),
+                                  write=write, read=lambda *a, **k: "one",
+                                  pause=lambda delay: calls.append("pause"),
+                                  recover=lambda: calls.append("recover"))
+        self.assertEqual(calls, ["write", "pause", "write", "recover", "write"])
+
+    def test_clipboard_recovery_does_not_mask_final_failure_or_wrong_payload(self):
+        calls = []
+        def write(args, **kwargs):
+            calls.append("write")
+            raise subprocess.CalledProcessError(60, args)
+        with self.assertRaises(subprocess.CalledProcessError):
+            seed_and_verify_clipboard("disposable", "one", SimulatorBudget(),
+                                      write=write, pause=lambda delay: None,
+                                      recover=lambda: calls.append("recover"))
+        self.assertEqual(calls, ["write", "write", "recover", "write"])
+        calls.clear()
+        with self.assertRaises(subprocess.CalledProcessError):
+            seed_and_verify_clipboard("disposable", "one", SimulatorBudget(),
+                                      write=lambda *a, **k: calls.append("write"),
+                                      read=lambda *a, **k: "wrong",
+                                      recover=lambda: calls.append("recover"))
+        self.assertEqual(calls, ["write"])
 
     def test_clipboard_fixture_verification_keeps_multiline_payload(self):
         verify_clipboard_fixture("one\ntwo", "one\r\ntwo\n")
