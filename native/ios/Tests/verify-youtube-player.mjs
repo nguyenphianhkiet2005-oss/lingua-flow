@@ -11,6 +11,11 @@ const script = html.match(/<script>([\s\S]*?)<\/script>/)[1]
   .replaceAll("__START__", "9");
 const events = [], calls = [];
 let config, changed = false;
+let failingCommand;
+function issueCommand(name, ...args) {
+  calls.push([name, ...args]);
+  if (failingCommand === name) throw Error('player command unavailable');
+}
 let reportedRate = 1, availableRates = [1, 1.25], rateReadError = false;
 let unknownVideo = false, reportedTime = 10.25, reportedDuration = 60, reportedState = 1, readError = false, readDurationError = false;
 const player = {
@@ -18,12 +23,12 @@ const player = {
   getCurrentTime: () => { if (readError) throw Error('temporarily unavailable'); return reportedTime; },
   getDuration: () => { if (readDurationError) throw Error('duration unavailable'); return reportedDuration; },
   getPlayerState: () => reportedState,
-  seekTo: (...args) => calls.push(["seek", ...args]),
-  pauseVideo: () => calls.push(["pause"]),
-  playVideo: () => calls.push(["play"]),
+  seekTo: (...args) => issueCommand("seek", ...args),
+  pauseVideo: () => issueCommand("pause"),
+  playVideo: () => issueCommand("play"),
   getAvailablePlaybackRates: () => { if (rateReadError) throw Error("rates temporarily unavailable"); return availableRates; },
   getPlaybackRate: () => reportedRate,
-  setPlaybackRate: (...args) => calls.push(["rate", ...args]),
+  setPlaybackRate: (...args) => issueCommand("rate", ...args),
 };
 let timer, timeout, intervalStarts = 0;
 const lifecycle = {};
@@ -202,13 +207,40 @@ context.studyRepeat(15, 18);
 assert.equal(calls.length, 7);
 context.studyPause();
 assert.deepEqual(calls.at(-1), ["pause"]);
+// The player can lose its command transport after a valid sample. A failed
+// seek must not continue into play, and the native bridge must explicitly
+// invalidate stale cue/rate state and surface the failed action.
+changed = false;
+timer();
+for (const [failure, action, expectedCalls] of [
+  ["seek", () => context.studySeek(15, 18), [["seek",15,true]]],
+  ["pause", () => context.studyHold(15, 18), [["pause"]]],
+  ["seek", () => context.studyRepeat(15, 18), [["seek",15,true]]],
+  ["play", () => context.studyRepeat(15, 18), [["seek",15,true],["play"]]],
+  ["rate", () => context.studyRate(1.25), [["rate",1.25]]],
+  ["pause", () => context.studyPause(), [["pause"]]],
+]) {
+  const start = calls.length, eventStart = events.length;
+  failingCommand = failure;
+  assert.doesNotThrow(action, "player command error must not escape the bridge");
+  assert.deepEqual(calls.slice(start), expectedCalls, "no later action after failure");
+  assert.deepEqual(events.slice(eventStart).map(event => event.event),
+    ["sampleUnavailable","commandFailed"]);
+  failingCommand = undefined;
+  const beforeSample = calls.length;
+  timer();
+  assert.equal(events.at(-1).event, "time", "confirmed clock may recover after failure");
+  assert.equal(calls.length, beforeSample, "recovering clock must not retry the action");
+}
 // Reproduce WebKit page suspension/restoration using actual bridge callbacks.
 // No stale caption, commands or automatic playback while hidden; the same
 // iframe resumes clock sampling when shown, without duplicate intervals.
 changed = false;
 timer();
 const beforeHide = calls.length;
-lifecycle.pagehide();
+failingCommand = "pause";
+assert.doesNotThrow(() => lifecycle.pagehide(), "page teardown must tolerate a failed pause");
+failingCommand = undefined;
 assert.equal(events.at(-1).event, "sampleUnavailable");
 assert.deepEqual(calls.slice(beforeHide), [["pause"]]);
 const hiddenEvents = events.length;

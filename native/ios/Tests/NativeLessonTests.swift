@@ -87,6 +87,25 @@ final class NativeLessonTests: XCTestCase {
     }
 
     @MainActor
+    func testYouTubeCommandFailureIdentityAndCloseRecovery() {
+        let controller = YouTubePlayerController()
+        let web = WKWebView()
+        controller.attach(web)
+        XCTAssertNil(controller.commandFailure)
+        controller.recordCommandFailure()
+        let first = controller.commandFailure
+        XCTAssertNotNil(first)
+        XCTAssertNil(controller.sample)
+        XCTAssertNil(controller.rateInfo)
+        XCTAssertNil(controller.message, "Command failure is separate from fatal player readiness")
+        controller.recordCommandFailure()
+        XCTAssertNotEqual(controller.commandFailure, first, "Repeated failures must notify the study view")
+        controller.closePlayer()
+        XCTAssertNil(controller.commandFailure)
+        XCTAssertNil(controller.webView)
+    }
+
+    @MainActor
     func testYouTubeCloseInvalidatesPlayerBeforeOfflineReview() {
         let controller = YouTubePlayerController()
         let old = WKWebView()

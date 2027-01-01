@@ -19,6 +19,9 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
     @Published private(set) var sample: Sample?
     @Published private(set) var ready = false
     @Published private(set) var message: String?
+    // Separate from player readiness: a recovered clock must not erase a failed
+    // learner action before the learner can read the warning.
+    @Published private(set) var commandFailure: UUID?
     private(set) var loadedID: String?
     weak var webView: WKWebView?
 
@@ -33,6 +36,7 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
         rateInfo = nil
         ready = false
         message = nil
+        commandFailure = nil
         // YouTube requires HTTPS + actual installed app bundle identifier as Referer.
         guard let bundle = Bundle.main.bundleIdentifier,
               bundle.range(of: "^[A-Za-z0-9.-]+$", options: .regularExpression) != nil,
@@ -69,23 +73,28 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
         rateInfo = nil
         ready = false
         message = nil
+        commandFailure = nil
     }
 
     func seek(_ seconds: Double, cueEnd: Double) {
         guard ready, seconds.isFinite, cueEnd.isFinite, seconds >= 0, seconds <= 86400, cueEnd > seconds else { return }
+        commandFailure = nil
         webView?.evaluateJavaScript("studySeek(\(seconds), \(cueEnd))")
     }
     func hold(_ seconds: Double, cueEnd: Double) {
         guard ready, seconds.isFinite, cueEnd.isFinite, seconds >= 0, seconds <= 86400, cueEnd > seconds else { return }
+        commandFailure = nil
         webView?.evaluateJavaScript("studyHold(\(seconds), \(cueEnd))")
     }
     func repeatFrom(_ seconds: Double, cueEnd: Double) {
         guard ready, seconds.isFinite, cueEnd.isFinite, seconds >= 0, seconds <= 86400, cueEnd > seconds else { return }
+        commandFailure = nil
         webView?.evaluateJavaScript("studyRepeat(\(seconds), \(cueEnd))")
     }
     func pause() { webView?.evaluateJavaScript("studyPause()") }
     func speed(_ rate: Double) {
         guard ready, sample != nil, rate.isFinite, rateInfo?.rates.contains(rate) == true else { return }
+        commandFailure = nil
         webView?.evaluateJavaScript("studyRate(\(rate))")
     }
 
@@ -116,6 +125,8 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
             // the old cue and progress sample until valid time arrives again.
             sample = nil
             rateInfo = nil
+        case "commandFailed":
+            recordCommandFailure()
         case "differentVideo":
             ready = false
             sample = nil
@@ -133,6 +144,14 @@ final class YouTubePlayerController: NSObject, ObservableObject, WKScriptMessage
         default: break
         }
     }
+    // Keep the failure distinct from a transient clock gap and notify the
+    // study view even if SwiftUI coalesces a new valid sample with this one.
+    func recordCommandFailure() {
+        sample = nil
+        rateInfo = nil
+        commandFailure = UUID()
+    }
+
     // Leave official controls intact. User-clicked external links open in their browser.
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
@@ -662,11 +681,17 @@ struct YouTubeStudyView: View {
             }
             .onAppear { recover() }
             .onDisappear { player.pause() }
-            .onChange(of: phase) { _, value in if value != .active { flushPosition(); player.pause() } }
+            .onChange(of: phase) { _, value in if value != .active { loop = nil; flushPosition(); player.pause() } }
+            .onChange(of: player.commandFailure) { _, value in
+                if value != nil { loop = nil }
+            }
             .onChange(of: player.sample) { _, value in
+                // Do not restart a previous loop after a lost clock/video.
+                if value == nil { loop = nil; return }
                 guard mode.usesPlayer, let value, var next = lesson, value.videoID == next.videoID, [0, 1, 2].contains(value.state) else { return }
                 if let pendingLoop = loop {
-                    if !YouTubeLesson.canPlay(pendingLoop, duration: value.duration) {
+                    if player.commandFailure != nil || phase != .active ||
+                        !YouTubeLesson.canPlay(pendingLoop, duration: value.duration) {
                         loop = nil
                     } else if (value.state == 1 && value.time >= pendingLoop.end) ||
                                 (value.state == 0 && value.time >= pendingLoop.start) {
@@ -784,6 +809,12 @@ struct YouTubeStudyView: View {
                 }
                 if let url = lesson.watchURL { Link("Mở trên YouTube", destination: url) }
             } else if !player.ready { ProgressView("Đang mở YouTube…") }
+            if player.commandFailure != nil {
+                Text("Không điều khiển được video. Chạm lại thao tác khi player sẵn sàng; lặp câu đã tắt.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("youtube-command-failed")
+            }
             if let cue = activeCue(lesson) {
                 ScrollView {
                     VStack(spacing: 4) {
