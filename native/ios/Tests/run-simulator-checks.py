@@ -258,6 +258,19 @@ def youtube_clipboard_fixture(filters):
     return None
 
 
+def local_learning_filters(filters):
+    return filters == ["-only-testing:" + SEEDED_CLASS, "-skip-testing:" + YOUTUBE_TEST,
+                       "-skip-testing:" + YOUTUBE_PASTE_TEST, "-skip-testing:" + NOTEBOOK_TEST]
+
+
+def local_translation_clipboard(filters, fixture_file):
+    if not local_learning_filters(filters):
+        return None
+    # Same generated original speech timings as the seeded source-only lesson,
+    # independent authored Vietnamese reference; never user/system data.
+    return pathlib.Path(fixture_file).read_text(encoding="utf-8")
+
+
 def verify_clipboard_fixture(expected, observed):
     """Confirm only authored disposable QA bytes, without logging payloads."""
     if observed.replace("\r\n", "\n").rstrip("\n") != expected.replace("\r\n", "\n").rstrip("\n"):
@@ -490,10 +503,15 @@ def main(listing=False):
         # assertion with an AX-loaded notification timeout after hosted tests.
         # Start the priority paste gate in a clean session, not a retry of it.
         prepare_seeded_ui(filters, recover, fresh)
-        run("python3", "native/ios/Tests/seed-ui-lesson.py", udid)
+        seed_args = ["python3", "native/ios/Tests/seed-ui-lesson.py", udid]
+        if local_learning_filters(filters):
+            seed_args.append("--with-source-only")
+        run(*seed_args)
         sim("ui", "appearance", appearance)
         print("NATIVE_UI_APPEARANCE", family, appearance, flush=True)
         clipboard = youtube_clipboard_fixture(filters)
+        if clipboard is None:
+            clipboard = local_translation_clipboard(filters, "native/ios/Tests/GeneratedFixture/vi.srt")
         if clipboard is not None:
             # Authored QA text only, on the disposable simulator. The app
             # must still receive it through an actual visible PasteButton tap.
@@ -503,7 +521,7 @@ def main(listing=False):
                 # the same bounded boot recovery used for stalled installs.
                 recover()
                 fresh()
-                run("python3", "native/ios/Tests/seed-ui-lesson.py", udid)
+                run(*seed_args)
                 sim("ui", "appearance", appearance)
             seed_and_verify_clipboard(udid, clipboard, budget,
                                       recover=recover_clipboard_fixture)
@@ -601,6 +619,18 @@ def main(listing=False):
 
 
 class StageTests(unittest.TestCase):
+    def test_source_only_clipboard_isolated_to_local_learning_stage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fixture = pathlib.Path(tmp) / "vi.srt"
+            fixture.write_text("1\n00:00:00,000 --> 00:00:01,000\nBản dịch.", encoding="utf-8")
+            local = seeded_stage_specs()[-1][1]
+            self.assertTrue(local_learning_filters(local))
+            self.assertEqual(local_translation_clipboard(local, fixture), fixture.read_text(encoding="utf-8"))
+            for _, filters, _ in seeded_stage_specs()[:-1]:
+                self.assertFalse(local_learning_filters(filters))
+                self.assertIsNone(local_translation_clipboard(filters, pathlib.Path(tmp) / "missing.srt"))
+
+
     def test_starter_export_timeout_quarantines_and_stays_red(self):
         calls = []
         original = subprocess.TimeoutExpired(["export"], 240)

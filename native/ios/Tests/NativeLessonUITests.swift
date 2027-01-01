@@ -405,10 +405,64 @@ final class NativeLessonUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         app.launchArguments.append("--lf-ui-diagnostics")
         app.launch()
+        // Open the second, source-only lesson seeded from original speech.
+        // Save a real cue first; neither paste nor the later correction may
+        // erase it. This replaces no actual Files or YouTube gate.
+        let library = app.buttons["Thư viện"]
+        XCTAssertTrue(library.waitForExistence(timeout: 15))
+        library.tap()
+        let sourceOnly = app.buttons["Original English-only UI fixture"]
+        XCTAssertTrue(sourceOnly.waitForExistence(timeout: 10))
+        sourceOnly.tap()
+        let transcript = app.scrollViews["lesson-transcript"]
+        XCTAssertTrue(transcript.waitForExistence(timeout: 15))
+        let pasteVI = app.buttons["paste-lesson-vietnamese"]
+        for _ in 0..<5 where !pasteVI.isHittable { transcript.swipeDown() }
+        XCTAssertTrue(pasteVI.isHittable, "Source-only lesson has finished opening")
         let detail = app.buttons["detail-cue-1"]
-        XCTAssertTrue(detail.waitForExistence(timeout: 15))
-        if !detail.isHittable { app.swipeUp() }
+        func revealRow(_ element: XCUIElement) {
+            for _ in 0..<5 where !element.isHittable {
+                if element.exists && element.frame.midY < transcript.frame.midY { transcript.swipeDown() }
+                else { transcript.swipeUp() }
+            }
+            XCTAssertTrue(element.isHittable)
+        }
+        revealRow(detail)
         detail.tap()
+        XCTAssertEqual(app.staticTexts["detail-source"].label, "The cable is exactly two meters long.")
+        XCTAssertFalse(app.staticTexts["detail-translation"].exists, "Seeded source-only lesson must not contain a translation")
+        let bookmark = app.buttons["detail-save"]
+        revealDetail(bookmark, in: app)
+        XCTAssertEqual(bookmark.label, "Lưu câu")
+        bookmark.tap()
+        let close = app.buttons["Đóng"]
+        revealDetail(close, in: app)
+        close.tap()
+
+        // The panel is above the caption rows. It may be outside the current
+        // lazy transcript viewport after saving a later cue.
+        for _ in 0..<5 where !pasteVI.isHittable { transcript.swipeDown() }
+        XCTAssertTrue(pasteVI.isHittable)
+        pasteVI.tap()
+        let clipboard = app.buttons["local-caption-paste-clipboard"]
+        XCTAssertTrue(clipboard.waitForExistence(timeout: 10))
+        XCTAssertTrue(clipboard.isEnabled && clipboard.isHittable)
+        clipboard.tap()
+        XCTAssertTrue(app.staticTexts["local-caption-paste-accepted"].waitForExistence(timeout: 15))
+        let pasteField = app.textViews["local-caption-paste-text"]
+        XCTAssertTrue((pasteField.value as? String)?.contains("Sợi cáp dài đúng hai mét.") == true)
+        let pasteSave = app.buttons["local-caption-paste-save"]
+        XCTAssertTrue(pasteSave.isEnabled && pasteSave.isHittable)
+        pasteSave.tap()
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: pasteField)
+        XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 20), .completed)
+        XCTAssertTrue(transcript.waitForExistence(timeout: 15))
+        revealRow(detail)
+        detail.tap()
+        XCTAssertEqual(app.staticTexts["detail-translation"].label, "Sợi cáp dài đúng hai mét.")
+        XCTAssertTrue(bookmark.waitForExistence(timeout: 5))
+        XCTAssertEqual(bookmark.label, "Bỏ lưu câu")
+        print("NATIVE_SAVED_LESSON_PASTE authored Vietnamese accepted in existing source-only lesson, bookmark retained")
         let editor = app.buttons["cue-translation-edit"]
         XCTAssertTrue(editor.waitForExistence(timeout: 5))
         revealDetail(editor, in: app)
@@ -445,7 +499,8 @@ final class NativeLessonUITests: XCTestCase {
         review.tap()
         let revised = app.staticTexts["review-translation-1"]
         XCTAssertTrue(revised.waitForExistence(timeout: 5))
-        XCTAssertTrue(revised.label.contains("2 m"))
+        XCTAssertTrue(revised.label.contains("Sợi cáp dài đúng hai mét.") && revised.label.contains("2 m"))
+        print("NATIVE_SAVED_LESSON_PASTE_RELAUNCH translated and corrected saved cue visible")
     }
 
     @MainActor

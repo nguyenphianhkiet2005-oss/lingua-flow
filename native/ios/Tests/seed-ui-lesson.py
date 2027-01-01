@@ -10,8 +10,9 @@ import subprocess
 import sys
 import uuid
 
-if len(sys.argv) != 2:
-    raise SystemExit("usage: seed-ui-lesson.py <booted simulator UDID>")
+if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] != "--with-source-only"):
+    raise SystemExit("usage: seed-ui-lesson.py <booted simulator UDID> [--with-source-only]")
+with_source_only = len(sys.argv) == 3
 udid = str(uuid.UUID(sys.argv[1])).upper()
 devices = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "booted", "-j"], text=True))["devices"]
 if not any(d["udid"] == udid for group in devices.values() for d in group):
@@ -47,4 +48,12 @@ lesson = {"mediaName": "ui-authored.wav", "title": "Original speech UI fixture",
 shutil.copyfile(fixture / "original.wav", root / lesson["mediaName"])
 for file in ("lesson.json", lesson["mediaName"] + ".json"):
     (root / file).write_text(json.dumps(lesson, ensure_ascii=False), encoding="utf-8")
-print("NATIVE_UI_FIXTURE", udid, "two aligned authored cues")
+if with_source_only:
+    # Independent lesson with the same original media/timing and no target
+    # track. The target can enter only through the visible paste sheet.
+    source_only = {**lesson, "mediaName": "ui-source-only.wav",
+                   "title": "Original English-only UI fixture", "vietnamese": [], "saved": []}
+    shutil.copyfile(fixture / "original.wav", root / source_only["mediaName"])
+    (root / (source_only["mediaName"] + ".json")).write_text(
+        json.dumps(source_only, ensure_ascii=False), encoding="utf-8")
+print("NATIVE_UI_FIXTURE", udid, "two aligned authored cues", "with source-only lesson" if with_source_only else "")
