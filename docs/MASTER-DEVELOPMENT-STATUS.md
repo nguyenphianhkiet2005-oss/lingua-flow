@@ -1,5 +1,10 @@
 # Master Development Status
 
+### Complete iPhone matrix on prior exact head — 2027-01-01 Eastern
+
+- Final `4b7e950` [53138044530](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/53138044530): portable PASS; iPhone unsigned simulator/universal release builds, 12 hosted tests, real local study/correction/relaunch, authored EN/VI YouTube paste and durable offline review, word notebook, actual Files import/oversize/relaunch, link recovery/layout, fresh starter, screenshot export, and normal speech consent UI all PASS. iPad failed its correction and Files gates; large-iPhone listing skipped. Thus no full two-device matrix. iPhone speech consent was accepted but recognition service interrupted; hosted EN–VI unsupported, no ASR/automatic translation/live playback claim.
+- The earlier pending correction guard commit is now eligible for fast-forward after terminal CI and exact branch match; its Swift/simulator regressions still need fresh CI (not covered by 4b7e950). No signing, upload, physical-device or App Store verification.
+
 ## 2027-01-01 — Native translation correction checkpoint
 
 Exact base `4b7e950`, Actions run [53138044530](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/53138044530): portable passed; iPad unsigned builds and 12 hosted tests passed. Authored EN/VI YouTube paste/save/reopen/offline review and notebook passed on iPad. Local EN-only paste accepted Vietnamese and bookmark retained; correction timed out before system keyboard delivery (diagnostics showed focused editor and updated draft at/after timeout). Oversized Files selection remained open; full matrix not passed. iPhone still running at inspection. Product change: disable save for unchanged/empty draft and preserve provenance on identical translation commits; add local/YouTube core regression and actual keyboard UI assertions (bounded 40s, no fake input). Local runner checks 47 passed; Swift and exact candidate simulator tests pending. Next: finish current CI before advancing branch, verify both simulators and remaining Files flow; then authorized live playback/ASR/translation. No device, signing, upload or App Store claim.
