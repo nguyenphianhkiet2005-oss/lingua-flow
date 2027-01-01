@@ -24,8 +24,13 @@ final class NativeLessonTests: XCTestCase {
         target.begin = { began = true }
         target.paste(itemProviders: [provider])
         XCTAssertTrue(began, "Real provider load must signal pending state before delivery")
+        XCTAssertTrue(target.hasPendingPaste)
         target.receive = { _ in XCTFail("Late provider result must not use a newer draft callback") }
+        target.paste(itemProviders: [provider]) // Duplicate before the main-queue delivery.
+        target.acceptsNewPaste = false // A pending-state view update must not cancel delivery.
         await fulfillment(of: [loaded], timeout: 5)
+        XCTAssertFalse(target.hasPendingPaste)
+        target.acceptsNewPaste = true
         var rejected = false
         target.receive = { values in
             XCTAssertTrue(values.isEmpty)
@@ -33,6 +38,29 @@ final class NativeLessonTests: XCTestCase {
         }
         target.paste(itemProviders: [provider, provider])
         XCTAssertTrue(rejected)
+    }
+
+    @MainActor
+    func testCaptionSystemPasteCancellationAndImmediateRetryCannotUseOldCallback() async {
+        let target = CaptionPasteTarget()
+        let oldText = "1\n00:00:01,000 --> 00:00:02,000\nDo not save this draft."
+        let newText = "1\n00:00:02,000 --> 00:00:04,000\nThe next draft stays."
+        let stale = expectation(description: "cancelled draft cannot be delivered")
+        stale.isInverted = true
+        target.receive = { _ in stale.fulfill() }
+        target.paste(itemProviders: [NSItemProvider(object: oldText as NSString)])
+        XCTAssertTrue(target.hasPendingPaste)
+        target.cancelPendingPaste()
+        XCTAssertFalse(target.hasPendingPaste)
+
+        let current = expectation(description: "new provider delivers only current draft")
+        target.receive = { values in
+            XCTAssertEqual(values, [newText])
+            current.fulfill()
+        }
+        target.paste(itemProviders: [NSItemProvider(object: newText as NSString)])
+        await fulfillment(of: [current, stale], timeout: 5)
+        XCTAssertFalse(target.hasPendingPaste)
     }
 
     @MainActor

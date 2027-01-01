@@ -199,21 +199,49 @@ final class CaptionPasteTarget: NSObject, UIPasteConfigurationSupporting {
     var pasteConfiguration: UIPasteConfiguration? = UIPasteConfiguration(forAccepting: NSString.self)
     var receive: ([String]) -> Void = { _ in }
     var begin: () -> Void = {}
+    var acceptsNewPaste = true
+    private var pendingID: UUID?
+    // Remote providers may outlive the paste action. Retain both the provider
+    // and its load until completion or actual draft disposal, not a UI update.
+    private var pendingProvider: NSItemProvider?
+    private var pendingProgress: Progress?
+    var hasPendingPaste: Bool { pendingID != nil }
 
     func canPaste(_ itemProviders: [NSItemProvider]) -> Bool {
         itemProviders.count == 1 && itemProviders[0].canLoadObject(ofClass: NSString.self)
     }
 
     func paste(itemProviders: [NSItemProvider]) {
+        guard acceptsNewPaste, !hasPendingPaste else { return }
         // Snapshot the draft-specific callback before the asynchronous load.
         let completion = receive
         nativeFixtureDiagnostic("youtube paste providers received")
         guard canPaste(itemProviders) else { completion([]); return }
+        let id = UUID()
+        let provider = itemProviders[0]
+        pendingID = id
+        pendingProvider = provider
         begin()
-        itemProviders[0].loadObject(ofClass: NSString.self) { object, _ in
+        pendingProgress = provider.loadObject(ofClass: NSString.self) { [weak self] object, _ in
             let values = (object as? String).map { [$0] } ?? []
-            DispatchQueue.main.async { completion(values) }
+            DispatchQueue.main.async {
+                guard let self, self.pendingID == id else { return }
+                self.pendingID = nil
+                self.pendingProvider = nil
+                self.pendingProgress = nil
+                completion(values)
+            }
         }
+    }
+
+    func cancelPendingPaste() {
+        // Invalidate before cancelling; a late callback cannot deliver into a
+        // newer draft even when the underlying provider ignores cancellation.
+        pendingID = nil
+        let progress = pendingProgress
+        pendingProgress = nil
+        pendingProvider = nil
+        progress?.cancel()
     }
 }
 
@@ -240,12 +268,17 @@ private struct CaptionSystemPasteControl: UIViewRepresentable {
     func updateUIView(_ control: UIPasteControl, context: Context) {
         context.coordinator.receive = receive
         context.coordinator.begin = begin
-        if enabled {
-            if control.target !== context.coordinator { control.target = context.coordinator }
-        } else {
-            control.target = nil
-            control.isEnabled = false
-        }
+        context.coordinator.acceptsNewPaste = enabled
+        // Keep the system paste target attached while its provider is loading.
+        // Removing it on every pending-state render can disrupt a remote
+        // provider handoff. Interaction is disabled separately.
+        control.isUserInteractionEnabled = enabled
+    }
+
+    static func dismantleUIView(_ control: UIPasteControl, coordinator: CaptionPasteTarget) {
+        coordinator.acceptsNewPaste = false
+        coordinator.cancelPendingPaste()
+        control.target = nil
     }
 }
 
