@@ -1167,8 +1167,33 @@ final class FilesImportUITests: XCTestCase {
                         if reachable(cancel) && reachable(pickerCell) && pickerCell.isEnabled &&
                             pickerCell.images.firstMatch.exists {
                             retriedSelection = true
-                            print("NATIVE_FILES_PICKER_RETRY_VISIBLE_CELL \(stem)")
-                            pickerCell.tap()
+                            // 53100352751 iPhone: both the icon tap and remote
+                            // cell tap left the enabled oversized SRT visible.
+                            // Try the actual filename label in the live cell,
+                            // using its observed geometry instead of the remote
+                            // accessibility cell's default activation point.
+                            let filename = pickerCell.staticTexts.matching(target).firstMatch
+                            let liveCellFrame = pickerCell.frame
+                            let liveAppFrame = app.frame
+                            if reachable(filename) {
+                                let filenameFrame = filename.frame
+                                if filenameFrame.width > 0 && filenameFrame.height > 0 &&
+                                    liveCellFrame.contains(filenameFrame) &&
+                                    liveAppFrame.width > 0 && liveAppFrame.height > 0 &&
+                                    liveAppFrame.contains(filenameFrame) {
+                                    let labelOffset = CGVector(
+                                        dx: (filenameFrame.midX - liveAppFrame.minX) / liveAppFrame.width,
+                                        dy: (filenameFrame.midY - liveAppFrame.minY) / liveAppFrame.height)
+                                    print("NATIVE_FILES_PICKER_RETRY_VISIBLE_FILENAME \(stem) frame=\(filenameFrame) offset=\(labelOffset)")
+                                    app.coordinate(withNormalizedOffset: labelOffset).tap()
+                                } else {
+                                    print("NATIVE_FILES_PICKER_RETRY_VISIBLE_CELL \(stem) filename-outside-cell")
+                                    pickerCell.tap()
+                                }
+                            } else {
+                                print("NATIVE_FILES_PICKER_RETRY_VISIBLE_CELL \(stem) filename-unreachable")
+                                pickerCell.tap()
+                            }
                         }
                     }
                     RunLoop.current.run(until: Date().addingTimeInterval(3))
