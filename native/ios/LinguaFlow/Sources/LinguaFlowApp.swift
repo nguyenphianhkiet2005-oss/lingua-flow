@@ -842,15 +842,22 @@ struct StudyView: View {
                 }
             }
             .sheet(item: $localPasteRequest) { request in
-                CaptionPasteSheet(target: request.kind == 2, accessibilityPrefix: "local-caption-paste") { text in
-                    guard localPasteRequest?.id == request.id, !model.importing, model.lesson == nil,
+                CaptionPasteSheet(target: request.kind == 2 || request.kind == 3, accessibilityPrefix: "local-caption-paste") { text in
+                    guard localPasteRequest?.id == request.id, !model.importing,
                           request.matches(draft: media, source: english, lesson: model.lesson)
                     else { throw ImportError.staleTranslation }
                     let cues = try CaptionParser.parse(Data(text.utf8))
-                    if request.kind == 1 {
+                    switch request.target {
+                    case .english:
+                        guard model.lesson == nil else { throw ImportError.staleTranslation }
                         english = cues; vietnamese = []; generatedEnglish = false
-                    } else if request.kind == 2 {
+                    case .vietnamese:
+                        guard model.lesson == nil else { throw ImportError.staleTranslation }
                         vietnamese = try ProvidedCaptionTrack.matching(source: english, target: cues)
+                    case let .lessonVietnamese(mediaName, _):
+                        try model.addProvidedTranslation(mediaName: mediaName, cues: cues)
+                    case .media:
+                        throw ImportError.staleTranslation
                     }
                     documentImportError = nil
                 }
@@ -984,7 +991,7 @@ struct StudyView: View {
     }
 
     private func beginPicking(_ target: LocalDocumentRequest.Target) {
-        guard documentRequest == nil, !model.importing else { return }
+        guard documentRequest == nil, localPasteRequest == nil, !model.importing else { return }
         documentImportError = nil
         // The immutable item drives presentation. Keep its handoff token
         // alive until its delegate returns, or a later request supersedes it.
@@ -1001,6 +1008,18 @@ struct StudyView: View {
         // Retire any delayed document callback before opening a text draft.
         documentHandoff.begin(request)
         _ = documentHandoff.finish(request)
+        documentImportError = nil
+        localPasteRequest = request
+    }
+
+    private func beginLessonTranslationPaste(_ lesson: Lesson) {
+        guard documentRequest == nil, localPasteRequest == nil, !model.importing else { return }
+        let request = LocalDocumentRequest(target: .lessonVietnamese(mediaName: lesson.mediaName, source: lesson.english))
+        guard request.matches(draft: media, source: english, lesson: model.lesson) else { return }
+        // Do not let a late document selection overwrite the explicit text path.
+        documentHandoff.begin(request)
+        _ = documentHandoff.finish(request)
+        model.pauseAndPersist()
         documentImportError = nil
         localPasteRequest = request
     }
@@ -1182,6 +1201,10 @@ struct StudyView: View {
                         Button("Thêm tệp phụ đề Việt") {
                             beginPicking(.lessonVietnamese(mediaName: lesson.mediaName, source: lesson.english))
                         }.buttonStyle(.bordered).frame(minHeight: 44)
+                        Button("Dán nội dung phụ đề Việt") {
+                            beginLessonTranslationPaste(lesson)
+                        }.buttonStyle(.bordered).frame(minHeight: 44)
+                            .accessibilityIdentifier("paste-lesson-vietnamese")
                     } else if lesson.translationSource == "bundled-authored" {
                         Text("Bài mẫu offline · Phụ đề song ngữ soạn sẵn")
                             .font(.footnote).foregroundStyle(.secondary)

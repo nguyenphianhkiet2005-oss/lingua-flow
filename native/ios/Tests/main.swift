@@ -30,6 +30,11 @@ precondition(trackRequest.matches(draft: nil, source: [], lesson: untranslated))
 precondition(!trackRequest.matches(draft: nil, source: [], lesson: lesson))
 precondition(!trackRequest.matches(draft: nil, source: [], lesson: nil))
 precondition(trackRequest.id != LocalDocumentRequest(target: trackRequest.target).id)
+// A paste sheet may remain open while an external callback updates the lesson.
+let replacedSource = Lesson(mediaName: lesson.mediaName, title: lesson.title, english: [en[0]], vietnamese: [])
+precondition(!trackRequest.matches(draft: nil, source: [], lesson: replacedSource))
+let replacedLesson = Lesson(mediaName: "new-lesson.wav", title: "Other lesson", english: en, vietnamese: [])
+precondition(!trackRequest.matches(draft: nil, source: [], lesson: replacedLesson))
 var handoff = LocalDocumentHandoff()
 var presentedRequest: LocalDocumentRequest? = mediaRequest
 handoff.begin(mediaRequest)

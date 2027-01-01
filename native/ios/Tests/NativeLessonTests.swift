@@ -471,7 +471,26 @@ final class NativeLessonTests: XCTestCase {
             Cue(id: "provided-B", start: splitAt, end: en[0].end, text: String(pieces[1]))
         ] + Array(vi.dropFirst())
         reopened.save(en[0])
-        try reopened.addProvidedTranslation(mediaName: manualName, cues: splitTrack)
+        // The in-lesson paste destination must remain bound to the current
+        // English track. A mismatched pasted track is not stored.
+        let pasteRequest = LocalDocumentRequest(target: .lessonVietnamese(mediaName: manualName, source: en))
+        XCTAssertTrue(pasteRequest.matches(draft: nil, source: [], lesson: reopened.lesson))
+        let invalidPaste = try CaptionParser.parse(Data("1\n00:00:50,000 --> 00:00:51,000\nBản dịch lệch mốc.".utf8))
+        XCTAssertThrowsError(try reopened.addProvidedTranslation(mediaName: manualName, cues: invalidPaste))
+        XCTAssertTrue(pasteRequest.matches(draft: nil, source: [], lesson: reopened.lesson))
+        XCTAssertEqual(reopened.lesson?.saved, Set([en[0].id]))
+        // Parse the actual text supplied by the learner, not model output.
+        func timestamp(_ seconds: Double) -> String {
+            let ms = Int((seconds * 1000).rounded())
+            return String(format: "%02d:%02d:%02d,%03d", ms / 3600000, (ms / 60000) % 60, (ms / 1000) % 60, ms % 1000)
+        }
+        let pastedText = splitTrack.enumerated().map { index, cue in
+            "\(index + 1)\n\(timestamp(cue.start)) --> \(timestamp(cue.end))\n\(cue.text)"
+        }.joined(separator: "\n\n")
+        let pastedCues = try CaptionParser.parse(Data(pastedText.utf8))
+        try reopened.addProvidedTranslation(mediaName: manualName, cues: pastedCues)
+        XCTAssertFalse(pasteRequest.matches(draft: nil, source: [], lesson: reopened.lesson))
+        XCTAssertThrowsError(try reopened.addProvidedTranslation(mediaName: manualName, cues: pastedCues))
         let manualReload = StudyModel(root: root)
         XCTAssertEqual(manualReload.lesson?.vietnamese, vi)
         XCTAssertEqual(manualReload.lesson?.saved, Set([en[0].id]))
