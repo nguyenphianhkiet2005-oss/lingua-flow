@@ -1,5 +1,11 @@
 # Master Development Status
 
+### Queue local media seeks until the current item is ready — 2026-12-31 Eastern
+
+- Final b8a05e8 [53076382849](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/53076382849): portable PASS, hosted iPhone PASS, hosted iPad bundled video readiness timed out at 15s; the new translation-storage hosted assertions passed on both. iPhone authored YouTube AX snapshot timeout, notebook failure; Files/local learning/link layout/fresh starter passed. iPad authored paste timed out, notebook passed, Files exceeded budget. Both report Apple EN–VI unsupported. No full simulator matrix.
+- Avoid dispatching the initial restored-position seek while AVPlayerItem status is unknown. Retain latest seek until the current item's ready callback, consume once, clear on open/fail, preserve existing bounded deadline and generation checks. This addresses a plausible readiness race, not yet proof of the timeout cause. Portable readiness/supersession/invalidation assertions added; no Swift/Xcode on this runner. Existing hosted and real system-paste gates remain required.
+- Same branch and one CI after the previous terminal run; no signed release, device, ASR/automatic translation or live authorized arbitrary-link claim.
+
 ### Exercise the existing-lesson Vietnamese paste through the real learner UI — 2026-12-31 Eastern
 
 - Exact b8a05e8 [53076382849](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/53076382849) portable PASS (includes formatting-only echo and stale source/lesson request regressions); iPad running and iPhone queued at initial check. Do not supersede active CI.

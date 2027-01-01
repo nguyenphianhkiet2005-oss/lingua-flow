@@ -532,3 +532,21 @@ enum SpeechCaptions {
         return result
     }
 }
+// Retain only the latest local seek until AVPlayerItem reports ready; stale
+// readiness notifications must never dispatch a request for another lesson.
+struct PlaybackSeekIntent: Equatable {
+    let generation: Int
+    let seconds: Double
+    let autoplay: Bool
+    let persistOnArrival: Bool
+}
+struct PlaybackSeekQueue {
+    private var pending: PlaybackSeekIntent?
+    mutating func replace(_ intent: PlaybackSeekIntent) { pending = intent }
+    mutating func clear() { pending = nil }
+    mutating func takeIfReady(_ ready: Bool, generation: Int) -> PlaybackSeekIntent? {
+        guard ready, let intent = pending, intent.generation == generation else { return nil }
+        pending = nil
+        return intent
+    }
+}

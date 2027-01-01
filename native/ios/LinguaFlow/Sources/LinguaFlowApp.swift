@@ -147,6 +147,7 @@ final class StudyModel: ObservableObject {
     private var lastSaved: Double = -1
     private let root: URL
     private var seekGeneration = 0
+    private var pendingSeek = PlaybackSeekQueue()
     private var playAfterSeek = false
     static let starterMediaName = "builtin-least-privilege-v1.mp4"
     static let starterTitle = "Least privilege / Đặc quyền tối thiểu"
@@ -221,6 +222,7 @@ final class StudyModel: ObservableObject {
     }
 
     func open(_ value: Lesson) {
+        pendingSeek.clear()
         seekGeneration += 1
         seekDeadline?.cancel()
         seekDeadline = nil
@@ -249,8 +251,12 @@ final class StudyModel: ObservableObject {
         player.replaceCurrentItem(with: item)
         itemStatusObserver = item.observe(\.status, options: [.initial, .new]) { [weak self] observed, _ in
             Task { @MainActor in
-                guard let self, self.player.currentItem === observed, observed.status == .failed else { return }
-                self.failPlayback("Không phát được video hoặc audio. Hãy thử lại; phụ đề và tiến độ vẫn được giữ.")
+                guard let self, self.player.currentItem === observed else { return }
+                if observed.status == .failed {
+                    self.failPlayback("Không phát được video hoặc audio. Hãy thử lại; phụ đề và tiến độ vẫn được giữ.")
+                } else if observed.status == .readyToPlay {
+                    self.beginPendingSeekIfReady()
+                }
             }
         }
         jump(to: max(0, value.position), autoplay: false)
@@ -262,6 +268,7 @@ final class StudyModel: ObservableObject {
     }
 
     private func failPlayback(_ message: String) {
+        pendingSeek.clear()
         seekGeneration += 1
         seekDeadline?.cancel()
         seekDeadline = nil
@@ -517,6 +524,17 @@ final class StudyModel: ObservableObject {
             guard !Task.isCancelled, let self, self.seekGeneration == generation else { return }
             self.failPlayback("Mở hoặc tua video quá lâu. Hãy thử lại; phụ đề và tiến độ vẫn được giữ.")
         }
+        pendingSeek.replace(PlaybackSeekIntent(generation: generation, seconds: seconds, autoplay: autoplay, persistOnArrival: persistOnArrival))
+        beginPendingSeekIfReady()
+    }
+
+    private func beginPendingSeekIfReady() {
+        guard let item = player.currentItem,
+              let intent = pendingSeek.takeIfReady(item.status == .readyToPlay, generation: seekGeneration) else { return }
+        let generation = intent.generation
+        let seconds = intent.seconds
+        let autoplay = intent.autoplay
+        let persistOnArrival = intent.persistOnArrival
         player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
             Task { @MainActor in
                 guard let self, self.seekGeneration == generation else { return }
