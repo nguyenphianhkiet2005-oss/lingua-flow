@@ -426,6 +426,38 @@ let ambiguousResult = try TranslationResult.alignedCues(source: ambiguous,
 precondition(ambiguousResult.count == 1, "Do not impose AM/PM meaning on unmarked clock-like text")
 print("Explicit AM/PM clock fixture: minute, daypart, order, omission, progress and reload passed")
 
+// Non-translations that change only formatting must not become bilingual study
+// captions or learner corrections. New authored fixtures, not model output.
+let echoSource = Cue(id: "echo-format", start: 1, end: 4, text: "Don't restart the pressure sensor.")
+let echoVariants = ["DON’T RESTART THE PRESSURE SENSOR!", "Don't restart\n the pressure sensor", "“Don't restart the pressure sensor.”", "..."]
+var echoShelf = YouTubeShelf()
+try echoShelf.open(ytID)
+var echoLesson = echoShelf.current!
+try echoLesson.attach([echoSource], vietnamese: false, duration: 10)
+echoLesson.position = 2
+echoLesson.saved = [echoSource.id]
+echoShelf.lessons[ytID] = echoLesson
+for variant in echoVariants {
+    do {
+        try echoShelf.applyDeviceTranslation(videoID: ytID, source: [echoSource], responses: [(echoSource.id, variant)])
+        fatalError("Formatting-only translation accepted")
+    } catch ImportError.incompleteTranslation {}
+    precondition(echoShelf.current == echoLesson)
+    do {
+        try echoShelf.editTranslation(videoID: ytID, cue: echoSource, expected: nil, text: variant)
+        fatalError("Formatting-only learner correction accepted")
+    } catch ImportError.incompleteTranslation {}
+    precondition(echoShelf.current == echoLesson)
+}
+let echoVietnamese = "Đừng khởi động lại cảm biến áp suất."
+try echoShelf.applyDeviceTranslation(videoID: ytID, source: [echoSource], responses: [(echoSource.id, echoVietnamese)])
+let echoReload = try JSONDecoder().decode(YouTubeShelf.self, from: JSONEncoder().encode(echoShelf))
+precondition(echoReload.current?.translationText(for: echoSource) == echoVietnamese)
+precondition(echoReload.current?.position == 2 && echoReload.current?.saved == [echoSource.id])
+precondition(TranslationResult.hasDistinctContent("à", from: "a"), "Accents are meaningful")
+precondition(!TranslationResult.hasDistinctContent("a\u{0300}", from: "à"), "Canonically equivalent text is still an echo")
+print("Formatting-only echo rejection, accented text, correction, preserved progress and reload passed")
+
 // Partial learner correction, late generated track and stale edits.
 // Existing Codable records still decode without the optional edits field.
 var editedLocal = Lesson(mediaName: "manual", title: "Source only", english: en, vietnamese: [])

@@ -278,6 +278,20 @@ struct Lesson: Codable, EditableTranslations, WordNotebook {
 }
 
 enum TranslationResult {
+    // Source echoes may change case, apostrophe style, punctuation or wrapping
+    // without translating any words. Keep accents (Vietnamese meaning can depend
+    // on them); this is a narrow source-echo check, not a language detector.
+    private static func lexicalKey(_ text: String) -> String {
+        text.precomposedStringWithCanonicalMapping.lowercased().unicodeScalars
+            .filter { CharacterSet.alphanumerics.contains($0) || CharacterSet.nonBaseCharacters.contains($0) }
+            .map { String($0) }.joined()
+    }
+
+    static func hasDistinctContent(_ target: String, from source: String) -> Bool {
+        let targetKey = lexicalKey(target)
+        return !targetKey.isEmpty && targetKey != lexicalKey(source)
+    }
+
     // A narrow safety check, not semantic validation: explicit English decimal
     // numerals should survive in the Vietnamese track. Accept comma/period,
     // redundant zeros and common negative markers. Grouped numerals, spelled-out
@@ -354,8 +368,7 @@ enum TranslationResult {
         }
         guard !source.isEmpty, byID.count == source.count else { throw ImportError.incompleteTranslation }
         return try source.map { cue in
-            guard let text = byID[cue.id], !text.isEmpty,
-                  text.compare(cue.text.trimmingCharacters(in: .whitespacesAndNewlines), options: [.caseInsensitive]) != .orderedSame else {
+            guard let text = byID[cue.id], hasDistinctContent(text, from: cue.text) else {
                 throw ImportError.incompleteTranslation
             }
             let expectedDecimals = decimalValues(cue.text, using: englishDecimals)
@@ -394,8 +407,7 @@ extension EditableTranslations {
     mutating func editTranslation(cue: Cue, expected: String?, text: String) throws {
         guard english.contains(cue), translationText(for: cue) == expected else { throw ImportError.staleTranslation }
         let cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleaned.isEmpty, cleaned.count <= 4000,
-              cleaned.compare(cue.text.trimmingCharacters(in: .whitespacesAndNewlines), options: [.caseInsensitive]) != .orderedSame
+        guard cleaned.count <= 4000, TranslationResult.hasDistinctContent(cleaned, from: cue.text)
         else { throw ImportError.incompleteTranslation }
         var edits = translationEdits ?? [:]
         edits[cue.id] = cleaned

@@ -489,7 +489,8 @@ final class NativeLessonTests: XCTestCase {
                     "Do not rotate the valve at 7:05 p.m.",
                     "The pressure sensor reads minus 2.5 degrees Celsius.",
                     "The firewall blocks inbound connections, not outbound connections.",
-                    "Do not start the backup before 11:55 p.m.; check it again at 12:05 a.m."
+                    "Do not start the backup before 11:55 p.m.; check it again at 12:05 a.m.",
+                    "Don't restart the pressure sensor."
                 ]
                 do {
                     let actual = try await session.translations(from: samples.enumerated().map {
@@ -499,7 +500,8 @@ final class NativeLessonTests: XCTestCase {
                         "Đừng xoay van lúc 7 giờ 05 tối.",
                         "Cảm biến áp suất đọc âm 2,5 độ C.",
                         "Tường lửa chặn kết nối đi vào, không chặn kết nối đi ra.",
-                        "Đừng bắt đầu sao lưu trước 23 giờ 55; kiểm tra lại lúc 00 giờ 05."
+                        "Đừng bắt đầu sao lưu trước 23 giờ 55; kiểm tra lại lúc 00 giờ 05.",
+                        "Đừng khởi động lại cảm biến áp suất."
                     ]
                     for item in actual {
                         print("DEVICE_TRANSLATION_ACTUAL", item.sourceText, "=>", item.targetText)
