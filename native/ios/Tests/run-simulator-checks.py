@@ -307,11 +307,23 @@ def seed_and_verify_clipboard(udid, expected, budget, write=subprocess.run,
 
 
 def prepare_seeded_ui(filters, reboot, reinstall):
-    """Isolate the first UI stage from hosted XCTest accessibility state."""
-    if filters == ["-only-testing:" + YOUTUBE_PASTE_TEST]:
+    """Isolate system-paste UI stages from prior XCTest accessibility state."""
+    if filters == ["-only-testing:" + YOUTUBE_PASTE_TEST] or local_learning_filters(filters):
         prepare_first_ui(reboot, reinstall)
     else:
         reinstall()
+
+
+def resolve_prebuilt_test_run(products):
+    """Select the exact checkout's one prebuilt test configuration.
+
+    A missing or ambiguous configuration is an infrastructure failure, never
+    permission to silently build different test products or omit targets.
+    """
+    candidates = sorted(pathlib.Path(products).glob("*.xctestrun"))
+    if len(candidates) != 1 or not candidates[0].is_file() or candidates[0].is_symlink():
+        raise SystemExit("Expected exactly one regular prebuilt .xctestrun configuration")
+    return str(candidates[0])
 
 
 def prebuilt_test_command(base, filters):
@@ -345,10 +357,10 @@ def functional_stage_plan(preflight, host, files_import, starter, screenshots, c
     return [
         ("simulator install preflight", preflight),
         ("host", host),
+        local_stage,
         youtube_paste_stage,
         notebook_stage,
         ("actual Files document import UI", files_import),
-        local_stage,
         youtube_stage,
         ("fresh offline starter UI", starter),
         ("starter screenshot export", screenshots),
@@ -469,11 +481,13 @@ def main(listing=False):
         sim("uninstall", bundle, timeout=90)
         install_test_app(sim, app, recover)
 
-    command = ["xcodebuild", "-project", "native/ios/LinguaFlow.xcodeproj",
-               "-scheme", "LinguaFlow", "-configuration", "Debug",
+    # The workflow already used build-for-testing in this clean derived-data
+    # directory. Run its exact test configuration directly, avoiding repeated
+    # project/scheme resolution before each independently isolated stage.
+    test_run = resolve_prebuilt_test_run("/tmp/linguaflow-ios/Build/Products")
+    command = ["xcodebuild", "-xctestrun", test_run,
                "-destination", "platform=iOS Simulator,id=" + udid,
-               "-derivedDataPath", "/tmp/linguaflow-ios", "-parallel-testing-enabled",
-               "NO", "CODE_SIGNING_ALLOWED=NO"]
+               "-parallel-testing-enabled", "NO"]
 
     def preflight():
         prepare_host_install(boot, lambda: install_test_app(sim, app, recover))
@@ -501,7 +515,7 @@ def main(listing=False):
     def seeded(filters, timeout):
         # The prior iPhone runner failed to initialize before a single UI
         # assertion with an AX-loaded notification timeout after hosted tests.
-        # Start the priority paste gate in a clean session, not a retry of it.
+        # Start system-paste gates in clean sessions, not retries of assertions.
         prepare_seeded_ui(filters, recover, fresh)
         seed_args = ["python3", "native/ios/Tests/seed-ui-lesson.py", udid]
         if local_learning_filters(filters):
@@ -602,7 +616,7 @@ def main(listing=False):
         # A separate simctl launch/terminate was redundant and could time out
         # before run_stages had a chance to preserve independent evidence.
         # Exact-SHA runs repeatedly exhausted their job budget before the
-        # changed YouTube/keyboard regressions. Move those gates ahead of
+        # new local-paste and YouTube/keyboard regressions. Move those gates ahead of
         # long Files and export/ASR stages; every gate is still mandatory.
         failures = run_stages(functional_stage_plan(preflight, host, files_import, starter,
             screenshots, consent, seeded), recover, lambda message: print(message, flush=True), checkpoint,
@@ -964,7 +978,7 @@ class StageTests(unittest.TestCase):
                               lambda: events.append("reinstall"))
         paste, layout, notebook, local = [spec[0] for spec in seeded_stage_specs()]
         self.assertEqual(events, [paste, "reboot", "reinstall", layout, "reinstall",
-                                  notebook, "reinstall", local, "reinstall"])
+                                  notebook, "reinstall", local, "reboot", "reinstall"])
 
     def test_seeded_paste_reset_failure_does_not_launch_or_retry_assertion(self):
         events = []
@@ -980,8 +994,26 @@ class StageTests(unittest.TestCase):
         self.assertEqual(failures, ["paste"])
         self.assertEqual(events, ["reboot", "recover", "notebook"])
 
+    def test_prebuilt_configuration_requires_one_regular_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            with self.assertRaises(SystemExit):
+                resolve_prebuilt_test_run(root)
+            first = root / "LinguaFlow.xctestrun"
+            first.write_text("authored test configuration")
+            self.assertEqual(resolve_prebuilt_test_run(root), str(first))
+            second = root / "unexpected.xctestrun"
+            second.write_text("another configuration")
+            with self.assertRaises(SystemExit):
+                resolve_prebuilt_test_run(root)
+            second.unlink()
+            first.unlink()
+            first.symlink_to(root / "missing")
+            with self.assertRaises(SystemExit):
+                resolve_prebuilt_test_run(root)
+
     def test_prebuilt_test_command_preserves_target_filters_and_result_bundle(self):
-        base = ["xcodebuild", "-scheme", "LinguaFlow", "-destination", "platform=iOS Simulator,id=one"]
+        base = ["xcodebuild", "-xctestrun", "/tmp/Products/LinguaFlow.xctestrun", "-destination", "platform=iOS Simulator,id=one"]
         filters = ["-resultBundlePath", "/tmp/starter.xcresult", "-only-testing:NativeLessonUITests/OfflineStarterUITests"]
         self.assertEqual(prebuilt_test_command(base, filters), [*base, *filters, "test-without-building"])
         self.assertEqual(base[-1], "platform=iOS Simulator,id=one")
@@ -1155,17 +1187,17 @@ class StageTests(unittest.TestCase):
                                      lambda filters, timeout: calls.append((filters, timeout)))
         self.assertEqual([name for name, _ in plan], [
             "simulator install preflight", "host",
-            "YouTube authored bilingual paste and durable review UI", "seeded keyboard and word notebook UI",
-            "actual Files document import UI", "seeded local learning UI",
+            "seeded local learning UI", "YouTube authored bilingual paste and durable review UI",
+            "seeded keyboard and word notebook UI", "actual Files document import UI",
             "YouTube link recovery and layout UI", "fresh offline starter UI",
             "starter screenshot export", "normal speech consent UI",
         ])
         self.assertEqual(run_stages(plan, lambda: self.fail("no recovery"), lambda _: None), [])
         self.assertEqual(calls, ["preflight", "host",
+            (["-only-testing:" + SEEDED_CLASS, "-skip-testing:" + YOUTUBE_TEST,
+              "-skip-testing:" + YOUTUBE_PASTE_TEST, "-skip-testing:" + NOTEBOOK_TEST], 720),
             (["-only-testing:" + YOUTUBE_PASTE_TEST], 600),
-            (["-only-testing:" + NOTEBOOK_TEST], 480),
-            "Files", (["-only-testing:" + SEEDED_CLASS, "-skip-testing:" + YOUTUBE_TEST,
-                       "-skip-testing:" + YOUTUBE_PASTE_TEST, "-skip-testing:" + NOTEBOOK_TEST], 720),
+            (["-only-testing:" + NOTEBOOK_TEST], 480), "Files",
             (["-only-testing:" + YOUTUBE_TEST], 480), "starter", "export", "consent"])
 
     def test_success_does_not_recover(self):
