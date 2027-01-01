@@ -39,6 +39,12 @@ assert.equal(config.playerVars.controls, 1);
 assert.equal(config.playerVars.playsinline, 1);
 assert.equal(config.playerVars.origin, "https://org.linguaflow.candidate");
 assert.equal(config.playerVars.start, 9);
+// An iframe may expose callable functions before onReady. Queued native
+// study actions must wait until the official player announces readiness.
+context.studySeek(10, 13);
+context.studyHold(10.02, 13);
+context.studyRepeat(10, 13);
+assert.equal(calls.length, 0, "study commands before player ready must be blocked");
 config.events.onReady();
 assert.equal(timeoutCleared,true);
 assert.equal(events.at(-1).event,"ready");
@@ -148,6 +154,25 @@ context.studyHold(10.02, 13);
 context.studyRepeat(10, 13);
 readDurationError = false;
 assert.equal(calls.length, beforeRace);
+// Even with a valid URL and duration, a command queued before the player
+// loses its current clock/state must not seek or restart playback. Recover
+// only when the actual iframe supplies a valid sample again.
+for (const [breakClock, restoreClock] of [
+  [() => {reportedTime = NaN}, () => {reportedTime = 10.25}],
+  [() => {reportedState = 99}, () => {reportedState = 1}],
+  [() => {readError = true}, () => {readError = false}],
+]) {
+  breakClock();
+  const before = calls.length;
+  context.studySeek(10, 13);
+  context.studyHold(10.02, 13);
+  context.studyRepeat(10, 13);
+  assert.equal(calls.length, before, "cue commands must stop when the live clock is invalid");
+  assert.equal(events.at(-1).event, "sampleUnavailable");
+  restoreClock();
+  timer();
+  assert.equal(events.at(-1).event, "time");
+}
 // Same quarter-second tolerance as the native cue validator, but the target
 // itself must be strictly inside duration. Resume normal commands afterward.
 context.studySeek(60, 60.25);

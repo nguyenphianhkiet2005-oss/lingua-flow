@@ -133,8 +133,12 @@ function sample() {
 // but the official player's duration can change before this script executes.
 // Verify the full interval again against the live player before any command.
 function canStudy(seconds, cueEnd) {
-  if (terminal || suspended || videoID() !== expectedVideo || !Number.isFinite(seconds) ||
-      !Number.isFinite(cueEnd) || seconds < 0 || seconds > 86400 || cueEnd <= seconds) return false;
+  if (!Number.isFinite(seconds) || !Number.isFinite(cueEnd) ||
+      seconds < 0 || seconds > 86400 || cueEnd <= seconds) return false;
+  // Reject stale native actions when the official player has lost its
+  // current time/state, even if its video URL and duration still look valid.
+  // This also invalidates the native caption and rate state during that gap.
+  if (!sample()) return false;
   try {
     const duration = player.getDuration();
     return Number.isFinite(duration) && duration > 0 &&
