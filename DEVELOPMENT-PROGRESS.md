@@ -1,5 +1,9 @@
 # LinguaFlow development progress
 
+## 2027-01-01 — Native translation correction checkpoint
+
+Exact base `4b7e950`, Actions run [53138044530](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/53138044530): portable passed; iPad unsigned builds and 12 hosted tests passed. Authored EN/VI YouTube paste/save/reopen/offline review and notebook passed on iPad. Local EN-only paste accepted Vietnamese and bookmark retained; correction timed out before system keyboard delivery (diagnostics showed focused editor and updated draft at/after timeout). Oversized Files selection remained open; full matrix not passed. iPhone still running at inspection. Product change: disable save for unchanged/empty draft and preserve provenance on identical translation commits; add local/YouTube core regression and actual keyboard UI assertions (bounded 40s, no fake input). Local runner checks 47 passed; Swift and exact candidate simulator tests pending. Next: finish current CI before advancing branch, verify both simulators and remaining Files flow; then authorized live playback/ASR/translation. No device, signing, upload or App Store claim.
+
 ### Keep the authorized Vietnamese caption path reachable after English save — 2027-01-01 Eastern
 
 - Final ad3f24c [53125284522](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/53125284522) portable and unsigned iPhone/iPad builds, 12 hosted tests each PASS. iPhone local system paste lacked acknowledgement, authored YouTube English provider accepted exact text but after Save the Vietnamese button failed existence assertion at line 307; notebook, actual Files, link recovery/layout and fresh starter PASS. Screenshot export and consent exceeded job budget. iPad local paste accepted and preserved bookmark, local and authored YouTube outer commands timed out. No complete exact-head matrix.

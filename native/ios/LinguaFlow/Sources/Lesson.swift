@@ -409,6 +409,9 @@ extension EditableTranslations {
         let cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard cleaned.count <= 4000, TranslationResult.hasDistinctContent(cleaned, from: cue.text)
         else { throw ImportError.incompleteTranslation }
+        // Saving unchanged text must not invent a learner correction or
+        // change imported/generated provenance.
+        if let expected, cleaned == expected.trimmingCharacters(in: .whitespacesAndNewlines) { return }
         var edits = translationEdits ?? [:]
         edits[cue.id] = cleaned
         translationEdits = edits

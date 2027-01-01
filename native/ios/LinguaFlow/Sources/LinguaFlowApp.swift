@@ -1399,6 +1399,11 @@ struct CueTranslationEditor: View {
     @State private var error: String?
     @FocusState private var draftFocused: Bool
 
+    private var didChangeDraft: Bool {
+        let cleaned = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !cleaned.isEmpty && cleaned != (original ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if editing {
@@ -1424,6 +1429,7 @@ struct CueTranslationEditor: View {
                             error = nil
                         } catch { self.error = error.localizedDescription }
                     }.buttonStyle(.borderedProminent).frame(minHeight: 44)
+                        .disabled(!didChangeDraft)
                         .accessibilityIdentifier("cue-translation-save")
                     Button("Hủy") { draftFocused = false; editing = false; error = nil }
                         .buttonStyle(.bordered).frame(minHeight: 44)

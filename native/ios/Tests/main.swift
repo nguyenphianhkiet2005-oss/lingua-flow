@@ -481,6 +481,12 @@ editedLocal.vietnamese = vi
 editedLocal.translationSource = "apple-device"
 precondition(editedLocal.translationLabel(for: en[0]).contains("do bạn chỉnh"))
 precondition(editedLocal.translationLabel(for: en[1]).contains("tự động"))
+let beforeUnchangedLocal = editedLocal
+try editedLocal.editTranslation(cue: en[1], expected: vi[1].text, text: "  " + vi[1].text + "  ")
+precondition(editedLocal.translationEdits == beforeUnchangedLocal.translationEdits &&
+             editedLocal.translationLabel(for: en[1]).contains("tự động"),
+             "An unchanged generated translation is not a learner edit")
+
 let editedLocalReload = try JSONDecoder().decode(Lesson.self, from: JSONEncoder().encode(editedLocal))
 precondition(editedLocalReload.translationEdits == editedLocal.translationEdits)
 var editShelf = YouTubeShelf()
@@ -488,6 +494,10 @@ try editShelf.open(ytID)
 editShelf.lessons[ytID] = sourceOnly
 try editShelf.editTranslation(videoID: ytID, cue: en[1], expected: nil, text: "Chờ đến sáu giờ mười lăm sáng.")
 try editShelf.applyDeviceTranslation(videoID: ytID, source: en, responses: responses)
+let beforeUnchangedYouTube = editShelf.current!
+try editShelf.editTranslation(videoID: ytID, cue: en[0], expected: vi[0].text, text: vi[0].text + " ")
+precondition(editShelf.current == beforeUnchangedYouTube, "No-op YouTube correction must preserve provenance and progress")
+
 let editReload = try JSONDecoder().decode(YouTubeShelf.self, from: JSONEncoder().encode(editShelf))
 precondition(editReload.current?.translationText(for: en[1]) == "Chờ đến sáu giờ mười lăm sáng.")
 precondition(editReload.current?.translationText(for: en[0]) == vi[0].text)

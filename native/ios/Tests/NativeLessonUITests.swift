@@ -475,21 +475,23 @@ final class NativeLessonUITests: XCTestCase {
         let field = app.descendants(matching: .any)["cue-translation-input"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         revealDetail(field, in: app)
+        let save = app.buttons["cue-translation-save"]
+        XCTAssertTrue(save.exists)
+        XCTAssertFalse(save.isEnabled, "Unchanged translation is not a learner correction")
         field.tap()
         field.typeText(" (2 m)")
         let inputAccepted = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             (field.value as? String)?.contains("2 m") == true
         }, object: nil)
-        let waitResult = XCTWaiter.wait(for: [inputAccepted], timeout: 20)
+        let waitResult = XCTWaiter.wait(for: [inputAccepted], timeout: 40)
         // On a slow accessibility server the final fresh snapshot can contain
         // the full text even after the waiter deadline. Still require actual
         // accepted input, followed by saved and relaunched visible output.
         let observedValue = field.value as? String
         XCTAssertTrue(waitResult == .completed || observedValue?.contains("2 m") == true,
                       "The editor must actually accept keyboard input before saving; actual fixture value: \(String(describing: observedValue))")
-        let save = app.buttons["cue-translation-save"]
         revealDetail(save, in: app)
-        XCTAssertTrue(save.isHittable)
+        XCTAssertTrue(save.isHittable && save.isEnabled)
         save.tap()
         let translation = app.staticTexts["detail-translation"]
         XCTAssertTrue(translation.waitForExistence(timeout: 5))
