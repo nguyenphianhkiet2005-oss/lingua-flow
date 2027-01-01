@@ -248,6 +248,7 @@ final class CaptionPasteTarget: NSObject, UIPasteConfigurationSupporting {
 private struct CaptionSystemPasteControl: UIViewRepresentable {
     let enabled: Bool
     let accessibilityID: String
+    let pasteLabel: String
     let begin: () -> Void
     let receive: ([String]) -> Void
 
@@ -258,7 +259,7 @@ private struct CaptionSystemPasteControl: UIViewRepresentable {
         configuration.displayMode = .iconAndLabel
         let control = UIPasteControl(configuration: configuration)
         control.target = context.coordinator
-        control.accessibilityLabel = "Dán phụ đề từ bộ nhớ tạm"
+        control.accessibilityLabel = pasteLabel
         control.accessibilityIdentifier = accessibilityID
         context.coordinator.receive = receive
         context.coordinator.begin = begin
@@ -326,7 +327,7 @@ struct CaptionPasteSheet: View {
                 // Use a system-mediated, user-initiated paste instead of
                 // reading the clipboard automatically. Never replace an
                 // existing learner draft without their explicit clear/edit.
-                CaptionSystemPasteControl(enabled: text.isEmpty && !clipboardPending, accessibilityID: accessibilityPrefix + "-clipboard", begin: {
+                CaptionSystemPasteControl(enabled: text.isEmpty && !clipboardPending, accessibilityID: accessibilityPrefix + "-clipboard", pasteLabel: "Dán phụ đề từ bộ nhớ tạm", begin: {
                     guard CaptionClipboardDraft.canAccept(request: requestRevision, current: clipboardRevision, text: text) else { return }
                     error = nil
                     clipboardPending = true
@@ -444,6 +445,8 @@ struct YouTubeStudyView: View {
     @State private var shelf = YouTubeShelf()
     @State private var activeID: String?
     @State private var input = ""
+    @State private var linkPasteRevision = UUID()
+    @State private var linkPastePending = false
     @FocusState private var linkFocused: Bool
     @State private var error: String?
     @State private var linkError: String?
@@ -465,7 +468,24 @@ struct YouTubeStudyView: View {
         guard mode.usesPlayer, player.ready, let sample = player.sample, sample.videoID == activeID else { return nil }
         return sample
     }
+    private func invalidateLinkPaste() {
+        linkPasteRevision = UUID()
+        linkPastePending = false
+    }
+
+    private func setLinkDraft(_ value: String) {
+        guard value != input else { return }
+        invalidateLinkPaste()
+        input = value
+        linkError = nil
+    }
+
+    private var linkDraft: Binding<String> {
+        Binding(get: { input }, set: { setLinkDraft($0) })
+    }
+
     var body: some View {
+        let requestRevision = linkPasteRevision
         NavigationStack {
             GeometryReader { geometry in
                 if let lesson {
@@ -512,14 +532,13 @@ struct YouTubeStudyView: View {
                             Text("Video phát qua player chính thức của YouTube; Google có thể xử lý dữ liệu khi bạn mở video. LinguaFlow không tải âm thanh hoặc lấy phụ đề tự động. Chỉ thêm phụ đề bạn có quyền sử dụng.")
                             if let privacy = URL(string: "https://policies.google.com/privacy") { Link("Chính sách quyền riêng tư của Google", destination: privacy) }
                             HStack {
-                                TextField("Dán liên kết video", text: $input).textFieldStyle(.roundedBorder)
+                                TextField("Dán liên kết video", text: linkDraft).textFieldStyle(.roundedBorder)
                                     .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
                                     .focused($linkFocused).submitLabel(.go)
                                     .onSubmit { openInput() }
-                                    .onChange(of: input) { _, _ in linkError = nil }
                                     .accessibilityIdentifier("youtube-link-input")
                                 if !input.isEmpty {
-                                    Button { input = ""; linkError = nil; linkFocused = true } label: {
+                                    Button { setLinkDraft(""); linkFocused = true } label: {
                                         Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
                                     }.accessibilityLabel("Xóa liên kết").accessibilityIdentifier("youtube-clear-link")
                                 }
@@ -527,17 +546,30 @@ struct YouTubeStudyView: View {
                             // An explicit system action is easier than a
                             // long-press or typing on a small screen. Do not
                             // inspect clipboard contents or overwrite a draft.
-                            PasteButton(payloadType: String.self) { values in
-                                guard input.isEmpty, let value = values.first, !value.isEmpty else { return }
-                                input = value
-                                linkError = nil
-                                linkFocused = false
+                            CaptionSystemPasteControl(enabled: input.isEmpty && !linkPastePending,
+                                accessibilityID: "youtube-link-paste-clipboard",
+                                pasteLabel: "Dán liên kết từ bộ nhớ tạm", begin: {
+                                    guard activeID == nil, requestRevision == linkPasteRevision, input.isEmpty else { return }
+                                    linkError = nil
+                                    linkPastePending = true
+                                }) { values in
+                                    guard activeID == nil, requestRevision == linkPasteRevision, input.isEmpty else { return }
+                                    invalidateLinkPaste()
+                                    do {
+                                        input = try YouTubeLink.pastedText(values)
+                                        linkError = nil
+                                        linkFocused = false
+                                    } catch {
+                                        linkError = error.localizedDescription
+                                    }
+                                }
+                                .frame(width: 120, height: 44)
+                                .disabled(!input.isEmpty || linkPastePending)
+                                .id(linkPasteRevision)
+                            if linkPastePending {
+                                ProgressView("Đang nhận liên kết…")
+                                    .accessibilityIdentifier("youtube-link-paste-pending")
                             }
-                            .labelStyle(.titleAndIcon)
-                            .frame(minHeight: 44)
-                            .disabled(!input.isEmpty)
-                            .accessibilityLabel("Dán liên kết từ bộ nhớ tạm")
-                            .accessibilityIdentifier("youtube-link-paste-clipboard")
                             if let linkError {
                                 Text(linkError)
                                     .font(.callout).foregroundStyle(.primary)
@@ -621,6 +653,13 @@ struct YouTubeStudyView: View {
             .alert("LinguaFlow", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK") { error = nil }
             } message: { Text(error ?? "") }
+            .task(id: linkPastePending) {
+                guard linkPastePending else { return }
+                do { try await Task.sleep(for: .seconds(30)) } catch { return }
+                guard !Task.isCancelled, linkPastePending, activeID == nil else { return }
+                invalidateLinkPaste()
+                linkError = "Chưa nhận được liên kết. Hãy thử dán lại hoặc nhấn giữ ô nhập rồi chọn Dán."
+            }
             .onAppear { recover() }
             .onDisappear { player.pause() }
             .onChange(of: phase) { _, value in if value != .active { flushPosition(); player.pause() } }
@@ -693,6 +732,7 @@ struct YouTubeStudyView: View {
         var next = shelf
         try next.open(id)
         try persist(next)
+        invalidateLinkPaste()
         linkFocused = false
         linkError = nil
         fileRequest = nil

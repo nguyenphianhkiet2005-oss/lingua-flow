@@ -254,7 +254,7 @@ def youtube_clipboard_fixture(filters):
     if filters == ["-only-testing:" + YOUTUBE_PASTE_TEST]:
         return "1\n00:00:01,000 --> 00:00:03,000\nThe video is for Anna."
     if filters == ["-only-testing:" + YOUTUBE_TEST]:
-        return "https://youtu.be/M7lc1UVf-VE"
+        return "LinguaFlow QA video https://youtu.be/M7lc1UVf-VE"
     return None
 
 
@@ -789,7 +789,7 @@ class StageTests(unittest.TestCase):
 
     def test_clipboard_fixtures_are_isolated_to_actual_paste_gates(self):
         self.assertEqual(youtube_clipboard_fixture(["-only-testing:" + YOUTUBE_TEST]),
-                         "https://youtu.be/M7lc1UVf-VE")
+                         "LinguaFlow QA video https://youtu.be/M7lc1UVf-VE")
         self.assertEqual(youtube_clipboard_fixture(["-only-testing:" + YOUTUBE_PASTE_TEST]),
                          "1\n00:00:01,000 --> 00:00:03,000\nThe video is for Anna.")
         self.assertIsNone(youtube_clipboard_fixture(["-only-testing:" + NOTEBOOK_TEST]))

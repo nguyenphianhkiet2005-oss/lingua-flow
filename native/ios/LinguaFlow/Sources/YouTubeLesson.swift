@@ -38,6 +38,20 @@ enum YouTubeImportError: LocalizedError {
 }
 
 enum YouTubeLink {
+    static let maximumSharedInputBytes = 4096
+
+    // Do not select the first of several clipboard items or display an
+    // unbounded draft. Keep the original single input for learner correction;
+    // URL authority and ambiguity are still checked on explicit Open.
+    static func pastedText(_ values: [String]) throws -> String {
+        guard values.count == 1, let value = values.first,
+              value.utf8.count <= maximumSharedInputBytes,
+              !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw YouTubeImportError.invalidLink
+        }
+        return value
+    }
+
     static func validID(_ value: String) -> Bool {
         value.utf8.count == 11 && value.utf8.allSatisfy {
             (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 45 || $0 == 95
@@ -48,7 +62,7 @@ enum YouTubeLink {
     // Never guess which link the learner intended when several are present.
     static func sharedVideoID(_ input: String) throws -> String {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.utf8.count <= 4096 else { throw YouTubeImportError.invalidLink }
+        guard trimmed.utf8.count <= maximumSharedInputBytes else { throw YouTubeImportError.invalidLink }
         let tokens = trimmed.split(whereSeparator: { $0.isWhitespace })
         if tokens.count <= 1 { return try videoID(trimmed) }
         let links = tokens.filter { $0.lowercased().contains("://") }

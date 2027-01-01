@@ -97,6 +97,19 @@ precondition(roundtrip.vietnamese.isEmpty && roundtrip.translationSource == nil)
 print("Translation alignment, incomplete and source echo rejection, legacy optional metadata passed")
 
 let ytID = "M7lc1UVf-VE"
+let sharedDraft = "An original learning clip\nhttps://youtu.be/\(ytID)?si=example"
+let acceptedSharedDraft = try YouTubeLink.pastedText([sharedDraft])
+precondition(acceptedSharedDraft == sharedDraft)
+let acceptedSharedID = try YouTubeLink.sharedVideoID(acceptedSharedDraft)
+precondition(acceptedSharedID == ytID)
+for rejected in [[], [" "], [sharedDraft, "https://youtu.be/aaaaaaaaaaa"],
+                 [String(repeating: "é", count: YouTubeLink.maximumSharedInputBytes / 2 + 1)]] {
+    do { _ = try YouTubeLink.pastedText(rejected); fatalError("Invalid clipboard link draft accepted") }
+    catch YouTubeImportError.invalidLink {}
+}
+let invalidSharedDraft = try YouTubeLink.pastedText(["https://example.invalid/not-youtube"])
+do { _ = try YouTubeLink.sharedVideoID(invalidSharedDraft); fatalError("Pasted invalid link opened") }
+catch YouTubeImportError.invalidLink {}
 for url in [
     "https://www.youtube.com/watch?v=\(ytID)&list=PLexample",
     "https://youtu.be/\(ytID)?si=example",

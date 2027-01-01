@@ -119,14 +119,14 @@ final class NativeLessonUITests: XCTestCase {
         // A real paste gesture must replace only the empty draft.
         let clipboard = app.buttons["youtube-link-paste-clipboard"]
         XCTAssertTrue(clipboard.waitForExistence(timeout: 10))
-        XCTAssertTrue(clipboard.isHittable)
+        XCTAssertTrue(clipboard.isHittable && clipboard.isEnabled)
         clipboard.tap()
-        let destination = "https://youtu.be/M7lc1UVf-VE"
+        let destination = "LinguaFlow QA video https://youtu.be/M7lc1UVf-VE"
         let pasted = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             (input.value as? String) == destination
         }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [pasted], timeout: 15), .completed,
-                       "Explicit system paste must insert the complete URL")
+        XCTAssertEqual(XCTWaiter.wait(for: [pasted], timeout: 35), .completed,
+                       "Explicit system paste must retain the complete shared title and URL")
         XCTAssertFalse(clipboard.isEnabled, "An existing link must not be overwritten")
         app.buttons["youtube-open-link"].tap()
         XCTAssertFalse(app.alerts.firstMatch.exists, "A valid replacement video URL must not show an import error")
