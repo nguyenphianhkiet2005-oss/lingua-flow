@@ -448,7 +448,7 @@ final class NativeLessonUITests: XCTestCase {
         XCTAssertTrue(clipboard.waitForExistence(timeout: 10))
         XCTAssertTrue(clipboard.isEnabled && clipboard.isHittable)
         clipboard.tap()
-        XCTAssertTrue(app.staticTexts["local-caption-paste-accepted"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["local-caption-paste-accepted"].waitForExistence(timeout: 35), "System provider must deliver authored caption; no retry or bypass")
         let pasteField = app.textViews["local-caption-paste-text"]
         XCTAssertTrue((pasteField.value as? String)?.contains("Sợi cáp dài đúng hai mét.") == true)
         let pasteSave = app.buttons["local-caption-paste-save"]

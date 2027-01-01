@@ -198,6 +198,7 @@ struct OfficialYouTubePlayer: UIViewRepresentable {
 final class CaptionPasteTarget: NSObject, UIPasteConfigurationSupporting {
     var pasteConfiguration: UIPasteConfiguration? = UIPasteConfiguration(forAccepting: NSString.self)
     var receive: ([String]) -> Void = { _ in }
+    var begin: () -> Void = {}
 
     func canPaste(_ itemProviders: [NSItemProvider]) -> Bool {
         itemProviders.count == 1 && itemProviders[0].canLoadObject(ofClass: NSString.self)
@@ -208,6 +209,7 @@ final class CaptionPasteTarget: NSObject, UIPasteConfigurationSupporting {
         let completion = receive
         nativeFixtureDiagnostic("youtube paste providers received")
         guard canPaste(itemProviders) else { completion([]); return }
+        begin()
         itemProviders[0].loadObject(ofClass: NSString.self) { object, _ in
             let values = (object as? String).map { [$0] } ?? []
             DispatchQueue.main.async { completion(values) }
@@ -218,6 +220,7 @@ final class CaptionPasteTarget: NSObject, UIPasteConfigurationSupporting {
 private struct CaptionSystemPasteControl: UIViewRepresentable {
     let enabled: Bool
     let accessibilityID: String
+    let begin: () -> Void
     let receive: ([String]) -> Void
 
     func makeCoordinator() -> CaptionPasteTarget { CaptionPasteTarget() }
@@ -230,11 +233,13 @@ private struct CaptionSystemPasteControl: UIViewRepresentable {
         control.accessibilityLabel = "Dán phụ đề từ bộ nhớ tạm"
         control.accessibilityIdentifier = accessibilityID
         context.coordinator.receive = receive
+        context.coordinator.begin = begin
         return control
     }
 
     func updateUIView(_ control: UIPasteControl, context: Context) {
         context.coordinator.receive = receive
+        context.coordinator.begin = begin
         if enabled {
             if control.target !== context.coordinator { control.target = context.coordinator }
         } else {
@@ -257,6 +262,7 @@ struct CaptionPasteSheet: View {
     @State private var text = ""
     @State private var error: String?
     @State private var clipboardAccepted = false
+    @State private var clipboardPending = false
     @State private var clipboardRevision = UUID()
     @FocusState private var editing: Bool
     let target: Bool
@@ -273,6 +279,7 @@ struct CaptionPasteSheet: View {
     private var editorText: Binding<String> {
         Binding(get: { text }, set: { value in
             if text.isEmpty != value.isEmpty { clipboardRevision = UUID() }
+            if value != text { clipboardPending = false }
             text = value
         })
     }
@@ -286,12 +293,17 @@ struct CaptionPasteSheet: View {
                 // Use a system-mediated, user-initiated paste instead of
                 // reading the clipboard automatically. Never replace an
                 // existing learner draft without their explicit clear/edit.
-                CaptionSystemPasteControl(enabled: text.isEmpty, accessibilityID: accessibilityPrefix + "-clipboard") { values in
+                CaptionSystemPasteControl(enabled: text.isEmpty && !clipboardPending, accessibilityID: accessibilityPrefix + "-clipboard", begin: {
+                    guard CaptionClipboardDraft.canAccept(request: requestRevision, current: clipboardRevision, text: text) else { return }
+                    error = nil
+                    clipboardPending = true
+                }) { values in
                     nativeFixtureDiagnostic("youtube paste callback received")
                     guard CaptionClipboardDraft.canAccept(request: requestRevision, current: clipboardRevision, text: text) else {
                         nativeFixtureDiagnostic("youtube paste callback stale")
                         return
                     }
+                    clipboardPending = false
                     do {
                         text = try CaptionClipboardDraft.validatedText(values)
                         clipboardRevision = UUID()
@@ -306,10 +318,14 @@ struct CaptionPasteSheet: View {
                     }
                 }
                 .frame(width: 120, height: 44)
-                .disabled(!text.isEmpty)
+                .disabled(!text.isEmpty || clipboardPending)
                 // Recreate the native paste control when a rejected draft
                 // is cleared, rather than retaining its disabled state.
                 .id(clipboardRevision)
+                if clipboardPending {
+                    ProgressView("Đang nhận phụ đề…")
+                        .accessibilityIdentifier(accessibilityPrefix + "-pending")
+                }
                 if text.isEmpty {
                     Text("Nếu nút dán không phản hồi, nhấn giữ ô nhập rồi chọn Dán.")
                         .font(.footnote)
@@ -350,6 +366,14 @@ struct CaptionPasteSheet: View {
                     .buttonStyle(.bordered).frame(minHeight: 44)
                     .accessibilityIdentifier(accessibilityPrefix + "-clear")
                 }
+            }
+            .task(id: clipboardPending) {
+                guard clipboardPending else { return }
+                do { try await Task.sleep(for: .seconds(30)) } catch { return }
+                guard !Task.isCancelled, clipboardPending else { return }
+                clipboardRevision = UUID()
+                clipboardPending = false
+                error = "Chưa nhận được phụ đề. Hãy thử dán lại hoặc nhấn giữ ô nhập để dán."
             }
             .padding()
             .navigationTitle(target ? "Dán phụ đề Việt" : "Dán phụ đề Anh")

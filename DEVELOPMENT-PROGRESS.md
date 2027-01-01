@@ -1,5 +1,11 @@
 # LinguaFlow development progress
 
+### Surface slow system caption paste and recover a stalled provider — 2027-01-01 Eastern
+
+- Exact ad3f24c [53125284522](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/53125284522) portable PASS, iPad unsigned builds and 12 hosted tests PASS. Actual existing-lesson paste accepted Vietnamese and preserved bookmark; provider diagnostics show 15.58 seconds between receipt and callback (old test allowance 15s). Later local stage timed out; authored YouTube paste test reported zero assertion failures including reopen but outer command timed out. Others not reached; iPhone still building.
+- Add visible pending state on the real user-initiated provider load; suppress duplicate button taps, allow ordinary editor input, and after 30s cancel acceptance by rotating draft revision and offer retry or standard editor paste. Late callbacks cannot replace manual edits or timed-out drafts. Extend only the specific acknowledgement assertion to 35s to cover the product watchdog, not the existing stage/job budget. Hosted test asserts provider-start occurs before delivery; no direct clipboard access or automatic retry. This Swift code and hosted test await Xcode; 47 existing runner self-tests PASS locally, not proof of UI fix.
+- Detached candidate during active CI, promote only with matching lease after terminal run; no signed release, live authorized YouTube playback, ASR/automatic translation or device verification claim.
+
 ### Reject stale queued native cue commands against the actual embedded player clock — 2027-01-01 Eastern
 
 - Exact 34a0606 [53112906183](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/53112906183): portable PASS. iPad unsigned simulator and universal device build, 12 hosted tests, real touch-study/reopen and keyboard/word notebook PASS. Source-only paste/correction stage timed out at the system-paste tap; separate authored YouTube caption setup failed clipboard readback after IPC timeout; Files had only 48s remaining. Neither gate passed. iPhone still building at inspection; do not replace active CI.

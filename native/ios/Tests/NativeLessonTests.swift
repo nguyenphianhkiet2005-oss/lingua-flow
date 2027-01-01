@@ -20,7 +20,10 @@ final class NativeLessonTests: XCTestCase {
             XCTAssertEqual(values, [timedText])
             loaded.fulfill()
         }
+        var began = false
+        target.begin = { began = true }
         target.paste(itemProviders: [provider])
+        XCTAssertTrue(began, "Real provider load must signal pending state before delivery")
         target.receive = { _ in XCTFail("Late provider result must not use a newer draft callback") }
         await fulfillment(of: [loaded], timeout: 5)
         var rejected = false
