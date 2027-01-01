@@ -766,6 +766,15 @@ struct YouTubeStudyView: View {
                         }.buttonStyle(.bordered).frame(minHeight: 44)
                             .accessibilityIdentifier("youtube-paste-english")
                     } else if lesson.vietnamese.isEmpty {
+                        // Always place the authorized manual path before the optional
+                        // device model panel, whose size/status can change during setup.
+                        Button("Thêm phụ đề Việt cùng mốc") { player.pause(); fileRequest = CaptionImportRequest(videoID: lesson.videoID, target: true); picking = true }
+                            .buttonStyle(.bordered).frame(minHeight: 44)
+                        Button("Dán nội dung phụ đề Việt") {
+                            player.pause()
+                            pasteRequest = CaptionImportRequest(videoID: lesson.videoID, target: true)
+                        }.buttonStyle(.bordered).frame(minHeight: 44)
+                            .accessibilityIdentifier("youtube-paste-vietnamese")
                         if #available(iOS 18.0, *) {
                             DeviceTranslationPanel(source: lesson.english) { responses in
                                 guard activeID == lesson.videoID else { throw ImportError.staleTranslation }
@@ -776,13 +785,6 @@ struct YouTubeStudyView: View {
                         } else {
                             Text("Chưa có bản dịch Việt.").font(.footnote)
                         }
-                        Button("Thêm phụ đề Việt cùng mốc") { player.pause(); fileRequest = CaptionImportRequest(videoID: lesson.videoID, target: true); picking = true }
-                            .buttonStyle(.bordered).frame(minHeight: 44)
-                        Button("Dán nội dung phụ đề Việt") {
-                            player.pause()
-                            pasteRequest = CaptionImportRequest(videoID: lesson.videoID, target: true)
-                        }.buttonStyle(.bordered).frame(minHeight: 44)
-                            .accessibilityIdentifier("youtube-paste-vietnamese")
                     } else if lesson.translationSource == "apple-device" {
                         Text("Dịch tự động trên thiết bị — hãy đối chiếu với câu gốc.")
                             .font(.footnote).foregroundStyle(.secondary)

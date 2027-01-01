@@ -287,7 +287,7 @@ final class NativeLessonUITests: XCTestCase {
         XCTAssertTrue(clipboard.isEnabled, "Clipboard must be available after clearing rejected text")
         clipboard.tap()
         let accepted = app.staticTexts["youtube-caption-paste-accepted"]
-        XCTAssertTrue(accepted.waitForExistence(timeout: 15),
+        XCTAssertTrue(accepted.waitForExistence(timeout: 35),
                       "The user must see that the system paste callback accepted a draft")
         let expectedEnglish = "1\n00:00:01,000 --> 00:00:03,000\nThe video is for Anna."
         let pastedEnglish = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -304,7 +304,12 @@ final class NativeLessonUITests: XCTestCase {
         XCTAssertTrue(submit.isHittable && submit.isEnabled)
         print("NATIVE_YOUTUBE_PASTE_STAGE english clipboard verified")
         submit.tap()
-        XCTAssertTrue(pasteVI.waitForExistence(timeout: 15), "Source-only state should offer an explicit translation path")
+        let englishSheetDismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: field)
+        XCTAssertEqual(XCTWaiter.wait(for: [englishSheetDismissed], timeout: 20), .completed,
+                       "English save must dismiss the editor; do not confuse a retained draft with an offscreen action")
+        XCTAssertTrue(captionScroll.waitForExistence(timeout: 15))
+        // Lazy transcript controls can initially be outside the AX viewport.
+        // Scroll to the actual button rather than assuming it already exists.
         reveal(pasteVI)
         pasteVI.tap()
         enter("WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nVideo cho Anna.", stage: "vietnamese")

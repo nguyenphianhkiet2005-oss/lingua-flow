@@ -1,5 +1,11 @@
 # Master Development Status
 
+### Keep the authorized Vietnamese caption path reachable after English save — 2027-01-01 Eastern
+
+- Final ad3f24c [53125284522](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/53125284522) portable and unsigned iPhone/iPad builds, 12 hosted tests each PASS. iPhone local system paste lacked acknowledgement, authored YouTube English provider accepted exact text but after Save the Vietnamese button failed existence assertion at line 307; notebook, actual Files, link recovery/layout and fresh starter PASS. Screenshot export and consent exceeded job budget. iPad local paste accepted and preserved bookmark, local and authored YouTube outer commands timed out. No complete exact-head matrix.
+- Keep authorized manual Vietnamese file/paste actions above the optional variable-height device translation panel. In authored YouTube UI test wait explicitly for actual English editor dismissal and then scroll to the real lazy transcript control; still require both actual bilingual cue texts and durable review. A missing action could be a retained editor, offscreen control or another state failure; not yet proven. Both actual system-paste acknowledgements now use the existing candidate's 35s bound, no retry, no extended stage/job budget.
+- Local 47 exact runner self-tests PASS; no Swift/Xcode here. This commit carries the prior pending/timeout candidate into the next single native CI. Live authorized YouTube, ASR/automatic translation, signing and public App Store release remain unverified.
+
 ### Surface slow system caption paste and recover a stalled provider — 2027-01-01 Eastern
 
 - Exact ad3f24c [53125284522](https://github.com/nguyenphianhkiet2005-oss/lingua-flow/actions/runs/53125284522) portable PASS, iPad unsigned builds and 12 hosted tests PASS. Actual existing-lesson paste accepted Vietnamese and preserved bookmark; provider diagnostics show 15.58 seconds between receipt and callback (old test allowance 15s). Later local stage timed out; authored YouTube paste test reported zero assertion failures including reopen but outer command timed out. Others not reached; iPhone still building.
