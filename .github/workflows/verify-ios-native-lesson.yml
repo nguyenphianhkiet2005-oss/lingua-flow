@@ -25,7 +25,7 @@ jobs:
         run: |
           swiftc --version
           python3 native/ios/Tests/verify-release-diagnostics.py
-          swiftc -swift-version 5 native/ios/LinguaFlow/Sources/Lesson.swift native/ios/LinguaFlow/Sources/YouTubeLesson.swift native/ios/Tests/main.swift -o /tmp/linguaflow-contracts
+          swiftc -swift-version 5 native/ios/LinguaFlow/Sources/Lesson.swift native/ios/LinguaFlow/Sources/YouTubeLesson.swift native/ios/Tests/BoundedReveal.swift native/ios/Tests/main.swift -o /tmp/linguaflow-contracts
           /tmp/linguaflow-contracts
           node native/ios/Tests/verify-youtube-player.mjs
           python3 native/ios/Tests/verify-release-resources.py
@@ -78,7 +78,7 @@ jobs:
           xcodebuild -version
           xcodebuild -showsdks
           python3 native/ios/Tests/verify-release-diagnostics.py --debug
-          swiftc native/ios/LinguaFlow/Sources/Lesson.swift native/ios/LinguaFlow/Sources/YouTubeLesson.swift native/ios/Tests/main.swift -o /tmp/linguaflow-native-tests
+          swiftc native/ios/LinguaFlow/Sources/Lesson.swift native/ios/LinguaFlow/Sources/YouTubeLesson.swift native/ios/Tests/BoundedReveal.swift native/ios/Tests/main.swift -o /tmp/linguaflow-native-tests
           /tmp/linguaflow-native-tests
           node native/ios/Tests/verify-youtube-player.mjs
           python3 native/ios/Tests/verify-release-resources.py

@@ -721,3 +721,23 @@ localPendingSeek.replace(earlySeek)
 localPendingSeek.clear()
 precondition(localPendingSeek.takeIfReady(true, generation: 1) == nil)
 print("Local playback seek readiness, supersession and invalidation passed")
+
+// Avoid repeated accessibility observations after the target becomes hittable.
+for (budget, observations, expectedOutcome, expectedSwipes) in [
+    (0, [true], true, 0),
+    (0, [false], false, 0),
+    (2, [true], true, 0),
+    (2, [false, true], true, 1),
+    (2, [false, false, true], true, 2),
+    (2, [false, false, false], false, 2),
+] {
+    var queries = 0
+    var swipes = 0
+    let reached = boundedReveal(maxSwipes: budget, isHittable: {
+        precondition(queries < observations.count, "Unexpected extra accessibility observation")
+        defer { queries += 1 }
+        return observations[queries]
+    }, swipe: { swipes += 1 })
+    precondition(reached == expectedOutcome && swipes == expectedSwipes && queries == observations.count)
+}
+print("Bounded reveal: stop at success, retain final query and exhausted-budget failure")

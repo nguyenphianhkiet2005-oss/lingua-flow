@@ -6,7 +6,7 @@ import UIKit
 private func revealDetail(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
     let sheet = app.scrollViews["detail-scroll"]
     XCTAssertTrue(sheet.waitForExistence(timeout: 5), file: file, line: line)
-    for _ in 0..<6 where !element.isHittable {
+    let reached = boundedReveal(maxSwipes: 6, isHittable: { element.isHittable }) {
         // A floating sheet may retain its previous scroll offset on reopen.
         if element.exists && element.frame.midY < sheet.frame.midY {
             sheet.swipeDown()
@@ -14,7 +14,7 @@ private func revealDetail(_ element: XCUIElement, in app: XCUIApplication, file:
             sheet.swipeUp()
         }
     }
-    XCTAssertTrue(element.isHittable, "Detail control must be reachable inside its sheet", file: file, line: line)
+    XCTAssertTrue(reached, "Detail control must be reachable inside its sheet", file: file, line: line)
 }
 
 final class NativeLessonUITests: XCTestCase {
@@ -38,8 +38,7 @@ final class NativeLessonUITests: XCTestCase {
         XCTAssertTrue(seek.waitForExistence(timeout: 15))
         let transcript = app.scrollViews["lesson-transcript"]
         XCTAssertTrue(transcript.waitForExistence(timeout: 5))
-        for _ in 0..<3 where !seek.isHittable { transcript.swipeUp() }
-        XCTAssertTrue(seek.isHittable, "Transcript must expose the second caption in portrait")
+        XCTAssertTrue(boundedReveal(maxSwipes: 3, isHittable: { seek.isHittable }) { transcript.swipeUp() }, "Transcript must expose the second caption in portrait")
         seek.tap()
         let active = app.staticTexts["active-caption"]
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "The cable is exactly two meters long."), object: active)
@@ -422,15 +421,14 @@ final class NativeLessonUITests: XCTestCase {
         let transcript = app.scrollViews["lesson-transcript"]
         XCTAssertTrue(transcript.waitForExistence(timeout: 15))
         let pasteVI = app.buttons["paste-lesson-vietnamese"]
-        for _ in 0..<5 where !pasteVI.isHittable { transcript.swipeDown() }
-        XCTAssertTrue(pasteVI.isHittable, "Source-only lesson has finished opening")
+        XCTAssertTrue(boundedReveal(maxSwipes: 5, isHittable: { pasteVI.isHittable }) { transcript.swipeDown() }, "Source-only lesson has finished opening")
         let detail = app.buttons["detail-cue-1"]
         func revealRow(_ element: XCUIElement) {
-            for _ in 0..<5 where !element.isHittable {
+            let reached = boundedReveal(maxSwipes: 5, isHittable: { element.isHittable }) {
                 if element.exists && element.frame.midY < transcript.frame.midY { transcript.swipeDown() }
                 else { transcript.swipeUp() }
             }
-            XCTAssertTrue(element.isHittable)
+            XCTAssertTrue(reached)
         }
         revealRow(detail)
         detail.tap()
@@ -446,8 +444,7 @@ final class NativeLessonUITests: XCTestCase {
 
         // The panel is above the caption rows. It may be outside the current
         // lazy transcript viewport after saving a later cue.
-        for _ in 0..<5 where !pasteVI.isHittable { transcript.swipeDown() }
-        XCTAssertTrue(pasteVI.isHittable)
+        XCTAssertTrue(boundedReveal(maxSwipes: 5, isHittable: { pasteVI.isHittable }) { transcript.swipeDown() })
         pasteVI.tap()
         let clipboard = app.buttons["local-caption-paste-clipboard"]
         XCTAssertTrue(clipboard.waitForExistence(timeout: 10))
@@ -604,8 +601,7 @@ final class OfflineStarterUITests: XCTestCase {
         let opened = scroll.waitForExistence(timeout: 30)
         XCTAssertTrue(opened, "Starter did not open. UI: " + app.debugDescription)
         let seek = app.buttons["seek-cue-1"]
-        for _ in 0..<4 where !seek.isHittable { scroll.swipeUp() }
-        XCTAssertTrue(seek.exists && seek.isHittable, "Second starter caption must be reachable. UI: " + app.debugDescription)
+        XCTAssertTrue(boundedReveal(maxSwipes: 4, isHittable: { seek.exists && seek.isHittable }) { scroll.swipeUp() }, "Second starter caption must be reachable. UI: " + app.debugDescription)
         let detail = app.buttons["detail-cue-1"]
         XCTAssertTrue(detail.waitForExistence(timeout: 5))
         XCTAssertTrue(detail.isHittable)
@@ -629,8 +625,7 @@ final class OfflineStarterUITests: XCTestCase {
         XCTAssertTrue(activeTranslation.waitForExistence(timeout: 5))
         XCTAssertEqual(activeTranslation.label, "Nếu một người chỉ đọc báo cáo, hãy cấp quyền đọc, không cấp quyền quản trị.")
         let transcriptTopBeforeRepeat = scroll.frame.minY
-        for _ in 0..<3 where !detail.isHittable { scroll.swipeUp() }
-        XCTAssertTrue(detail.isHittable)
+        XCTAssertTrue(boundedReveal(maxSwipes: 3, isHittable: { detail.isHittable }) { scroll.swipeUp() })
         detail.tap()
         let repeatButton = app.buttons["detail-repeat"]
         // Allow the presentation to settle, but never scroll the sheet, tap
@@ -670,8 +665,7 @@ final class OfflineStarterUITests: XCTestCase {
                        "Starting repeat must not move the transcript vertically")
         // The learner can switch from repeat to deliberate paused study.
         // This also keeps the two real captions stable during screen capture.
-        for _ in 0..<3 where !detail.isHittable { scroll.swipeUp() }
-        XCTAssertTrue(detail.isHittable)
+        XCTAssertTrue(boundedReveal(maxSwipes: 3, isHittable: { detail.isHittable }) { scroll.swipeUp() })
         detail.tap()
         let studyReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             study.exists && study.isHittable
@@ -700,7 +694,7 @@ final class OfflineStarterUITests: XCTestCase {
         lessonAttachment.name = "Original offline starter bilingual lesson"
         lessonAttachment.lifetime = .keepAlways
         add(lessonAttachment)
-        for _ in 0..<3 where !detail.isHittable { scroll.swipeUp() }
+        XCTAssertTrue(boundedReveal(maxSwipes: 3, isHittable: { detail.isHittable }) { scroll.swipeUp() })
         detail.tap()
         let words = app.buttons["cue-word-open"]
         revealDetail(words, in: app)
@@ -763,8 +757,7 @@ final class OfflineStarterUITests: XCTestCase {
         XCTAssertEqual(toolbarResult, .completed,
                        "Review must remain reachable in landscape without scrolling. UI: " + app.debugDescription)
         XCTAssertTrue(scroll.waitForExistence(timeout: 8))
-        for _ in 0..<4 where !seek.isHittable { scroll.swipeUp() }
-        XCTAssertTrue(seek.exists && seek.isHittable, "Second starter caption must be reachable after rotation")
+        XCTAssertTrue(boundedReveal(maxSwipes: 4, isHittable: { seek.exists && seek.isHittable }) { scroll.swipeUp() }, "Second starter caption must be reachable after rotation")
         XCTAssertTrue(detail.waitForExistence(timeout: 5))
         XCTAssertTrue(detail.isHittable)
         XCTAssertTrue(app.frame.insetBy(dx: -1, dy: -1).contains(detail.frame),
@@ -853,12 +846,11 @@ final class SpeechConsentUITests: XCTestCase {
         let scroll = app.scrollViews["local-import-scroll"]
         XCTAssertTrue(scroll.waitForExistence(timeout: 15), "Expected fresh local-import page")
         let selected = app.staticTexts["selected-local-media"]
-        for _ in 0..<5 where !selected.isHittable { scroll.swipeUp() }
+        _ = boundedReveal(maxSwipes: 5, isHittable: { selected.isHittable }) { scroll.swipeUp() }
         XCTAssertTrue(selected.exists, "Debug original media was not staged. UI: " + app.debugDescription)
         XCTAssertEqual(selected.label, "Original clip recognition test")
         let generate = app.buttons["generate-local-english"]
-        for _ in 0..<5 where !generate.isHittable { scroll.swipeUp() }
-        XCTAssertTrue(generate.isHittable, "Original clip draft must expose actual recognition button")
+        XCTAssertTrue(boundedReveal(maxSwipes: 5, isHittable: { generate.isHittable }) { scroll.swipeUp() }, "Original clip draft must expose actual recognition button")
         let open = app.buttons["open-imported-lesson"]
         XCTAssertFalse(open.isEnabled, "No prepared English captions may be attached to the probe")
         generate.tap()
@@ -903,15 +895,13 @@ final class SpeechConsentUITests: XCTestCase {
             return
         }
         XCTAssertTrue(open.isEnabled, "Speech result or explicit error required")
-        for _ in 0..<5 where !open.isHittable { scroll.swipeUp() }
-        XCTAssertTrue(open.isHittable)
+        XCTAssertTrue(boundedReveal(maxSwipes: 5, isHittable: { open.isHittable }) { scroll.swipeUp() })
         open.tap()
         let provenance = app.staticTexts["asr-source-label"]
         XCTAssertTrue(provenance.waitForExistence(timeout: 20))
         let detail = app.buttons["detail-cue-0"]
         let transcript = app.scrollViews["lesson-transcript"]
-        for _ in 0..<6 where !detail.isHittable { transcript.swipeUp() }
-        XCTAssertTrue(detail.isHittable)
+        XCTAssertTrue(boundedReveal(maxSwipes: 6, isHittable: { detail.isHittable }) { transcript.swipeUp() })
         detail.tap()
         let actual = app.staticTexts["detail-source"].label
         print("NATIVE_ASR_UI_ACTUAL first cue", actual)
@@ -1076,11 +1066,11 @@ final class FilesImportUITests: XCTestCase {
     @MainActor
     private func reveal(_ item: XCUIElement, in scroll: XCUIElement,
                         file: StaticString = #filePath, line: UInt = #line) {
-        for _ in 0..<6 where !item.isHittable {
+        let reached = boundedReveal(maxSwipes: 6, isHittable: { item.isHittable }) {
             if item.exists && item.frame.midY < scroll.frame.midY { scroll.swipeDown() }
             else { scroll.swipeUp() }
         }
-        XCTAssertTrue(item.isHittable, "Expected reachable import control", file: file, line: line)
+        XCTAssertTrue(reached, "Expected reachable import control", file: file, line: line)
     }
 
     @MainActor
