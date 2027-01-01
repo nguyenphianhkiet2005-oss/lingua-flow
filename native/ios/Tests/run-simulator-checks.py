@@ -88,12 +88,13 @@ def collect_fixture_diagnostics(sim):
 
 
 def run_stages(stages, recover, run_log=print, checkpoint=lambda name, status: None,
-               host_only=(), requires_success=None):
+               host_only=(), requires_success=None, before_stage=lambda name: None):
     """Keep every failure; only simulator failures require simulator recovery."""
     failures = []
     passed = set()
     requires_success = requires_success or {}
     for index, (name, action) in enumerate(stages):
+        before_stage(name)
         if name in requires_success and requires_success[name] not in passed:
             checkpoint(name, "not_run")
             failures.append(f"{name} (not run)")
@@ -235,6 +236,38 @@ def prepare_host_install(boot, install):
     install()
 
 
+class RecoveryHandoff:
+    """Reuse a fresh recovery only for the immediately following sensitive gate.
+
+    Recovery after failure remains mandatory; do not reboot the same untouched
+    clean session twice before reinstalling. Every ordinary stage invalidates
+    the handoff, and a failed recovery never creates one.
+    """
+    def __init__(self, recover, sensitive_stages, run_log=print):
+        self.recover = recover
+        self.sensitive_stages = frozenset(sensitive_stages)
+        self.run_log = run_log
+        self.pending = False
+        self.ready = False
+
+    def after_failure(self):
+        self.pending = False
+        self.ready = False
+        self.recover()
+        self.pending = True
+
+    def before_stage(self, name):
+        self.ready = self.pending and name in self.sensitive_stages
+        self.pending = False
+
+    def before_sensitive_ui(self):
+        if self.ready:
+            self.ready = False
+            self.run_log("NATIVE_SIMULATOR_REUSE_FRESH_RECOVERY")
+        else:
+            self.recover()
+
+
 def prepare_first_ui(reboot, reinstall):
     """Start sensitive UI checks from a new session, not earlier test AX state."""
     reboot()
@@ -282,7 +315,9 @@ def seed_and_verify_clipboard(udid, expected, budget, write=subprocess.run,
                               recover=None):
     """Recover a disposable simulator only after repeated IPC timeouts.
 
-    Never retry a learner assertion, permanent error, or mismatched payload.
+    A completed write can be followed by a stale readback. Reobserve once
+    without rewriting or launching any learner test, and require an exact
+    authored fixture match. Never retry learner assertions or permanent errors.
     """
     for attempt in range(3 if recover is not None else 2):
         try:
@@ -302,7 +337,13 @@ def seed_and_verify_clipboard(udid, expected, budget, write=subprocess.run,
             else:
                 raise
         else:
-            verify_clipboard_fixture(expected, observed)
+            try:
+                verify_clipboard_fixture(expected, observed)
+            except subprocess.CalledProcessError:
+                print("NATIVE_CLIPBOARD_READBACK_MISMATCH: reobserve fixture once", flush=True)
+                observed = read(["xcrun", "simctl", "pbpaste", udid],
+                                text=True, timeout=budget.timeout(10))
+                verify_clipboard_fixture(expected, observed)
             return
 
 
@@ -474,6 +515,11 @@ def main(listing=False):
     def recover():
         recover_device(read_state, sim)
 
+    handoff = RecoveryHandoff(recover, (
+        "seeded local learning UI", "YouTube authored bilingual paste and durable review UI",
+        "actual Files document import UI",
+    ), lambda message: print(message, flush=True))
+
     def fresh():
         # xcodebuild can leave the selected device shut down after a passing
         # test; verify current state before trying to uninstall/install.
@@ -516,7 +562,7 @@ def main(listing=False):
         # The prior iPhone runner failed to initialize before a single UI
         # assertion with an AX-loaded notification timeout after hosted tests.
         # Start system-paste gates in clean sessions, not retries of assertions.
-        prepare_seeded_ui(filters, recover, fresh)
+        prepare_seeded_ui(filters, handoff.before_sensitive_ui, fresh)
         seed_args = ["python3", "native/ios/Tests/seed-ui-lesson.py", udid]
         if local_learning_filters(filters):
             seed_args.append("--with-source-only")
@@ -551,7 +597,7 @@ def main(listing=False):
             raise fixture_build_error
         # Earlier Xcode tests can leave AX in a bad state. Reboot before
         # the Files gate, never retry a learner assertion.
-        prepare_first_ui(recover, fresh)
+        prepare_first_ui(handoff.before_sensitive_ui, fresh)
         # Stage original fixture files in a separate simulator-only app.
         # The learner selects them via the actual system Files picker, not
         # an import from LinguaFlow's own provider or a callback bypass.
@@ -619,7 +665,8 @@ def main(listing=False):
         # new local-paste and YouTube/keyboard regressions. Move those gates ahead of
         # long Files and export/ASR stages; every gate is still mandatory.
         failures = run_stages(functional_stage_plan(preflight, host, files_import, starter,
-            screenshots, consent, seeded), recover, lambda message: print(message, flush=True), checkpoint,
+            screenshots, consent, seeded), handoff.after_failure, lambda message: print(message, flush=True), checkpoint,
+            before_stage=handoff.before_stage,
             host_only=("starter screenshot export",),
             requires_success={"starter screenshot export": "fresh offline starter UI"})
         if failures:
@@ -776,6 +823,43 @@ class StageTests(unittest.TestCase):
                                       read=lambda *a, **k: "wrong",
                                       recover=lambda: calls.append("recover"))
         self.assertEqual(calls, ["write"])
+
+    def test_clipboard_stale_readback_uses_one_read_without_rewriting(self):
+        events = []
+        observations = iter(["stale authored data", "one\ntwo"])
+        def write(*args, **kw):
+            events.append(("write", kw["input"]))
+        def read(*args, **kw):
+            events.append(("read", kw["timeout"]))
+            return next(observations)
+        seed_and_verify_clipboard("disposable", "one\ntwo", SimulatorBudget(),
+                                  write=write, read=read,
+                                  recover=lambda: self.fail("unexpected reboot"))
+        self.assertEqual(events, [("write", "one\ntwo"), ("read", 30), ("read", 10)])
+
+    def test_clipboard_persistent_readback_mismatch_stays_red(self):
+        events = []
+        def read(*args, **kw):
+            events.append("read")
+            return "wrong"
+        with self.assertRaises(subprocess.CalledProcessError):
+            seed_and_verify_clipboard("disposable", "one", SimulatorBudget(),
+                    write=lambda *a, **k: events.append("write"), read=read,
+                    recover=lambda: self.fail("unexpected reboot"))
+        self.assertEqual(events, ["write", "read", "read"])
+
+    def test_clipboard_readback_timeout_does_not_rewrite(self):
+        events = []
+        def read(*args, **kw):
+            events.append("read")
+            if events.count("read") == 1:
+                return ""
+            raise subprocess.TimeoutExpired(["pbpaste"], 10)
+        with self.assertRaises(subprocess.TimeoutExpired):
+            seed_and_verify_clipboard("disposable", "one", SimulatorBudget(),
+                    write=lambda *a, **k: events.append("write"), read=read,
+                    recover=lambda: self.fail("unexpected reboot"))
+        self.assertEqual(events, ["write", "read", "read"])
 
     def test_clipboard_fixture_verification_keeps_multiline_payload(self):
         verify_clipboard_fixture("one\ntwo", "one\r\ntwo\n")
@@ -993,6 +1077,55 @@ class StageTests(unittest.TestCase):
                               lambda: events.append("recover"), lambda _: None)
         self.assertEqual(failures, ["paste"])
         self.assertEqual(events, ["reboot", "recover", "notebook"])
+
+    def test_recovery_handoff_preserves_failure_and_reinstalls_next_sensitive_ui(self):
+        events = []
+        handoff = RecoveryHandoff(lambda: events.append("reboot"), ("paste",),
+                                  lambda _: None)
+        def fail():
+            events.append("local failure")
+            raise subprocess.CalledProcessError(65, ["xcodebuild"])
+        def paste():
+            prepare_first_ui(handoff.before_sensitive_ui, lambda: events.append("reinstall"))
+            events.append("actual paste assertion")
+        failures = run_stages([("local", fail), ("paste", paste)], handoff.after_failure,
+                              lambda _: None, before_stage=handoff.before_stage)
+        self.assertEqual(failures, ["local"])
+        self.assertEqual(events, ["local failure", "reboot", "reinstall", "actual paste assertion"])
+
+    def test_recovery_handoff_is_single_use_and_not_shared_across_ordinary_stage(self):
+        events = []
+        handoff = RecoveryHandoff(lambda: events.append("reboot"), ("paste",),
+                                  lambda _: None)
+        handoff.after_failure()
+        handoff.before_stage("paste")
+        handoff.before_sensitive_ui()
+        handoff.before_sensitive_ui()
+        self.assertEqual(events, ["reboot", "reboot"])
+        handoff.after_failure()
+        handoff.before_stage("notebook")
+        handoff.before_stage("paste")
+        handoff.before_sensitive_ui()
+        self.assertEqual(events, ["reboot", "reboot", "reboot", "reboot"])
+        handoff.after_failure()
+        handoff.before_stage("paste")
+        # A skipped sensitive stage must not lend its token to another stage.
+        handoff.before_stage("paste")
+        handoff.before_sensitive_ui()
+        self.assertEqual(events, ["reboot"] * 6)
+
+    def test_recovery_handoff_does_not_mark_failed_reboot_ready(self):
+        events = []
+        def reboot():
+            events.append("reboot")
+            if len(events) == 1:
+                raise subprocess.TimeoutExpired(["simctl", "bootstatus"], 300)
+        handoff = RecoveryHandoff(reboot, ("paste",), lambda _: None)
+        with self.assertRaises(subprocess.TimeoutExpired):
+            handoff.after_failure()
+        handoff.before_stage("paste")
+        handoff.before_sensitive_ui()
+        self.assertEqual(events, ["reboot", "reboot"])
 
     def test_prebuilt_configuration_requires_one_regular_file(self):
         with tempfile.TemporaryDirectory() as tmp:
