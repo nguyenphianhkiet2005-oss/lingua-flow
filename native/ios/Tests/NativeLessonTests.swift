@@ -413,7 +413,9 @@ final class NativeLessonTests: XCTestCase {
         // editor NOTE containing an arrow, whitespace separators and voice tag.
         let sourceSRT = try String(contentsOf: enFile, encoding: .utf8)
         let sourceVTT = "WEBVTT - Original speech\n\nNOTE timing comment\n00:00.000 --> 00:01.000\nNot a cue\n\n" +
-            sourceSRT.replacingOccurrences(of: ",", with: ".")
+            sourceSRT.replacingOccurrences(
+                of: #"(?m)^(\d{2}:\d{2}:\d{2}),(\d{3}) --> (\d{2}:\d{2}:\d{2}),(\d{3})$"#,
+                with: "$1.$2 --> $3.$4", options: .regularExpression)
                 .replacingOccurrences(of: en[0].text, with: "<v Narrator><i>" + en[0].text + "</i></v>")
                 .replacingOccurrences(of: "\n\n", with: "\n \t\n")
         let vttCues = try CaptionParser.parse(Data(sourceVTT.utf8))

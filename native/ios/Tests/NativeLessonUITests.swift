@@ -17,6 +17,18 @@ private func revealDetail(_ element: XCUIElement, in app: XCUIApplication, file:
     XCTAssertTrue(reached, "Detail control must be reachable inside its sheet", file: file, line: line)
 }
 
+// Fixed sheet actions should never require scrolling through the caption or editor.
+private func readyDetailAction(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+        element.exists && element.isHittable
+    }, object: nil)
+    XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed,
+                   "Fixed detail action must be reachable without scrolling", file: file, line: line)
+    XCTAssertGreaterThanOrEqual(element.frame.width, 44, file: file, line: line)
+    XCTAssertGreaterThanOrEqual(element.frame.height, 44, file: file, line: line)
+    XCTAssertTrue(app.frame.insetBy(dx: -1, dy: -1).contains(element.frame), file: file, line: line)
+}
+
 final class NativeLessonUITests: XCTestCase {
     // CI seeds an authored speech lesson in a fresh simulator's own app sandbox.
     // This is a real native UI regression of reopen, seek, sheet, save, repeat and review.
@@ -44,9 +56,8 @@ final class NativeLessonUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["detail-source"].label, "The cable is exactly two meters long. Before you connect the sensor, check both ends for damage, leave room beside the wall, and make sure the power is off.")
         XCTAssertEqual(app.staticTexts["detail-translation"].label, "Sợi cáp dài đúng hai mét. Trước khi nối cảm biến, hãy kiểm tra xem hai đầu có hư hỏng không, chừa khoảng trống cạnh tường và bảo đảm nguồn điện đã tắt.")
         let save = app.buttons["detail-save"]
-        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        readyDetailAction(save, in: app)
         XCTAssertEqual(save.label, "Lưu câu")
-        revealDetail(save, in: app)
         save.tap()
         XCTAssertEqual(save.label, "Bỏ lưu câu")
         let repeatButton = app.buttons["detail-repeat"]
@@ -457,11 +468,12 @@ final class NativeLessonUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["detail-source"].label, "The cable is exactly two meters long. Before you connect the sensor, check both ends for damage, leave room beside the wall, and make sure the power is off.")
         XCTAssertFalse(app.staticTexts["detail-translation"].exists, "Seeded source-only lesson must not contain a translation")
         let bookmark = app.buttons["detail-save"]
-        revealDetail(bookmark, in: app)
+        readyDetailAction(bookmark, in: app)
         XCTAssertEqual(bookmark.label, "Lưu câu")
         bookmark.tap()
-        let close = app.buttons["Đóng"]
-        revealDetail(close, in: app)
+        XCTAssertEqual(bookmark.label, "Bỏ lưu câu")
+        let close = app.buttons["detail-close"]
+        readyDetailAction(close, in: app)
         close.tap()
 
         // The panel is above the caption rows. It may be outside the current
@@ -516,7 +528,7 @@ final class NativeLessonUITests: XCTestCase {
         XCTAssertTrue(translation.waitForExistence(timeout: 5))
         XCTAssertTrue(translation.label.contains("2 m"))
         let saveCue = app.buttons["detail-save"]
-        revealDetail(saveCue, in: app)
+        readyDetailAction(saveCue, in: app)
         if saveCue.label == "Lưu câu" { saveCue.tap() }
         app.terminate()
         app.launch()
@@ -1067,7 +1079,7 @@ final class FilesImportUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["detail-source"].label, "The cable is exactly two meters long. Before you connect the sensor, check both ends for damage, leave room beside the wall, and make sure the power is off.")
         XCTAssertEqual(app.staticTexts["detail-translation"].label, "Sợi cáp dài đúng hai mét. Trước khi nối cảm biến, hãy kiểm tra xem hai đầu có hư hỏng không, chừa khoảng trống cạnh tường và bảo đảm nguồn điện đã tắt.")
         let save = app.buttons["detail-save"]
-        revealDetail(save, in: app)
+        readyDetailAction(save, in: app)
         save.tap()
         let study = app.buttons["detail-study"]
         XCTAssertTrue(study.isHittable)

@@ -952,12 +952,18 @@ struct StudyView: View {
                             try model.editTranslation(mediaName: lesson.mediaName, cue: cue, expected: expected, text: text)
                         }.id(lesson.mediaName + ":" + cue.id)
                     }
-                    Button(model.lesson?.saved.contains(cue.id) == true ? "Bỏ lưu câu" : "Lưu câu") { model.save(cue) }
-                        .accessibilityIdentifier("detail-save").frame(minHeight: 44)
-                    Button("Đóng") { selected = nil }.frame(minHeight: 44)
                   }.frame(maxWidth: .infinity, alignment: .leading).padding()
                     }.scrollDismissesKeyboard(.never)
                         .accessibilityIdentifier("detail-scroll")
+                    Divider()
+                    // Bookmark and dismissal must remain available regardless
+                    // of caption length, translation editor or scroll position.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) { sentenceBookmarkActions(cue) }
+                        VStack(spacing: 4) { sentenceBookmarkActions(cue) }
+                    }
+                    .padding(.horizontal)
+                    .padding(.vertical, 4)
                 }.presentationDetents([.medium, .large], selection: $detailDetent)
                     .onAppear { nativeFixtureDiagnostic("sentence detail sheet appeared cue=\(cue.id)") }
             }
@@ -1026,6 +1032,21 @@ struct StudyView: View {
         }
         .buttonStyle(.bordered)
         .accessibilityIdentifier("detail-repeat")
+    }
+
+    @ViewBuilder
+    private func sentenceBookmarkActions(_ cue: Cue) -> some View {
+        Button { model.save(cue) } label: {
+            Text(model.lesson?.saved.contains(cue.id) == true ? "Bỏ lưu câu" : "Lưu câu")
+                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.bordered)
+        .accessibilityIdentifier("detail-save")
+        Button { selected = nil } label: {
+            Text("Đóng").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.bordered)
+        .accessibilityIdentifier("detail-close")
     }
 
     var starterButton: some View {

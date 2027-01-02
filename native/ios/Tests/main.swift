@@ -597,6 +597,11 @@ for malformed in [
     do { _ = try CaptionParser.parse(Data(malformed.utf8)); fatalError("Accepted incomplete or malformed caption file") }
     catch ImportError.invalidCaption {}
 }
+// SRT and VTT must retain meaningful punctuation and decimal commas in
+// learner-supplied payloads; only timestamp delimiters differ.
+let punctuatedSRT = try CaptionParser.parse(Data("1\n00:00:02,612 --> 00:00:11,742\nBefore noon, check 2,5 meters of cable.".utf8))
+let punctuatedVTT = try CaptionParser.parse(Data("WEBVTT\n\n00:00:02.612 --> 00:00:11.742\nBefore noon, check 2,5 meters of cable.".utf8))
+precondition(punctuatedSRT == punctuatedVTT && punctuatedVTT[0].text == "Before noon, check 2,5 meters of cable.")
 let technicalArrow = try CaptionParser.parse(Data("1\n00:00:00,000 --> 00:00:01,000\nSwitch A --> Switch B".utf8))
 precondition(technicalArrow[0].text == "Switch A --> Switch B")
 print("Caption file import: VTT header/comments/style, spaced CRLF blocks, markup, mixed bilingual pairing, restore and malformed rejection passed")
