@@ -149,23 +149,28 @@ function canStudy(seconds, cueEnd) {
 // while its iframe is being replaced). Never continue a multi-step command
 // or pretend that it succeeded. Surface only a generic failure, not provider
 // error text, and wait for a fresh clock before another learner action.
+function rejectStudyCommand() {
+  if (terminal || suspended || !playerReady) return;
+  // A transient missing clock can recover before SwiftUI observes nil.
+  // Explicitly report the rejected action so its repeat intent is cleared
+  // even if the next valid sample arrives in the same observation cycle.
+  // Preserve an existing different-video warning instead of relabeling it.
+  if (lastSampleStatus !== "differentVideo") invalidateSample("sampleUnavailable");
+  send({event:"commandFailed"});
+}
 function runStudyCommand(action) {
   try { action(); }
-  catch (_) {
-    if (!terminal && !suspended && playerReady) {
-      invalidateSample("sampleUnavailable");
-      send({event:"commandFailed"});
-    }
-  }
+  catch (_) { rejectStudyCommand(); }
 }
 function studySeek(seconds, cueEnd) {
-  if (canStudy(seconds, cueEnd)) runStudyCommand(() => player.seekTo(seconds, true));
+  if (!canStudy(seconds, cueEnd)) { rejectStudyCommand(); return; }
+  runStudyCommand(() => player.seekTo(seconds, true));
 }
 // Explicit learner controls only. seekTo by itself retains a paused state,
 // so starting a repeat must explicitly play. A paused study action must not
 // start playback, including when the video was previously ended or cued.
 function studyHold(seconds, cueEnd) {
-  if (!canStudy(seconds, cueEnd)) return;
+  if (!canStudy(seconds, cueEnd)) { rejectStudyCommand(); return; }
   runStudyCommand(() => {
     player.pauseVideo();
     player.seekTo(seconds, true);
@@ -173,7 +178,7 @@ function studyHold(seconds, cueEnd) {
   });
 }
 function studyRepeat(seconds, cueEnd) {
-  if (!canStudy(seconds, cueEnd)) return;
+  if (!canStudy(seconds, cueEnd)) { rejectStudyCommand(); return; }
   runStudyCommand(() => {
     player.seekTo(seconds, true);
     player.playVideo();
@@ -185,8 +190,8 @@ function studyPause() {
 function studyRate(rate) {
   // Revalidate the live clock, not just the cached native menu. This also
   // invalidates old captions/rate choices immediately on a playback gap.
-  if (!sample()) return;
-  if (!readRateInfo().rates.includes(rate)) { publishRateInfo(); return; }
+  if (!sample()) { rejectStudyCommand(); return; }
+  if (!readRateInfo().rates.includes(rate)) { rejectStudyCommand(); return; }
   runStudyCommand(() => player.setPlaybackRate(rate));
   // A request is not confirmation. Report actual rate from event/sample.
 }

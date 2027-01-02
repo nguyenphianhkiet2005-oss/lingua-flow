@@ -115,7 +115,10 @@ assert.equal(rateEvents().at(-1).current, 0.75);
 rateReadError = true;
 timer();
 assert.deepEqual(rateEvents().at(-1), {event:"rateInfo", rates:[], current:null, videoID:"M7lc1UVf-VE"});
+const rejectedRateStart = calls.length;
 assert.doesNotThrow(() => context.studyRate(1.25));
+assert.equal(calls.length, rejectedRateStart);
+assert.equal(events.at(-1).event, "commandFailed", "a rate that is no longer offered surfaces a rejection");
 rateReadError = false;
 reportedRate = 1;
 availableRates = [1,1.25];
@@ -127,13 +130,15 @@ const beforeRateGap = calls.length;
 reportedDuration = 0;
 context.studyRate(1.25);
 assert.equal(calls.length, beforeRateGap, "queued rate tap must not act on a missing clock");
-assert.equal(events.at(-1).event, "sampleUnavailable");
+assert.equal(events.at(-1).event, "commandFailed", "a rejected rate tap must remain visible after clock recovery");
+const rejectedRateEvent = events.at(-1);
 const gapEventCount = events.length;
 config.events.onPlaybackRateChange({data:1.25});
 assert.equal(events.length, gapEventCount, "late rate callback cannot republish clock-invalid data");
 reportedDuration = 60;
 timer();
 assert.equal(events.at(-1).event, "time");
+assert.equal(rejectedRateEvent.event, "commandFailed", "failure is independent of recovered clock");
 assert.deepEqual(rateEvents().at(-1), {event:"rateInfo", rates:[1,1.25], current:1, videoID:"M7lc1UVf-VE"});
 // A native clock sample can go stale between a tap and WebKit execution.
 // The current duration must cover the entire requested cue, not only its start.
@@ -173,7 +178,7 @@ for (const [breakClock, restoreClock] of [
   context.studyHold(10.02, 13);
   context.studyRepeat(10, 13);
   assert.equal(calls.length, before, "cue commands must stop when the live clock is invalid");
-  assert.equal(events.at(-1).event, "sampleUnavailable");
+  assert.equal(events.at(-1).event, "commandFailed", "a rejected learner action must clear a pending native repeat even if clock recovery is coalesced");
   restoreClock();
   timer();
   assert.equal(events.at(-1).event, "time");
@@ -182,6 +187,7 @@ for (const [breakClock, restoreClock] of [
 // itself must be strictly inside duration. Resume normal commands afterward.
 context.studySeek(60, 60.25);
 assert.equal(calls.length, beforeRace);
+assert.equal(events.at(-1).event, "commandFailed", "a cue outside confirmed duration must not silently fail");
 context.studySeek(59.9, 60.25);
 assert.deepEqual(calls.splice(beforeRace), [["seek",59.9,true]]);
 context.studySeek(12, 14);
@@ -201,7 +207,8 @@ assert.equal(calls.length, 7);
 changed = true;
 timer();
 context.studySeek(15, 18);
-assert.equal(events.at(-1).event, "differentVideo");
+assert.equal(events.at(-1).event, "commandFailed");
+assert(events.some(event => event.event === "differentVideo"), "video identity warning is retained");
 context.studyHold(15, 18);
 context.studyRepeat(15, 18);
 assert.equal(calls.length, 7);
