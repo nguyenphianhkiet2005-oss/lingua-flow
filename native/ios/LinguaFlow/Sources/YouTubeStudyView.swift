@@ -877,6 +877,34 @@ struct YouTubeStudyView: View {
     }
 
     func captions(_ lesson: YouTubeLesson) -> some View {
+        VStack(spacing: 6) {
+            if !lesson.english.isEmpty {
+                Button {
+                    savedOnly.toggle()
+                    nativeFixtureDiagnostic("youtube saved review enabled=\(savedOnly)")
+                } label: {
+                    HStack(spacing: 8) {
+                        Text("Ôn câu và từ đã lưu").font(.body)
+                        Spacer(minLength: 8)
+                        Image(systemName: savedOnly ? "checkmark.circle.fill" : "circle")
+                            .accessibilityHidden(true)
+                        Text(savedOnly ? "Bật" : "Tắt").font(.subheadline)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.bordered)
+                .accessibilityLabel("Ôn câu và từ đã lưu")
+                .accessibilityValue(savedOnly ? "Bật" : "Tắt")
+                .accessibilityHint("Chạm để đổi giữa bài học đầy đủ và nội dung đã lưu.")
+                .accessibilityIdentifier("youtube-saved-only")
+            }
+            captionScroll(lesson)
+        }
+    }
+
+    private func captionScroll(_ lesson: YouTubeLesson) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
@@ -930,25 +958,6 @@ struct YouTubeStudyView: View {
                                 .font(.footnote).foregroundStyle(.primary)
                                 .accessibilityIdentifier("youtube-caption-duration-warning")
                         }
-                        Button {
-                            savedOnly.toggle()
-                        } label: {
-                            HStack(spacing: 8) {
-                                Text("Ôn câu và từ đã lưu").font(.body)
-                                Spacer(minLength: 8)
-                                Image(systemName: savedOnly ? "checkmark.circle.fill" : "circle")
-                                    .accessibilityHidden(true)
-                                Text(savedOnly ? "Bật" : "Tắt").font(.subheadline)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.bordered)
-                        .accessibilityLabel("Ôn câu và từ đã lưu")
-                        .accessibilityValue(savedOnly ? "Bật" : "Tắt")
-                        .accessibilityHint("Chạm để đổi giữa bài học đầy đủ và nội dung đã lưu.")
-                        .accessibilityIdentifier("youtube-saved-only")
                         if savedOnly {
                             if !lesson.hasSavedReview {
                                 Text("Chưa có câu hoặc từ đã lưu.").font(.footnote).foregroundStyle(.secondary)

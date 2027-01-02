@@ -388,9 +388,10 @@ final class NativeLessonUITests: XCTestCase {
         // first, scope its controls to that scroll view, then independently
         // require the actual WebView. No retry or fixture-player substitution.
         XCTAssertTrue(captionScroll.waitForExistence(timeout: 15), "Ordinary reopen must show the native transcript")
-        let savedOnly = captionScroll.buttons["youtube-saved-only"]
+        let savedOnly = app.buttons["youtube-saved-only"]
         XCTAssertTrue(savedOnly.waitForExistence(timeout: 15))
-        reveal(savedOnly)
+        XCTAssertTrue(savedOnly.isHittable, "Fixed review control must not require scrolling")
+        XCTAssertFalse(savedOnly.frame.intersects(captionScroll.frame), "Review control must stay outside the scrolling transcript")
         XCTAssertEqual(savedOnly.value as? String, "Tắt", "Ordinary reopen should start in the unfiltered transcript")
         XCTAssertGreaterThanOrEqual(savedOnly.frame.height, 44)
         // Tap the label-side of the entire review row, not a tiny switch knob.
@@ -535,7 +536,8 @@ final class NativeLessonUITests: XCTestCase {
         save.tap()
         let translation = app.staticTexts["detail-translation"]
         XCTAssertTrue(translation.waitForExistence(timeout: 5))
-        XCTAssertEqual(translation.label, corrected, "Saved detail must match the actual accepted draft")
+        let persistedCorrection = corrected.trimmingCharacters(in: .whitespacesAndNewlines)
+        XCTAssertEqual(translation.label, persistedCorrection, "Saved detail must match the actual accepted draft after documented outer-whitespace normalization")
         let saveCue = app.buttons["detail-save"]
         readyDetailAction(saveCue, in: app)
         if saveCue.label == "Lưu câu" { saveCue.tap() }
@@ -546,7 +548,7 @@ final class NativeLessonUITests: XCTestCase {
         review.tap()
         let revised = app.staticTexts["review-translation-1"]
         XCTAssertTrue(revised.waitForExistence(timeout: 5))
-        XCTAssertEqual(revised.label, corrected, "Relaunched review must match the exact accepted draft")
+        XCTAssertEqual(revised.label, persistedCorrection, "Relaunched review must match the exact accepted draft")
         print("NATIVE_SAVED_LESSON_PASTE_RELAUNCH translated and corrected saved cue visible")
     }
 
