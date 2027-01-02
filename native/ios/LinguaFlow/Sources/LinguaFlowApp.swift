@@ -940,7 +940,9 @@ struct StudyView: View {
                     }
                     if let lesson = model.lesson {
                         CueWordPanel(cue: cue, notes: lesson.wordNotes ?? [], translation: lesson.translationText(for: cue), onBeginEditing: {
-                            if UIDevice.current.userInterfaceIdiom == .phone { detailDetent = .large }
+                            // Give word lookup its own reading space on both
+                            // phone and floating tablet sheets.
+                            detailDetent = .large
                         }) { term, expected, meaning in
                             try model.setWordNote(mediaName: lesson.mediaName, cue: cue, term: term, expected: expected, meaning: meaning)
                         }.id(lesson.mediaName + ":" + cue.id)
@@ -1538,23 +1540,32 @@ struct CueWordPanel: View {
             Button(expanded ? "Ẩn từ trong câu" : "Tra và lưu từ") {
                 meaningFocused = false
                 expanded.toggle()
+                if expanded { onBeginEditing() }
             }.buttonStyle(.bordered).frame(minHeight: 44)
                 .accessibilityIdentifier("cue-word-open")
             if expanded {
                 let terms = WordTokens.terms(in: cue.text)
                 if terms.isEmpty { Text("Không có từ để tra.") }
-                ScrollView(.horizontal) {
-                    HStack {
-                        ForEach(terms, id: \.self) { term in
-                            Button(term) {
-                                meaningFocused = false
-                                selectedTerm = term
-                                original = notes.first { $0.cueID == cue.id && $0.term == term }
-                                meaning = original?.meaning ?? ""
-                                error = nil
-                            }.buttonStyle(.bordered).frame(minHeight: 44)
-                                .accessibilityIdentifier("cue-word-" + term)
+                // Keep all word choices in the detail sheet's single vertical
+                // scroll surface. The starter's "someone" was unreachable
+                // after the fixed action bar reduced the compact viewport;
+                // avoid compounding that with a second scroll axis.
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 8)], alignment: .leading, spacing: 8) {
+                    ForEach(terms, id: \.self) { term in
+                        Button {
+                            meaningFocused = false
+                            selectedTerm = term
+                            original = notes.first { $0.cueID == cue.id && $0.term == term }
+                            meaning = original?.meaning ?? ""
+                            error = nil
+                        } label: {
+                            Text(term)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .contentShape(Rectangle())
                         }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("cue-word-" + term)
                     }
                 }
                 if let term = selectedTerm {

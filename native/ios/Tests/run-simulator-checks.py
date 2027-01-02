@@ -24,10 +24,13 @@ class SimulatorBudget:
         self.deadline = deadline
         self.now = now
 
+    def remaining(self):
+        return None if self.deadline is None else max(0, self.deadline - self.now())
+
     def timeout(self, requested=None):
         limit = 120 if requested is None else requested
         if self.deadline is not None:
-            remaining = self.deadline - self.now()
+            remaining = self.remaining()
             if remaining <= 0:
                 raise subprocess.TimeoutExpired(["native simulator job budget"], limit)
             limit = min(limit, remaining)
@@ -88,12 +91,23 @@ def collect_fixture_diagnostics(sim):
 
 
 def run_stages(stages, recover, run_log=print, checkpoint=lambda name, status: None,
-               host_only=(), requires_success=None, before_stage=lambda name: None):
+               host_only=(), requires_success=None, before_stage=lambda name: None,
+               budget=None):
     """Keep every failure; only simulator failures require simulator recovery."""
     failures = []
     passed = set()
     requires_success = requires_success or {}
     for index, (name, action) in enumerate(stages):
+        # Never start a mandatory UI stage with just enough time to issue a
+        # doomed simctl command. This is missing evidence, not a product
+        # assertion failure or a successful skip. Preserve every unrun gate.
+        seconds_left = budget.remaining() if budget is not None else None
+        if seconds_left is not None and seconds_left < 5:
+            for remaining, _ in stages[index:]:
+                checkpoint(remaining, "not_run")
+                failures.append(f"{remaining} (not run)")
+                run_log(f"NATIVE_STAGE_NOT_RUN {remaining}: global simulator budget exhausted")
+            break
         before_stage(name)
         if name in requires_success and requires_success[name] not in passed:
             checkpoint(name, "not_run")
@@ -400,8 +414,11 @@ def functional_stage_plan(preflight, host, files_import, starter, screenshots, c
         ("host", host),
         local_stage,
         youtube_paste_stage,
-        notebook_stage,
+        # The preceding iPhone run verified notebook review but exhausted
+        # the unchanged job allowance before the actual Files picker. Give
+        # that unverified learner flow first access to the remaining budget.
         ("actual Files document import UI", files_import),
+        notebook_stage,
         youtube_stage,
         ("fresh offline starter UI", starter),
         ("starter screenshot export", screenshots),
@@ -668,7 +685,7 @@ def main(listing=False):
             screenshots, consent, seeded), handoff.after_failure, lambda message: print(message, flush=True), checkpoint,
             before_stage=handoff.before_stage,
             host_only=("starter screenshot export",),
-            requires_success={"starter screenshot export": "fresh offline starter UI"})
+            requires_success={"starter screenshot export": "fresh offline starter UI"}, budget=budget)
         if failures:
             raise SystemExit("Native simulator failures: " + ", ".join(failures))
     finally:
@@ -1321,7 +1338,7 @@ class StageTests(unittest.TestCase):
         self.assertEqual([name for name, _ in plan], [
             "simulator install preflight", "host",
             "seeded local learning UI", "YouTube authored bilingual paste and durable review UI",
-            "seeded keyboard and word notebook UI", "actual Files document import UI",
+            "actual Files document import UI", "seeded keyboard and word notebook UI",
             "YouTube link recovery and layout UI", "fresh offline starter UI",
             "starter screenshot export", "normal speech consent UI",
         ])
@@ -1330,8 +1347,34 @@ class StageTests(unittest.TestCase):
             (["-only-testing:" + SEEDED_CLASS, "-skip-testing:" + YOUTUBE_TEST,
               "-skip-testing:" + YOUTUBE_PASTE_TEST, "-skip-testing:" + NOTEBOOK_TEST], 720),
             (["-only-testing:" + YOUTUBE_PASTE_TEST], 600),
-            (["-only-testing:" + NOTEBOOK_TEST], 480), "Files",
+            "Files", (["-only-testing:" + NOTEBOOK_TEST], 480),
             (["-only-testing:" + YOUTUBE_TEST], 480), "starter", "export", "consent"])
+
+    def test_exhausted_budget_records_remaining_gates_without_start_or_recovery(self):
+        clock = [0]
+        events = []
+        budget = SimulatorBudget(20, now=lambda: clock[0])
+        def finished():
+            clock[0] = 18
+        failures = run_stages([
+            ("past genuine assertion", finished),
+            ("Files", lambda: self.fail("must not launch with 2 seconds")),
+            ("consent", lambda: self.fail("must not launch with 2 seconds")),
+        ], lambda: self.fail("no failed simulator to recover"), lambda _: None,
+            checkpoint=lambda name, status: events.append((name, status)), budget=budget)
+        self.assertEqual(failures, ["Files (not run)", "consent (not run)"])
+        self.assertEqual(events, [("past genuine assertion", "started"),
+                                  ("past genuine assertion", "passed"),
+                                  ("Files", "not_run"), ("consent", "not_run")])
+
+    def test_unlimited_budget_keeps_all_required_stages(self):
+        events = []
+        failures = run_stages([
+            ("Files", lambda: events.append("Files")),
+            ("notebook", lambda: events.append("notebook")),
+        ], lambda: self.fail("no recovery"), lambda _: None, budget=SimulatorBudget())
+        self.assertEqual(failures, [])
+        self.assertEqual(events, ["Files", "notebook"])
 
     def test_success_does_not_recover(self):
         events = []

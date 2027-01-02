@@ -3,10 +3,13 @@ import CoreGraphics
 import UIKit
 
 // Scroll the sheet itself, never its background (regular-width iPad sheets do not cover the screen).
-private func revealDetail(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+private func revealDetail(_ element: XCUIElement, in app: XCUIApplication, fullyVisible: Bool = false,
+                          file: StaticString = #filePath, line: UInt = #line) {
     let sheet = app.scrollViews["detail-scroll"]
     XCTAssertTrue(sheet.waitForExistence(timeout: 5), file: file, line: line)
-    let reached = boundedReveal(maxSwipes: 6, isHittable: { element.isHittable }) {
+    let reached = boundedReveal(maxSwipes: 6, isHittable: {
+        element.isHittable && (!fullyVisible || sheet.frame.insetBy(dx: -1, dy: -1).contains(element.frame))
+    }) {
         // A floating sheet may retain its previous scroll offset on reopen.
         if element.exists && element.frame.midY < sheet.frame.midY {
             sheet.swipeDown()
@@ -560,6 +563,8 @@ final class NativeLessonUITests: XCTestCase {
         let word = app.buttons["cue-word-cable"]
         revealDetail(word, in: app)
         XCTAssertTrue(word.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(word.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(word.frame.height, 44)
         word.tap()
         // Use the authored sentence translation as context, not a fabricated
         // word definition. Type a learner note through the actual editor.
@@ -736,8 +741,13 @@ final class OfflineStarterUITests: XCTestCase {
         XCTAssertTrue(study.isHittable, "Paused study remains reachable after scrolling to the word panel")
         XCTAssertTrue(repeatButton.isHittable, "Repeat remains reachable after scrolling to the word panel")
         let word = app.buttons["cue-word-someone"]
-        revealDetail(word, in: app)
+        revealDetail(word, in: app, fullyVisible: true)
         XCTAssertTrue(word.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(word.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(word.frame.height, 44)
+        XCTAssertTrue(app.scrollViews["detail-scroll"].frame.insetBy(dx: -1, dy: -1).contains(word.frame),
+                      "Word choice must be inside the vertical sheet viewport")
+        XCTAssertTrue(study.isHittable && repeatButton.isHittable, "Playback actions remain reachable with word choices visible")
         word.tap()
         let save = app.buttons["cue-word-save"]
         revealDetail(save, in: app)
