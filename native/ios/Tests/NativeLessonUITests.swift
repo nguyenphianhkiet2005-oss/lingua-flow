@@ -524,12 +524,18 @@ final class NativeLessonUITests: XCTestCase {
         let observedValue = field.value as? String
         XCTAssertTrue(waitResult == .completed || observedValue?.contains("2 m") == true,
                       "The editor must actually accept keyboard input before saving; actual fixture value: \(String(describing: observedValue))")
+        let corrected = try XCTUnwrap(observedValue)
+        let authored = "Sợi cáp dài đúng hai mét. Trước khi nối cảm biến, hãy kiểm tra xem hai đầu có hư hỏng không, chừa khoảng trống cạnh tường và bảo đảm nguồn điện đã tắt."
+        // iOS can place the insertion point inside the text on tap. Require
+        // precisely the learner's addition and otherwise unchanged text.
+        XCTAssertEqual(corrected.replacingOccurrences(of: " (2 m)", with: ""), authored)
+        XCTAssertEqual(corrected.count, authored.count + " (2 m)".count)
         revealDetail(save, in: app)
         XCTAssertTrue(save.isHittable && save.isEnabled)
         save.tap()
         let translation = app.staticTexts["detail-translation"]
         XCTAssertTrue(translation.waitForExistence(timeout: 5))
-        XCTAssertTrue(translation.label.contains("2 m"))
+        XCTAssertEqual(translation.label, corrected, "Saved detail must match the actual accepted draft")
         let saveCue = app.buttons["detail-save"]
         readyDetailAction(saveCue, in: app)
         if saveCue.label == "Lưu câu" { saveCue.tap() }
@@ -540,7 +546,7 @@ final class NativeLessonUITests: XCTestCase {
         review.tap()
         let revised = app.staticTexts["review-translation-1"]
         XCTAssertTrue(revised.waitForExistence(timeout: 5))
-        XCTAssertTrue(revised.label.contains("Sợi cáp dài đúng hai mét. Trước khi nối cảm biến, hãy kiểm tra xem hai đầu có hư hỏng không, chừa khoảng trống cạnh tường và bảo đảm nguồn điện đã tắt.") && revised.label.contains("2 m"))
+        XCTAssertEqual(revised.label, corrected, "Relaunched review must match the exact accepted draft")
         print("NATIVE_SAVED_LESSON_PASTE_RELAUNCH translated and corrected saved cue visible")
     }
 

@@ -445,7 +445,8 @@ LISTING_NAMES = {
 # tablet that changes the layout acceptance target. Listing is separate.
 FUNCTIONAL_ALTERNATES = {
     "iPhone": ("iPhone 17", "iPhone 16", "iPhone 15"),
-    "iPad": ("iPad Pro 13-inch (M4)", "iPad Pro (12.9-inch) (6th generation)"),
+    "iPad": ("iPad Pro 13-inch (M4)", "iPad Pro (12.9-inch) (6th generation)",
+             "iPad Air 13-inch (M4)", "iPad Air 13-inch (M3)"),
 }
 
 
@@ -1016,6 +1017,17 @@ class StageTests(unittest.TestCase):
         self.assertEqual(select_device(devices, "iPad")["udid"], "m5")
         self.assertEqual([item["udid"] for _, item in available_family_devices(devices, "iPad")],
                          ["m5", "small"])
+
+    def test_functional_tablet_air_alternate_from_actual_inventory(self):
+        current = "com.apple.CoreSimulator.SimRuntime.iOS-26-5"
+        original = {"name": "iPad Pro 13-inch (M5)", "udid": "pro", "isAvailable": True}
+        air = {"name": "iPad Air 13-inch (M4)", "udid": "air", "isAvailable": True}
+        small = {"name": "iPad Air 11-inch (M4)", "udid": "small", "isAvailable": True}
+        devices = {current: [original, small, air]}
+        self.assertEqual(select_device(devices, "iPad")["udid"], "air")
+        self.assertEqual(select_device(devices, "iPad", listing=True)["udid"], "pro")
+        air["isAvailable"] = False
+        self.assertEqual(select_device(devices, "iPad")["udid"], "pro")
 
     def test_listing_selection_rejects_wrong_runtime_and_unknown_family(self):
         large = {"name": "iPad Pro 13-inch (M5)", "udid": "tablet", "isAvailable": True}

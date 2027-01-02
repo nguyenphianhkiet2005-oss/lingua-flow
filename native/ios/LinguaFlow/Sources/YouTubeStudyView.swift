@@ -291,8 +291,9 @@ private struct CaptionSystemPasteControl: UIViewRepresentable {
         context.coordinator.acceptsNewPaste = enabled
         // Keep the system paste target attached while its provider is loading.
         // Removing it on every pending-state render can disrupt a remote
-        // provider handoff. Interaction is disabled separately.
-        control.isUserInteractionEnabled = enabled
+        // provider handoff. Keep UIKit interaction alive during the load;
+        // the target rejects duplicate paste requests until completion.
+        control.isUserInteractionEnabled = enabled || context.coordinator.hasPendingPaste
     }
 
     static func dismantleUIView(_ control: UIPasteControl, coordinator: CaptionPasteTarget) {
@@ -371,13 +372,24 @@ struct CaptionPasteSheet: View {
                     }
                 }
                 .frame(width: 120, height: 44)
-                .disabled(!text.isEmpty || clipboardPending)
+                .disabled(!text.isEmpty)
                 // Recreate the native paste control when a rejected draft
                 // is cleared, rather than retaining its disabled state.
                 .id(clipboardRevision)
                 if clipboardPending {
-                    ProgressView("Đang nhận phụ đề…")
-                        .accessibilityIdentifier(accessibilityPrefix + "-pending")
+                    HStack {
+                        ProgressView("Đang nhận phụ đề…")
+                            .accessibilityIdentifier(accessibilityPrefix + "-pending")
+                        Spacer()
+                        Button("Dừng dán") {
+                            clipboardRevision = UUID()
+                            clipboardPending = false
+                            error = nil
+                            editing = true
+                        }
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier(accessibilityPrefix + "-cancel-pending")
+                    }
                 }
                 if text.isEmpty {
                     Text("Nếu nút dán không phản hồi, nhấn giữ ô nhập rồi chọn Dán.")
@@ -583,11 +595,21 @@ struct YouTubeStudyView: View {
                                     }
                                 }
                                 .frame(width: 120, height: 44)
-                                .disabled(!input.isEmpty || linkPastePending)
+                                .disabled(!input.isEmpty)
                                 .id(linkPasteRevision)
                             if linkPastePending {
-                                ProgressView("Đang nhận liên kết…")
-                                    .accessibilityIdentifier("youtube-link-paste-pending")
+                                HStack {
+                                    ProgressView("Đang nhận liên kết…")
+                                        .accessibilityIdentifier("youtube-link-paste-pending")
+                                    Spacer()
+                                    Button("Dừng dán") {
+                                        invalidateLinkPaste()
+                                        linkError = nil
+                                        linkFocused = true
+                                    }
+                                    .frame(minHeight: 44)
+                                    .accessibilityIdentifier("youtube-link-paste-cancel-pending")
+                                }
                             }
                             if let linkError {
                                 Text(linkError)
