@@ -439,12 +439,27 @@ LISTING_NAMES = {
 }
 
 
+# Functional checks repeatedly hit CoreSimulator install/AX initialization
+# failures on the first-listed 17 Pro and 13-inch M5. On the same runtime,
+# prefer an available representative alternate, not a larger phone or smaller
+# tablet that changes the layout acceptance target. Listing is separate.
+FUNCTIONAL_ALTERNATES = {
+    "iPhone": ("iPhone 17", "iPhone 16", "iPhone 15"),
+    "iPad": ("iPad Pro 13-inch (M4)", "iPad Pro (12.9-inch) (6th generation)"),
+}
+
+
+def available_family_devices(devices, family):
+    return [(runtime, d) for runtime, items in reversed(list(devices.items()))
+            if "iOS" in runtime for d in items
+            if d.get("isAvailable") and d["name"].startswith(family)]
+
+
 def select_device(devices, family, listing=False):
     if family not in LISTING_NAMES:
         raise ValueError("Expected iPhone or iPad")
-    available = [d for runtime, items in reversed(list(devices.items()))
-                 if "iOS" in runtime for d in items
-                 if d.get("isAvailable") and d["name"].startswith(family)]
+    candidates = available_family_devices(devices, family)
+    available = [d for _, d in candidates]
     if listing:
         for name in LISTING_NAMES[family]:
             match = next((d for d in available if d["name"] == name), None)
@@ -453,6 +468,14 @@ def select_device(devices, family, listing=False):
         raise ValueError("No known large-display " + family + " simulator; do not resize medium screenshots")
     if not available:
         raise ValueError("No available " + family + " simulator")
+    # Keep the runtime the existing selector would have used. Do not switch
+    # SDK/runtime merely to obtain another model, and no retry-to-green.
+    preferred_runtime = candidates[0][0]
+    for name in FUNCTIONAL_ALTERNATES[family]:
+        match = next((d for runtime, d in candidates
+                      if runtime == preferred_runtime and d["name"] == name), None)
+        if match is not None:
+            return match
     return available[0]
 
 
@@ -496,6 +519,11 @@ def main(listing=False):
             ["xcrun", "simctl", "list", "devices", "available", "-j"],
             text=True, timeout=budget.timeout(90)))["devices"]
         device = select_device(devices, family, listing)
+        # Inventory names/runtime only. The actual selected UDID is logged
+        # separately; eligibility is observed, never assumed.
+        print("NATIVE_SIMULATOR_FAMILY_INVENTORY",
+              [(runtime, item["name"]) for runtime, item in available_family_devices(devices, family)],
+              flush=True)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ValueError, KeyError):
         checkpoint("simulator discovery", "failed")
         raise
@@ -962,6 +990,32 @@ class StageTests(unittest.TestCase):
         self.assertEqual(select_device(devices, "iPhone", listing=True)["udid"], "plus15")
         devices[next(iter(devices))][-2]["isAvailable"] = False
         self.assertEqual(select_device(devices, "iPhone", listing=True)["udid"], "max")
+
+    def test_functional_alternate_preserves_runtime_and_listing_targets(self):
+        current = "com.apple.CoreSimulator.SimRuntime.iOS-26-5"
+        previous = "com.apple.CoreSimulator.SimRuntime.iOS-26-0"
+        pro = {"name": "iPhone 17 Pro", "udid": "pro", "isAvailable": True}
+        regular = {"name": "iPhone 17", "udid": "regular", "isAvailable": True}
+        old = {"name": "iPhone 16", "udid": "old", "isAvailable": True}
+        large = {"name": "iPhone 17 Pro Max", "udid": "large", "isAvailable": True}
+        devices = {previous: [old], current: [pro, large, regular]}
+        self.assertEqual(select_device(devices, "iPhone")["udid"], "regular")
+        self.assertEqual(select_device(devices, "iPhone", listing=True)["udid"], "large")
+        regular["isAvailable"] = False
+        self.assertEqual(select_device(devices, "iPhone")["udid"], "pro")
+
+    def test_functional_tablet_alternate_keeps_large_display(self):
+        current = "com.apple.CoreSimulator.SimRuntime.iOS-26-5"
+        original = {"name": "iPad Pro 13-inch (M5)", "udid": "m5", "isAvailable": True}
+        alternate = {"name": "iPad Pro 13-inch (M4)", "udid": "m4", "isAvailable": True}
+        small = {"name": "iPad Pro 11-inch (M5)", "udid": "small", "isAvailable": True}
+        devices = {current: [original, small, alternate]}
+        self.assertEqual(select_device(devices, "iPad")["udid"], "m4")
+        self.assertEqual(select_device(devices, "iPad", listing=True)["udid"], "m5")
+        alternate["isAvailable"] = False
+        self.assertEqual(select_device(devices, "iPad")["udid"], "m5")
+        self.assertEqual([item["udid"] for _, item in available_family_devices(devices, "iPad")],
+                         ["m5", "small"])
 
     def test_listing_selection_rejects_wrong_runtime_and_unknown_family(self):
         large = {"name": "iPad Pro 13-inch (M5)", "udid": "tablet", "isAvailable": True}
