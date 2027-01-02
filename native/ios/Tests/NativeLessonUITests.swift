@@ -59,23 +59,30 @@ final class NativeLessonUITests: XCTestCase {
         XCTAssertTrue(reopen.waitForExistence(timeout: 5))
         reopen.tap()
         XCTAssertTrue(app.staticTexts["review-source-1"].waitForExistence(timeout: 5))
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "Native review - portrait"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
+        XCTAssertEqual(app.staticTexts["review-source-1"].label, "The cable is exactly two meters long.")
+        XCTAssertEqual(app.staticTexts["review-translation-1"].label, "Sợi cáp dài đúng hai mét.")
+        // Functional gate only. Screenshot transport timed out here on iPad
+        // after actual seek, sheet, save, repeat and review. The independent
+        // OfflineStarterUITests still require real screenshots and contrast.
+        print("NATIVE_TOUCH_FLOW review before relaunch")
         app.terminate()
         app.launch()
         XCTAssertTrue(app.buttons["open-review"].waitForExistence(timeout: 15))
         app.buttons["open-review"].tap()
         XCTAssertTrue(app.staticTexts["review-source-1"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["review-source-1"].label, "The cable is exactly two meters long.")
+        XCTAssertEqual(app.staticTexts["review-translation-1"].label, "Sợi cáp dài đúng hai mét.")
+        print("NATIVE_TOUCH_FLOW exact bilingual review survives relaunch")
         app.buttons["Đóng"].tap()
+        let reviewDismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.staticTexts["review-source-1"])
+        XCTAssertEqual(XCTWaiter.wait(for: [reviewDismissed], timeout: 20), .completed)
         XCUIDevice.shared.orientation = .landscapeLeft
+        let rotated = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            app.frame.width > app.frame.height
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [rotated], timeout: 35), .completed)
         XCTAssertTrue(app.buttons["detail-cue-1"].waitForExistence(timeout: 8))
-        let landscape = XCTAttachment(screenshot: app.screenshot())
-        landscape.name = "Native lesson - landscape"
-        landscape.lifetime = .keepAlways
-        add(landscape)
-        print("NATIVE_TOUCH_FLOW saved cue survives relaunch, portrait and landscape buttons present")
+        print("NATIVE_TOUCH_FLOW saved cue survives relaunch, actual landscape window and transcript present")
         // Keep the mandatory privacy assertion, but don't let a slow
         // unrelated modal prevent the actual learner sequence from running.
         // Still fail this XCTest if the privacy screen cannot be opened.

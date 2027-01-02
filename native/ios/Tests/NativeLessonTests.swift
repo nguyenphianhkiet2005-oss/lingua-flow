@@ -362,8 +362,18 @@ final class NativeLessonTests: XCTestCase {
         XCTAssertEqual(reopened.lesson?.vietnamese, vi)
         XCTAssertEqual(reopened.player.rate, 0)
         XCTAssertFalse(reopened.playing)
-        reopened.rate = 1.5
+        reopened.setPlaybackRate(0.5)
+        XCTAssertEqual(reopened.rate, 0.5)
+        XCTAssertEqual(reopened.player.rate, 0, "Selecting a learning speed while paused must not start audio")
+        reopened.setPlaybackRate(0)
+        XCTAssertEqual(reopened.rate, 0.5, "Invalid speed must not change the selected preference")
         reopened.seek(en[0], repeatCue: true)
+        try await waitUntil("half-speed real audio and synchronized first cue") {
+            reopened.active == en[0].id && reopened.player.currentTime().seconds > en[0].start + 0.1 &&
+                abs(reopened.player.rate - 0.5) < 0.01
+        }
+        reopened.setPlaybackRate(1.5)
+        XCTAssertEqual(reopened.player.rate, 1.5, accuracy: 0.01)
         try await waitUntil("first playback near end") {
             reopened.player.currentTime().seconds >= en[0].end - 0.45 && reopened.active == en[0].id
         }

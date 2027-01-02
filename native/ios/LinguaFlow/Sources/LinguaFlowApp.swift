@@ -136,6 +136,7 @@ final class StudyModel: ObservableObject {
     @Published var active: String?
     @Published var error: String?
     @Published var loop: Cue?
+    static let playbackRates: [Float] = [0.5, 0.75, 1, 1.25, 1.5]
     @Published var rate: Float = 1
     // AVPlayer's own controls can also start/stop playback. Reflect its
     // current rate rather than guessing from the last LinguaFlow button tap.
@@ -213,6 +214,13 @@ final class StudyModel: ObservableObject {
             self.error = "Không lưu được bài: " + error.localizedDescription
             return false
         }
+    }
+
+    /// Selecting a speed while paused must not begin playback.
+    func setPlaybackRate(_ value: Float) {
+        guard Self.playbackRates.contains(value) else { return }
+        rate = value
+        if player.rate != 0 { player.rate = value }
     }
 
     func pauseAndPersist() {
@@ -1225,10 +1233,11 @@ struct StudyView: View {
                 .accessibilityIdentifier("local-play-pause")
                 .disabled(model.seeking || model.playbackIssue != nil)
                 Menu("Tốc độ \(model.rate, specifier: "%.2g")×") {
-                    ForEach([Float(0.75), 1, 1.25, 1.5], id: \.self) { speed in
-                        Button("\(speed, specifier: "%.2g")×") { model.rate = speed; if model.player.rate != 0 { model.player.rate = speed } }
+                    ForEach(StudyModel.playbackRates, id: \.self) { speed in
+                        Button("\(speed, specifier: "%.2g")×") { model.setPlaybackRate(speed) }
                     }
                 }.frame(minHeight: 44)
+                    .accessibilityIdentifier("local-playback-speed")
                 if model.loop != nil { Button("Tắt lặp") { model.loop = nil }.frame(minHeight: 44).accessibilityIdentifier("stop-repeat") }
             }.buttonStyle(.bordered)
         }.padding(.vertical, 4)
