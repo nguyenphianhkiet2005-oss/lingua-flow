@@ -56,11 +56,15 @@ class FixtureTests(unittest.TestCase):
             with wave.open(str(output / "original.wav")) as audio:
                 self.assertEqual((audio.getframerate(), audio.getnchannels(), audio.getsampwidth()), (22050, 1, 2))
                 duration = audio.getnframes() / audio.getframerate()
-                for eng, vie in zip(en, vi):
+                for index, (eng, vie) in enumerate(zip(en, vi)):
                     self.assertEqual(eng.splitlines()[:2], vie.splitlines()[:2])
                     self.assertNotEqual(eng.splitlines()[2], vie.splitlines()[2])
                     start, end = map(seconds, eng.splitlines()[1].split(" --> "))
                     self.assertGreater(end-start, 1)
+                    if index == 1:
+                        self.assertGreaterEqual(end-start, 6)
+                        self.assertIn("make sure the power is off", eng)
+                        self.assertIn("nguồn điện đã tắt", vie)
                     self.assertLess(end, duration)
                     if previous_end is not None:
                         self.assertAlmostEqual(start-previous_end, 0.5, delta=0.002)

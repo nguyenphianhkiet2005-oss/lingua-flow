@@ -503,13 +503,15 @@ final class StudyModel: ObservableObject {
             return
         }
         let nextActive = current.english.first(where: { $0.start <= position && position < $0.end })?.id
-        #if DEBUG
+        // Avoid publishing five identical values per second while a cue is
+        // unchanged. Continuous SwiftUI updates can delay touch/AX snapshots.
         if nextActive != active {
+            #if DEBUG
             let index = current.english.firstIndex(where: { $0.id == nextActive }) ?? -1
             nativeFixtureDiagnostic("cue-transition seconds=\(position) index=\(index) rate=\(player.rate)")
+            #endif
+            active = nextActive
         }
-        #endif
-        active = nextActive
         if abs(position - lastSaved) >= 1 {
             current.position = position
             lesson = current
@@ -557,7 +559,9 @@ final class StudyModel: ObservableObject {
         let seconds = intent.seconds
         let autoplay = intent.autoplay
         let persistOnArrival = intent.persistOnArrival
-        player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
+        // Preserve millisecond subtitle boundaries (e.g. 2.612s) rather
+        // than rounding them backwards on a 600-tick clock.
+        player.seek(to: CMTime(seconds: seconds, preferredTimescale: 60_000), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
             Task { @MainActor in
                 guard let self, self.seekGeneration == generation else { return }
                 self.seekDeadline?.cancel()

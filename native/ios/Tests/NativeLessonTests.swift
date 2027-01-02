@@ -4,6 +4,7 @@ import AVFoundation
 import Translation
 import Speech
 import WebKit
+import Combine
 @testable import LinguaFlow
 
 final class NativeLessonTests: XCTestCase {
@@ -333,13 +334,24 @@ final class NativeLessonTests: XCTestCase {
         let viFile = try XCTUnwrap(bundle.url(forResource: "vi", withExtension: "srt", subdirectory: "GeneratedFixture"))
         let en = try CaptionParser.parse(Data(contentsOf: enFile))
         let vi = try CaptionParser.parse(Data(contentsOf: viFile))
-        XCTAssertEqual(en.map(\.text), ["Do not disconnect the sensor before noon.", "The cable is exactly two meters long."])
-        XCTAssertEqual(vi.map(\.text), ["Không ngắt kết nối cảm biến trước buổi trưa.", "Sợi cáp dài đúng hai mét."])
+        XCTAssertEqual(en.map(\.text), ["Do not disconnect the sensor before noon.", "The cable is exactly two meters long. Before you connect the sensor, check both ends for damage, leave room beside the wall, and make sure the power is off."])
+        XCTAssertEqual(vi.map(\.text), ["Không ngắt kết nối cảm biến trước buổi trưa.", "Sợi cáp dài đúng hai mét. Trước khi nối cảm biến, hãy kiểm tra xem hai đầu có hư hỏng không, chừa khoảng trống cạnh tường và bảo đảm nguồn điện đã tắt."])
         let model = StudyModel(root: root)
         try await model.importLesson(media: media, title: "Original speech", english: en, vietnamese: vi)
         let first = try XCTUnwrap(model.lesson)
         XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent(first.mediaName).path))
         try await waitUntil("media ready") { model.player.currentItem?.status == .readyToPlay && !model.seeking }
+        model.study(en[1])
+        try await waitUntil("paused second cue before repeated samples") {
+            !model.seeking && model.active == en[1].id && model.player.rate == 0
+        }
+        var redundantActiveUpdates = 0
+        let activeSubscription = model.$active.dropFirst().sink { _ in redundantActiveUpdates += 1 }
+        let pausedSample = model.player.currentTime().seconds
+        model.tick(pausedSample)
+        model.tick(pausedSample)
+        XCTAssertEqual(redundantActiveUpdates, 0, "Unchanged clock samples must not republish the active caption")
+        activeSubscription.cancel()
         model.rate = 1.5
         model.seek(en[1])
         try await waitUntil("second caption follows actual playback") {

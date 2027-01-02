@@ -35,14 +35,14 @@ final class NativeLessonUITests: XCTestCase {
         XCTAssertTrue(boundedReveal(maxSwipes: 3, isHittable: { seek.isHittable }) { transcript.swipeUp() }, "Transcript must expose the second caption in portrait")
         seek.tap()
         let active = app.staticTexts["active-caption"]
-        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "The cable is exactly two meters long."), object: active)
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "The cable is exactly two meters long. Before you connect the sensor, check both ends for damage, leave room beside the wall, and make sure the power is off."), object: active)
         XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 8), .completed,
                        "Autoplay did not expose the second caption. UI: " + app.debugDescription)
         let detail = app.buttons["detail-cue-1"]
         XCTAssertTrue(detail.waitForExistence(timeout: 5))
         detail.tap()
-        XCTAssertEqual(app.staticTexts["detail-source"].label, "The cable is exactly two meters long.")
-        XCTAssertEqual(app.staticTexts["detail-translation"].label, "Sợi cáp dài đúng hai mét.")
+        XCTAssertEqual(app.staticTexts["detail-source"].label, "The cable is exactly two meters long. Before you connect the sensor, check both ends for damage, leave room beside the wall, and make sure the power is off.")
+        XCTAssertEqual(app.staticTexts["detail-translation"].label, "Sợi cáp dài đúng hai mét. Trước khi nối cảm biến, hãy kiểm tra xem hai đầu có hư hỏng không, chừa khoảng trống cạnh tường và bảo đảm nguồn điện đã tắt.")
         let save = app.buttons["detail-save"]
         XCTAssertTrue(save.waitForExistence(timeout: 5))
         XCTAssertEqual(save.label, "Lưu câu")
@@ -59,8 +59,8 @@ final class NativeLessonUITests: XCTestCase {
         XCTAssertTrue(reopen.waitForExistence(timeout: 5))
         reopen.tap()
         XCTAssertTrue(app.staticTexts["review-source-1"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["review-source-1"].label, "The cable is exactly two meters long.")
-        XCTAssertEqual(app.staticTexts["review-translation-1"].label, "Sợi cáp dài đúng hai mét.")
+        XCTAssertEqual(app.staticTexts["review-source-1"].label, "The cable is exactly two meters long. Before you connect the sensor, check both ends for damage, leave room beside the wall, and make sure the power is off.")
+        XCTAssertEqual(app.staticTexts["review-translation-1"].label, "Sợi cáp dài đúng hai mét. Trước khi nối cảm biến, hãy kiểm tra xem hai đầu có hư hỏng không, chừa khoảng trống cạnh tường và bảo đảm nguồn điện đã tắt.")
         // Functional gate only. Screenshot transport timed out here on iPad
         // after actual seek, sheet, save, repeat and review. The independent
         // OfflineStarterUITests still require real screenshots and contrast.
@@ -70,8 +70,8 @@ final class NativeLessonUITests: XCTestCase {
         XCTAssertTrue(app.buttons["open-review"].waitForExistence(timeout: 15))
         app.buttons["open-review"].tap()
         XCTAssertTrue(app.staticTexts["review-source-1"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["review-source-1"].label, "The cable is exactly two meters long.")
-        XCTAssertEqual(app.staticTexts["review-translation-1"].label, "Sợi cáp dài đúng hai mét.")
+        XCTAssertEqual(app.staticTexts["review-source-1"].label, "The cable is exactly two meters long. Before you connect the sensor, check both ends for damage, leave room beside the wall, and make sure the power is off.")
+        XCTAssertEqual(app.staticTexts["review-translation-1"].label, "Sợi cáp dài đúng hai mét. Trước khi nối cảm biến, hãy kiểm tra xem hai đầu có hư hỏng không, chừa khoảng trống cạnh tường và bảo đảm nguồn điện đã tắt.")
         print("NATIVE_TOUCH_FLOW exact bilingual review survives relaunch")
         app.buttons["Đóng"].tap()
         let reviewDismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.staticTexts["review-source-1"])
@@ -454,7 +454,7 @@ final class NativeLessonUITests: XCTestCase {
         }
         revealRow(detail)
         detail.tap()
-        XCTAssertEqual(app.staticTexts["detail-source"].label, "The cable is exactly two meters long.")
+        XCTAssertEqual(app.staticTexts["detail-source"].label, "The cable is exactly two meters long. Before you connect the sensor, check both ends for damage, leave room beside the wall, and make sure the power is off.")
         XCTAssertFalse(app.staticTexts["detail-translation"].exists, "Seeded source-only lesson must not contain a translation")
         let bookmark = app.buttons["detail-save"]
         revealDetail(bookmark, in: app)
@@ -474,7 +474,7 @@ final class NativeLessonUITests: XCTestCase {
         clipboard.tap()
         XCTAssertTrue(app.staticTexts["local-caption-paste-accepted"].waitForExistence(timeout: 35), "System provider must deliver authored caption; no retry or bypass")
         let pasteField = app.textViews["local-caption-paste-text"]
-        XCTAssertTrue((pasteField.value as? String)?.contains("Sợi cáp dài đúng hai mét.") == true)
+        XCTAssertTrue((pasteField.value as? String)?.contains("Sợi cáp dài đúng hai mét. Trước khi nối cảm biến, hãy kiểm tra xem hai đầu có hư hỏng không, chừa khoảng trống cạnh tường và bảo đảm nguồn điện đã tắt.") == true)
         let pasteSave = app.buttons["local-caption-paste-save"]
         XCTAssertTrue(pasteSave.isEnabled && pasteSave.isHittable)
         pasteSave.tap()
@@ -483,7 +483,7 @@ final class NativeLessonUITests: XCTestCase {
         XCTAssertTrue(transcript.waitForExistence(timeout: 15))
         revealRow(detail)
         detail.tap()
-        XCTAssertEqual(app.staticTexts["detail-translation"].label, "Sợi cáp dài đúng hai mét.")
+        XCTAssertEqual(app.staticTexts["detail-translation"].label, "Sợi cáp dài đúng hai mét. Trước khi nối cảm biến, hãy kiểm tra xem hai đầu có hư hỏng không, chừa khoảng trống cạnh tường và bảo đảm nguồn điện đã tắt.")
         XCTAssertTrue(bookmark.waitForExistence(timeout: 5))
         XCTAssertEqual(bookmark.label, "Bỏ lưu câu")
         print("NATIVE_SAVED_LESSON_PASTE authored Vietnamese accepted in existing source-only lesson, bookmark retained")
@@ -525,7 +525,7 @@ final class NativeLessonUITests: XCTestCase {
         review.tap()
         let revised = app.staticTexts["review-translation-1"]
         XCTAssertTrue(revised.waitForExistence(timeout: 5))
-        XCTAssertTrue(revised.label.contains("Sợi cáp dài đúng hai mét.") && revised.label.contains("2 m"))
+        XCTAssertTrue(revised.label.contains("Sợi cáp dài đúng hai mét. Trước khi nối cảm biến, hãy kiểm tra xem hai đầu có hư hỏng không, chừa khoảng trống cạnh tường và bảo đảm nguồn điện đã tắt.") && revised.label.contains("2 m"))
         print("NATIVE_SAVED_LESSON_PASTE_RELAUNCH translated and corrected saved cue visible")
     }
 
@@ -540,7 +540,7 @@ final class NativeLessonUITests: XCTestCase {
         if !detail.isHittable { app.swipeUp() }
         detail.tap()
         let expectedContext = app.staticTexts["detail-translation"].label
-        XCTAssertTrue(expectedContext.hasPrefix("Sợi cáp dài đúng hai mét."))
+        XCTAssertTrue(expectedContext.hasPrefix("Sợi cáp dài đúng hai mét. Trước khi nối cảm biến, hãy kiểm tra xem hai đầu có hư hỏng không, chừa khoảng trống cạnh tường và bảo đảm nguồn điện đã tắt."))
         let open = app.buttons["cue-word-open"]
         XCTAssertTrue(open.waitForExistence(timeout: 5))
         revealDetail(open, in: app)
@@ -1064,8 +1064,8 @@ final class FilesImportUITests: XCTestCase {
         let detail = app.buttons["detail-cue-1"]
         reveal(detail, in: transcript)
         detail.tap()
-        XCTAssertEqual(app.staticTexts["detail-source"].label, "The cable is exactly two meters long.")
-        XCTAssertEqual(app.staticTexts["detail-translation"].label, "Sợi cáp dài đúng hai mét.")
+        XCTAssertEqual(app.staticTexts["detail-source"].label, "The cable is exactly two meters long. Before you connect the sensor, check both ends for damage, leave room beside the wall, and make sure the power is off.")
+        XCTAssertEqual(app.staticTexts["detail-translation"].label, "Sợi cáp dài đúng hai mét. Trước khi nối cảm biến, hãy kiểm tra xem hai đầu có hư hỏng không, chừa khoảng trống cạnh tường và bảo đảm nguồn điện đã tắt.")
         let save = app.buttons["detail-save"]
         revealDetail(save, in: app)
         save.tap()
@@ -1073,9 +1073,9 @@ final class FilesImportUITests: XCTestCase {
         XCTAssertTrue(study.isHittable)
         study.tap()
         let active = app.staticTexts["active-caption"]
-        let caption = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "The cable is exactly two meters long."), object: active)
+        let caption = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "The cable is exactly two meters long. Before you connect the sensor, check both ends for damage, leave room beside the wall, and make sure the power is off."), object: active)
         XCTAssertEqual(XCTWaiter.wait(for: [caption], timeout: 15), .completed)
-        XCTAssertEqual(app.staticTexts["active-translation"].label, "Sợi cáp dài đúng hai mét.")
+        XCTAssertEqual(app.staticTexts["active-translation"].label, "Sợi cáp dài đúng hai mét. Trước khi nối cảm biến, hãy kiểm tra xem hai đầu có hư hỏng không, chừa khoảng trống cạnh tường và bảo đảm nguồn điện đã tắt.")
         app.terminate()
         app.launch()
         let review = app.buttons["open-review"]

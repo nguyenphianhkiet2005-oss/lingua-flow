@@ -15,7 +15,7 @@ out = args.output
 out.mkdir(parents=True, exist_ok=True)
 sentences = [
     ("Do not disconnect the sensor before noon.", "Không ngắt kết nối cảm biến trước buổi trưa."),
-    ("The cable is exactly two meters long.", "Sợi cáp dài đúng hai mét."),
+    ("The cable is exactly two meters long. Before you connect the sensor, check both ends for damage, leave room beside the wall, and make sure the power is off.", "Sợi cáp dài đúng hai mét. Trước khi nối cảm biến, hãy kiểm tra xem hai đầu có hư hỏng không, chừa khoảng trống cạnh tường và bảo đảm nguồn điện đã tắt."),
 ]
 rate = 22050
 frames = []
@@ -45,6 +45,11 @@ with tempfile.TemporaryDirectory() as tmp:
             assert audio.getframerate() == rate and audio.getnchannels() == 1 and audio.getsampwidth() == 2
             count = audio.getnframes()
             assert count > rate, "Unexpected empty or short speech"
+            # The second authored utterance must really contain enough spoken
+            # audio for slow XCUITest accessibility snapshots at normal speed.
+            # Never lengthen the SRT independently of synthesized samples.
+            if i == 1:
+                assert count >= 6 * rate, "Second spoken cue is too short for normal-speed UI observation"
             timings.append((cursor / rate, (cursor + count) / rate))
             speech = audio.readframes(count)
             assert any(speech), "Unexpected silent speech"
