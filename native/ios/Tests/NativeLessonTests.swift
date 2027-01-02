@@ -347,8 +347,10 @@ final class NativeLessonTests: XCTestCase {
         }
         let played = model.player.currentTime().seconds
         XCTAssertEqual(model.player.rate, 1.5, accuracy: 0.01)
+        try await waitUntil("play control reflects actual AVPlayer rate") { model.playing }
         model.save(en[1])
         model.pauseAndPersist()
+        try await waitUntil("pause control reflects actual AVPlayer rate") { !model.playing }
         let paused = model.player.currentTime().seconds
         XCTAssertGreaterThanOrEqual(paused, played - 0.05)
         let reopened = StudyModel(root: root)
@@ -359,6 +361,7 @@ final class NativeLessonTests: XCTestCase {
         XCTAssertEqual(reopened.lesson?.saved, Set([en[1].id]))
         XCTAssertEqual(reopened.lesson?.vietnamese, vi)
         XCTAssertEqual(reopened.player.rate, 0)
+        XCTAssertFalse(reopened.playing)
         reopened.rate = 1.5
         reopened.seek(en[0], repeatCue: true)
         try await waitUntil("first playback near end") {
@@ -368,6 +371,12 @@ final class NativeLessonTests: XCTestCase {
             reopened.player.currentTime().seconds < en[0].start + 0.8 && reopened.player.rate > 0
         }
         reopened.pauseAndPersist()
+        try await waitUntil("repeat pause reflects actual AVPlayer rate") { !reopened.playing }
+        // AVKit's own transport controls change AVPlayer directly.
+        reopened.player.rate = 0.75
+        try await waitUntil("external play action updates control") { reopened.playing }
+        reopened.player.pause()
+        try await waitUntil("external pause action updates control") { !reopened.playing }
         // Invalid caption and invalid media must not replace the saved library.
         do {
             try await reopened.importLesson(media: media, title: "Bad pair", english: en, vietnamese: [vi[0]])

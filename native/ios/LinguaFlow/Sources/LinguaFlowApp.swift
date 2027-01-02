@@ -137,11 +137,15 @@ final class StudyModel: ObservableObject {
     @Published var error: String?
     @Published var loop: Cue?
     @Published var rate: Float = 1
+    // AVPlayer's own controls can also start/stop playback. Reflect its
+    // current rate rather than guessing from the last LinguaFlow button tap.
+    @Published private(set) var playing = false
     @Published private(set) var seeking = false
     @Published private(set) var playbackIssue: String?
     @Published private(set) var importing = false
     let player = AVPlayer()
     private var observer: Any?
+    private var rateObserver: NSKeyValueObservation?
     private var itemStatusObserver: NSKeyValueObservation?
     private var seekDeadline: Task<Void, Never>?
     private var lastSaved: Double = -1
@@ -170,6 +174,15 @@ final class StudyModel: ObservableObject {
             }
             refreshLibrary()
         } catch { self.error = error.localizedDescription }
+        rateObserver = player.observe(\.rate, options: [.initial, .new]) { [weak self] _, _ in
+            Task { @MainActor in
+                guard let self else { return }
+                // Re-read on the main actor; a queued notification can predate
+                // a pause, seek or replacement of the current media item.
+                let next = self.player.rate > 0
+                if self.playing != next { self.playing = next }
+            }
+        }
         observer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.2, preferredTimescale: 600), queue: .main) { [weak self] _ in
             // The callback is a wake-up, not a snapshot to apply later.
             // A queued sample can predate a seek or a player item replacement.
@@ -181,6 +194,7 @@ final class StudyModel: ObservableObject {
     }
 
     deinit {
+        rateObserver?.invalidate()
         if let observer { player.removeTimeObserver(observer) }
     }
 
@@ -816,7 +830,14 @@ struct StudyView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { showInformation = true } label: {
+                    Button {
+                        // This is a non-study screen; do not keep a lesson
+                        // playing behind legal/support information.
+                        model.pauseAndPersist()
+                        guard model.error == nil else { return }
+                        nativeFixtureDiagnostic("privacy information requested")
+                        showInformation = true
+                    } label: {
                         Image(systemName: "info.circle").frame(minWidth: 44, minHeight: 44)
                     }.accessibilityLabel("Quyền riêng tư và hỗ trợ").accessibilityIdentifier("open-information")
                 }
@@ -883,6 +904,7 @@ struct StudyView: View {
             .fullScreenCover(isPresented: $showYouTube) { YouTubeStudyView() }
             .sheet(isPresented: $showInformation) {
                 AppInformationView()
+                    .onAppear { nativeFixtureDiagnostic("privacy information appeared") }
             }
             .sheet(item: $selected, onDismiss: { detailDetent = .medium }) { cue in
                 VStack(spacing: 0) {
@@ -1192,7 +1214,16 @@ struct StudyView: View {
                 }
             }.frame(height: 88)
             HStack {
-                Button { if model.player.rate == 0 { model.player.rate = model.rate } else { model.pauseAndPersist() } } label: { Image(systemName: "playpause.fill").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("Phát hoặc tạm dừng").disabled(model.seeking || model.playbackIssue != nil)
+                Button {
+                    if model.player.rate == 0 { model.player.rate = model.rate }
+                    else { model.pauseAndPersist() }
+                } label: {
+                    Image(systemName: model.playing ? "pause.fill" : "play.fill")
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                .accessibilityLabel(model.playing ? "Tạm dừng" : "Phát")
+                .accessibilityIdentifier("local-play-pause")
+                .disabled(model.seeking || model.playbackIssue != nil)
                 Menu("Tốc độ \(model.rate, specifier: "%.2g")×") {
                     ForEach([Float(0.75), 1, 1.25, 1.5], id: \.self) { speed in
                         Button("\(speed, specifier: "%.2g")×") { model.rate = speed; if model.player.rate != 0 { model.player.rate = speed } }
@@ -1384,7 +1415,12 @@ struct AppInformationView: View {
             }
             .navigationTitle("Quyền riêng tư")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Đóng") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Đóng") { dismiss() }
+                        .accessibilityIdentifier("close-information")
+                }
+            }
         }
     }
 }

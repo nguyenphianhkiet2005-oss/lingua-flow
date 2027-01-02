@@ -28,12 +28,6 @@ final class NativeLessonUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         app.launchArguments.append("--lf-ui-diagnostics")
         app.launch()
-        let information = app.buttons["open-information"]
-        XCTAssertTrue(information.waitForExistence(timeout: 15))
-        information.tap()
-        XCTAssertTrue(app.navigationBars["Quyền riêng tư"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Không cần tài khoản.")).firstMatch.waitForExistence(timeout: 5))
-        app.buttons["Đóng"].tap()
         let seek = app.buttons["seek-cue-1"]
         XCTAssertTrue(seek.waitForExistence(timeout: 15))
         let transcript = app.scrollViews["lesson-transcript"]
@@ -82,6 +76,27 @@ final class NativeLessonUITests: XCTestCase {
         landscape.lifetime = .keepAlways
         add(landscape)
         print("NATIVE_TOUCH_FLOW saved cue survives relaunch, portrait and landscape buttons present")
+        // Keep the mandatory privacy assertion, but don't let a slow
+        // unrelated modal prevent the actual learner sequence from running.
+        // Still fail this XCTest if the privacy screen cannot be opened.
+        XCUIDevice.shared.orientation = .portrait
+        let playPause = app.buttons["local-play-pause"]
+        XCTAssertTrue(playPause.waitForExistence(timeout: 15))
+        XCTAssertEqual(playPause.label, "Phát", "Reopened paused lesson must advertise Play")
+        let information = app.buttons["open-information"]
+        XCTAssertTrue(information.waitForExistence(timeout: 15))
+        information.tap()
+        let privacy = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Không cần tài khoản.")).firstMatch
+        XCTAssertTrue(privacy.waitForExistence(timeout: 15),
+                      "Privacy content must actually appear after opening. UI: " + app.debugDescription)
+        XCTAssertTrue(app.navigationBars["Quyền riêng tư"].waitForExistence(timeout: 5))
+        let closeInformation = app.buttons["close-information"]
+        XCTAssertTrue(closeInformation.isHittable)
+        closeInformation.tap()
+        XCTAssertTrue(app.buttons["seek-cue-1"].waitForExistence(timeout: 15))
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: privacy)
+        XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 15), .completed)
+        print("NATIVE_PRIVACY_FLOW actual content viewed and dismissed")
     }
 
     // This test exercises native link entry, a clear error, and durable empty
